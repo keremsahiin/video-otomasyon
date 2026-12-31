@@ -52,7 +52,7 @@ istek → bölümlere ayırma → araştırma ve senaryo → doğruluk kontrolü
 |---|---|
 | `pnpm video "konu"` | Tek video üretir (boşsa konuyu sistem seçer) |
 | `pnpm test` | Birim ve akış testleri |
-| `pnpm e2e` | Uçtan uca testler ve QA (yaklaşık 3 dakika, Chrome gerekir) |
+| `pnpm e2e` | Uçtan uca testler ve QA (yaklaşık 6 dakika, Chrome gerekir) |
 | `pnpm tipler` | Tip kontrolü |
 
 ## Klasörler
