@@ -26,3 +26,6 @@
 | 31 Aralık 2026 | Harita | OpenFreeMap verisi, Wikipedia ve Wikidata konumları, FOSSGIS yürüyüş yolu; konumu doğrulanamayan yer çizilmez |
 | 31 Aralık 2026 | Son izleme | Claude bitmiş videoya bakar, eksik varsa bir kez düzeltir; kalan eksik onay ekranında görünür ve video otomatik paylaşılmaz |
 | 31 Aralık 2026 | Sürüm ve repo | `ana.özellik.düzeltme`; her geliştirme GitHub'daki herkese açık repoya etiketle gönderilir |
+| 1 Ocak 2027 | İstek uzunluğu | Karakter ve şart sınırı yok; tek sınır Claude'un bir seferde okuyabildiği metin |
+| 1 Ocak 2027 | Hazır metin | Bütün sahneleri yazılmış istekte metin kelimesi kelimesine kullanılır; sayı yanlış görünse de değiştirilmez, onayda uyarı çıkar |
+| 1 Ocak 2027 | Süre | İstekte söylenen süre konu ve kanal ayarının önüne geçer; hazır metin süreyle çelişirse metin önceliklidir |
