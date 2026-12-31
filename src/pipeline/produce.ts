@@ -14,7 +14,7 @@ import { asEmphasis, pickTopic, usableStyles, writeScript } from "./script";
 import { pickMusic, rasterize, renderVideo } from "./render";
 import { checkVideo } from "./quality";
 import { watchVideo } from "./watch";
-import type { Profile, Review, TimedScene } from "../core/types";
+import type { Profile, Review, Script, TimedScene, Video } from "../core/types";
 
 const hash = (...p: unknown[]) => crypto.createHash("sha1").update(JSON.stringify(p)).digest("hex").slice(0, 16);
 
@@ -71,34 +71,52 @@ export async function produce(id: number): Promise<void> {
 
   setStep(id, "kontrol");
   const q = await checkVideo(final, ch, script.scenes.map((s, i) => ({ text: s.narration, heard: voices[i].heard })));
-  let review: Review | null = null;
+  let review: Review | null = null, fix = "";
   try {
-    const { fix, ...seen } = await watchVideo(final, v, scenes, usableStyles(ch).join(", "), notes.filter((n) => n.startsWith("Üretim:")));
-    review = seen;
-    if (fix && !v.repaired && (seen.defects.length || seen.requirements.some((r) => !r.ok))) {
-      updateVideo(id, { revision: fix, repaired: 1 });
-      log("bilgi", `Son izlemede eksik bulundu, düzeltiliyor: ${fix.slice(0, 160)}`, id);
-      return produce(id);
-    }
+    ({ fix, ...review } = await watchVideo(final, v, scenes, usableStyles(ch).join(", "), notes.filter((n) => n.startsWith("Üretim:"))));
   } catch (e) { notes.push(`Üretim: Son izleme yapılamadı, videoyu dikkatle izleyin (${(e as Error).message.slice(0, 160)})`); }
   notes.push(...q.warnings.map((w) => `Üretim: ${w}`), ...q.errors.map((w) => `Üretim: SORUN: ${w}`), ...(review?.defects ?? []).map((d) => `Üretim: Son izleme: ${d}`));
-  const credits = [...new Set(scenes.map((s) => s.credit).filter(Boolean))];
-  fs.writeFileSync(path.join(dir, "kunye.json"), JSON.stringify({ credits, aiImages: scenes.some((s) => s.visual === "gorsel" && s.asset) }));
-  updateVideo(id, { status: "onay_bekliyor", step: null, notes, review, file: path.basename(final), thumb: path.basename(thumb), duration: q.duration, error: null });
-  log("bilgi", `Video hazır (${q.duration.toFixed(0)} sn)`, id);
+  let made: Made = {
+    fields: { script, title: v.title, description: v.description, hashtags: v.hashtags, x_text: v.x_text, notes, review, duration: q.duration }, errors: q.errors,
+    credits: { credits: [...new Set(scenes.map((s) => s.credit).filter((c) => c !== null))], aiImages: scenes.some((s) => s.visual === "gorsel" && Boolean(s.asset)) },
+  };
+  const first = path.join(dir, "ilk-hal.json"), files = [final, thumb].map((f) => [f, path.join(dir, `ilk-${path.basename(f)}`)] as const);
+  if (fix && !v.repaired && faults(review)) {
+    for (const [f, copy] of files) fs.copyFileSync(f, copy);
+    fs.writeFileSync(first, JSON.stringify(made));
+    updateVideo(id, { revision: fix, repaired: 1 });
+    log("bilgi", `Son izlemede eksik bulundu, düzeltiliyor: ${fix.slice(0, 160)}`, id);
+    return produce(id);
+  }
+  if (v.repaired && fs.existsSync(first)) {
+    const before = JSON.parse(fs.readFileSync(first, "utf8")) as Made;
+    // Düzeltme bir sahneyi iyileştirirken başkasını bozabilir; kusuru az olan hâl kalır.
+    if (faults(before.fields.review) < faults(review)) {
+      for (const [f, copy] of files) fs.renameSync(copy, f);
+      made = before;
+      made.fields.notes.push("Üretim: Otomatik düzeltme daha iyi olmadı, videonun ilk hâli korundu");
+      log("bilgi", "Düzeltme daha iyi olmadı, ilk hâl korundu", id);
+    }
+    for (const f of [first, ...files.map(([, copy]) => copy)]) fs.rmSync(f, { force: true });
+  }
+  fs.writeFileSync(path.join(dir, "kunye.json"), JSON.stringify(made.credits));
+  updateVideo(id, { ...made.fields, status: "onay_bekliyor", step: null, file: path.basename(final), thumb: path.basename(thumb), error: null });
+  log("bilgi", `Video hazır (${made.fields.duration.toFixed(0)} sn)`, id);
 
-  if (!channel(ch.id).auto_publish) { await notify("Video onayını bekliyor", script.title); return; }
+  const { title } = made.fields;
+  if (!channel(ch.id).auto_publish) { await notify("Video onayını bekliyor", title); return; }
   // Otomatik paylaşım açıkken bile sorunlu video insan onayına kalır.
-  if (q.errors.length || !review || review.defects.length || review.requirements.some((r) => !r.ok) || notes.some((n) => n.startsWith("DOĞRULUK"))) {
+  if (made.errors.length || !made.fields.review || faults(made.fields.review) || made.fields.notes.some((n) => n.startsWith("DOĞRULUK"))) {
     log("uyari", "Kalite kontrolde sorun bulundu, otomatik paylaşılmadı; onayınızı bekliyor", id);
-    await notify("Video kontrolden geçemedi, onayını bekliyor", script.title);
+    await notify("Video kontrolden geçemedi, onayını bekliyor", title);
   } else if (!channel(ch.id).platforms.length) {
     log("uyari", "Kanalda paylaşılacak yer seçili değil, video onayınızı bekliyor", id);
-    await notify("Video onayını bekliyor", script.title);
+    await notify("Video onayını bekliyor", title);
   } else approve(id);
 }
 
-
+interface Made { fields: Pick<Video, "title" | "description" | "hashtags" | "x_text" | "notes" | "review"> & { script: Script; duration: number }; errors: string[]; credits: { credits: string[]; aiImages: boolean } }
+const faults = (r: Review | null) => (r ? r.defects.length + r.requirements.filter((x) => !x.ok).length : 0);
 const readMeta = (file: string) => { try { return JSON.parse(fs.readFileSync(`${file}.json`, "utf8")); } catch { return null; } };
 type Fallback = (i: number, why: string) => void;
 

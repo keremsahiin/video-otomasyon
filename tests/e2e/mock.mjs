@@ -21,6 +21,8 @@ globalThis.__claude = (prompt, schema, images) => {
   if (keys.includes("picks")) return { picks: [...prompt.matchAll(/^SAHNE (\d+)/gm)].map((m) => ({ scene: Number(m[1]), photo: 1, focus_x: 30, focus_y: 60 })) };
   if (keys.includes("defects")) {
     const wanted = [...prompt.split("İstenen şartlar:")[1].matchAll(/^(\d+)\. (.*)$/gm)], fixed = /Düzeltilmiş cümle/.test(prompt);
+    // "KOTU" istenince düzeltme videoyu kötüleştirir: önce bir, sonra iki eksik.
+    if (/KOTU/.test(prompt)) return { requirements: wanted.map((m, i) => ({ no: Number(m[1]), ok: !fixed && i > 0, note: "" })), defects: [], fix: "DÜZELT: ikinci sahneyi değiştir" };
     // "EKSİK" istenince ilk izlemede harita yok sayılır; düzeltmeden sonra kabul edilir.
     return { requirements: wanted.map((m) => { const ok = !/IMKANSIZ/.test(prompt) && (fixed || !/EKSİK/.test(prompt)); return { no: Number(m[1]), ok, note: ok ? "" : "Karelerde görünmüyor" }; }), defects: [], fix: /IMKANSIZ|EKSİK/.test(prompt) && !fixed ? "DÜZELT: ikinci sahneyi değiştir" : "" };
   }
@@ -33,7 +35,7 @@ globalThis.__claude = (prompt, schema, images) => {
   if (/ROTA/.test(topic)) return {
     title: `Rota ${/ikinci/.test(topic) ? "iki" : "bir"}`, hook: "Yürüyerek gezin", tags: ["yedek"],
     scenes: [
-      s(`Bu saray suyun hemen kıyısında duruyor${/IMKANSIZ/.test(topic) ? ", IMKANSIZ" : ""}.`, "foto", { search_query: /FOTO2/.test(prompt) ? "Test Palace dış" : "Test Palace", headline: "Saray" }),
+      s(`Bu saray suyun hemen kıyısında duruyor${/IMKANSIZ/.test(topic) ? ", IMKANSIZ" : /KOTU/.test(topic) ? ", KOTU" : ""}.`, "foto", { search_query: /FOTO2/.test(prompt) ? "Test Palace dış" : "Test Palace", headline: "Saray" }),
       s(repair ? "Düzeltilmiş cümle burada okunuyor ve bitiyor." : `Buradan çarşıya on dakikada yürünüyor${/EKSİK/.test(topic) ? ", EKSİK" : ""}.`, "zaman", { headline: "Tarihi", items: [{ display: "1861", label: "Yapıldı", value: null }, { display: "1984", label: "Müze oldu", value: null }] }),
       s("Haritada gördüğünüz bu iki durak birbirine çok yakın duruyor.", "harita", { headline: "Rota", route: "yuruyus", places: [{ name: "Birinci Durak", lat: 41.03, lon: 29.01 }, { name: "İkinci Durak", lat: 41.036, lon: 29.02 }] }),
     ],

@@ -24,7 +24,7 @@ const sceneSchema = z.object({
   search_query: z.string().describe("foto: gösterilecek yerin, kişinin veya nesnenin özel adı, fotoğraf arşivinde aranacak biçimde (ör. Beylerbeyi Palace). stok: 2-4 kelimelik İngilizce arama. Diğerlerinde boş."),
   alt_query: z.string().default("").describe("Yalnız foto: ilk arama sonuç vermezse denenecek ikinci arama; adın başka dildeki hâli veya biraz daha geneli"),
   image_prompt: z.string().describe("Yalnız gorsel: ayrıntılı İngilizce görsel tarifi. Diğerlerinde boş."),
-  places: z.array(z.object({ name: z.string().describe("Yerin bilinen özel adı, en çok 22 karakter"), lat: z.number(), lon: z.number() })).default([]).describe("Yalnız harita: gidiş sırasıyla 1-7 yer. Diğerlerinde boş."),
+  places: z.array(z.object({ name: z.string().describe("Yerin haritada aranınca bulunan tam özel adı, en çok 22 karakter; kısaltma yok (Köprü değil Galata Köprüsü)"), lat: z.number(), lon: z.number() })).default([]).describe("Yalnız harita: gidiş sırasıyla 1-7 yer. Diğerlerinde boş."),
   route: z.enum(["yuruyus", "cizgi", "yok"]).default("yok").describe("Yalnız harita: yuruyus yürünebilir gezi rotası, cizgi uzak yerler arasında yol veya sefer, yok yalnız işaretler"),
 });
 export const scriptSchema = z.object({

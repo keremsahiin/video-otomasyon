@@ -9,7 +9,7 @@ export const MAP_CREDIT = "Harita: © OpenMapTiles, © OpenStreetMap katkıda bu
 
 const W = 1080, H = 1920;
 /** İğnelerin sığacağı alan: üstte başlık, altta altyazı, sağda platform düğmeleri kalır. */
-const BOX = { x: 130, y: 560, w: 700, h: 640 };
+const BOX = { x: 130, y: 600, w: 700, h: 600 };
 const COLORS: Record<Theme, { land: string; green: string; water: string; minor: string; major: string; border: string }> = {
   enerjik: { land: "#1b2027", green: "#212b2a", water: "#0b0f14", minor: "#2a323b", major: "#434e5a", border: "#6b7885" },
   arsiv: { land: "#e9ddc3", green: "#dccfa8", water: "#b7c4b8", minor: "#dccca9", major: "#c2a878", border: "#8d6e46" },

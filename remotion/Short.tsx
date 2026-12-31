@@ -241,11 +241,11 @@ const Credit: React.FC<{ text?: string | null; color?: string }> = ({ text, colo
   text ? <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, top: 1556, textAlign: "center", fontFamily: "'Instrument Sans Variable', sans-serif", fontSize: 25, fontWeight: 500, color, textShadow: color.startsWith("rgba") ? "0 1px 8px rgba(0,0,0,.8)" : undefined, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{text}</div> : null;
 
 /** Yazı vurgu renginde bir şerit üstünde: görüntünün üstünde her zaman okunur. */
-const Strip: React.FC<{ text: string; accent: string; size: number; top?: number; bottom?: number; enter?: number }> = ({ text, accent, size, top, bottom, enter = 1 }) => {
+const Strip: React.FC<{ text: string; accent: string; size: number; top?: number; bottom?: number; enter?: number; children?: React.ReactNode }> = ({ text, accent, size, top, bottom, enter = 1, children }) => {
   const look = useLook();
   return (
     <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, top, bottom, fontFamily: look.font, opacity: Math.min(1, enter * 1.5), transform: `translateY(${(1 - enter) * 24}px)` }}>
-      <span style={{ background: accent, color: textOn(accent, look.dark), fontSize: size, fontWeight: look.weight, lineHeight: 1.24, letterSpacing: look.spacing, padding: "6px 24px", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", borderRadius: Math.min(14, look.radius) }}>{text}</span>
+      <span style={{ background: accent, color: textOn(accent, look.dark), fontSize: size, fontWeight: look.weight, lineHeight: 1.24, letterSpacing: look.spacing, padding: "6px 24px", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", borderRadius: Math.min(14, look.radius) }}>{text}</span>{children}
     </div>
   );
 };
@@ -284,8 +284,9 @@ const RouteMap: React.FC<{ s: TimedScene; frames: number; accent: string; hook: 
         })}
       </AbsoluteFill>
       <AbsoluteFill style={{ background: `linear-gradient(180deg, ${shadow} 0%, transparent 30%, transparent 64%, ${look.theme === "enerjik" ? "rgba(8,11,15,.8)" : "rgba(20,16,10,.72)"} 100%)` }} />
-      {!hook && s.headline ? <Strip text={s.headline} accent={accent} size={fit(s.headline, 88, 780)} top={250} enter={head} /> : null}
-      {map.km && go > 0.96 && !hook ? <div style={{ position: "absolute", left: SAFE.left, top: s.headline.length > 17 ? 490 : 390, fontFamily: look.font, fontWeight: look.weight - 60, fontSize: 50, color: look.theme === "enerjik" ? "#fff" : look.dark, opacity: interpolate(go, [0.96, 1], [0, 1], clamp) }}>{`Yaklaşık ${map.km.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} km yürüyüş`}</div> : null}
+      {!hook && s.headline ? <Strip text={s.headline} accent={accent} size={fit(s.headline, 88, 780)} top={250} enter={head}>
+        {map.km ? <div style={{ marginTop: 14, fontWeight: look.weight - 60, fontSize: 46, color: look.theme === "enerjik" ? "#fff" : look.dark, opacity: interpolate(go, [0.96, 1], [0, 1], clamp) }}>{`Yaklaşık ${map.km.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} km yürüyüş`}</div> : null}
+      </Strip> : null}
       <Credit text={s.screen_credit} />
     </AbsoluteFill>
   );

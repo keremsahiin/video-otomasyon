@@ -32,6 +32,14 @@ test("1. eksik bulunan video bir kez kendiliğinden düzeltilir, düzelmeyen eks
   db.prepare("UPDATE channels SET auto_publish = 0").run();
   await go(`/onay?v=${b.id}`); await page.locator(".checks .no", { hasText: "Karelerde görünmüyor" }).first().waitFor(); await page.locator(".queue a", { hasText: "Kontrol edin" }).waitFor();
 });
+test("1b. düzeltme videoyu kötüleştirirse ilk hâl geri gelir", async () => {
+  await go(`/konu/${topicId}`); await ask("ROTA KOTU olsun");
+  const a = await until("plan", () => vids("topic LIKE '%KOTU%'")[0], 20); await ready(a.id);
+  const v = vids(`id = ${a.id}`)[0], dir = path.join(e.data, "videolar", String(a.id));
+  assert.equal(v.repaired, 1); assert.doesNotMatch(v.script, /Düzeltilmiş cümle/); assert.match(v.notes, /ilk hâli korundu/);
+  assert.deepEqual(JSON.parse(v.review).requirements.map((r: any) => r.ok), [false, true]);
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith("ilk-")), []); assert.ok(fs.statSync(path.join(dir, v.file)).size > 100_000);
+});
 test("2. planlanamayan istek anlaşılır hata verir ve yeniden denenir", async () => {
   await go(`/konu/${topicId}`); await ask("PLANSIZ istek");
   await until("hata", () => { db.prepare("UPDATE series SET retry_at = NULL WHERE plan = 'bekliyor'").run(); return one("SELECT plan FROM series ORDER BY id DESC LIMIT 1").plan === "hata"; }, 30);

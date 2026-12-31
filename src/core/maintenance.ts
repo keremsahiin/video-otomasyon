@@ -32,7 +32,7 @@ export function cleanOldFiles(): number {
     const dir = path.join(VIDEOS, String(id));
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir)) {
-      if (!/^(ses|gorsel)-/.test(f)) continue;
+      if (!/^(ses|gorsel|ilk)-/.test(f)) continue;
       freed += fs.statSync(path.join(dir, f)).size;
       fs.rmSync(path.join(dir, f));
     }

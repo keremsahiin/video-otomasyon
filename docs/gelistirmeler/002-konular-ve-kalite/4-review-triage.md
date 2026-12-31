@@ -45,8 +45,25 @@ Durum: sürüyor
 | 11 | Yüksek | Instagram sınırında metin sondan kesilince lisansın istediği fotoğrafçı adları düşüyordu | `platforms.ts` | Açıklama kısalır, adlar kalır | Giderildi |
 | 12 | Düşük | Boşlukla başlayan `#` etiketi temizlenmiyordu | `plan.ts` | Düzeltildi | Giderildi |
 | 13 | Düşük | Kapaksız kartın yazısı soluktu (4,4) | `globals.css` | Koyulaştırıldı | Giderildi |
+| 14 | Düşük | Düzeltme metninde ters bölü işareti görünüyordu | `watch.ts` | Temizlenir | Giderildi |
 | 15 | Orta | Düzeltmede arama sözü değişip yenisi bulunamayınca eldeki iyi fotoğraf da kayboluyordu | `produce.ts` | Aynı şeyin önceki fotoğrafı kullanılır | Giderildi |
 | 16 | Orta | Gerçek videoda açılış yazısı padişahın yüzünü kapattı | `produce.ts`, `Short.tsx` | Yüz üstteyse yazı alta iner | Giderildi |
 | 17 | Düşük | Tablolara "Fotoğraf" deniyor, ham yükleyici metni görünüyordu | `photos.ts` | "Görsel" yazılır, ad temizlenir | Giderildi |
 | 18 | Düşük | 60 saniyelik videoya gereksiz süre uyarısı çıkıyordu | `quality.ts` | Yüzde 8 pay bırakıldı | Giderildi |
-| 14 | Düşük | Düzeltme metninde ters bölü işareti görünüyordu | `watch.ts` | Temizlenir | Giderildi |
+
+## Tur 3
+
+### Çalıştırılan testler
+
+| Test | Sonuç |
+|---|---|
+| Tip kontrolü, birim ve akış | Temiz, 40/40 |
+| E2e ve QA'nın tamamı, tek komutla | 47/47 |
+| Gerçek üretim: İstanbul 2. bölüm ve Tarih videosu | İzlendi, 2 bulgu |
+
+### Bulgular
+
+| No | Önem | Bulgu | Yer | Triage kararı | Sonuç |
+|---|---|---|---|---|---|
+| 19 | Orta | Otomatik düzeltme bir kusuru giderirken başkasını doğurabiliyor (durak adını "Köprü" diye kısaltınca durak haritadan düştü) | `produce.ts`, `script.ts` | İki hâl karşılaştırılır, kusuru az olan kalır; yer adı tam yazılır | Giderildi |
+| 20 | Düşük | Haritada yürüyüş mesafesi en üstteki durağın üstüne biniyordu | `Short.tsx`, `map.ts` | Başlığın hemen altına alındı, harita biraz indirildi | Giderildi |
