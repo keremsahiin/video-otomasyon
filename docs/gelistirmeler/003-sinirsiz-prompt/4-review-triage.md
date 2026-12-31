@@ -33,3 +33,13 @@ Durum: sürüyor
 | 8 | Düşük | Yedi test takımı aynı anda koşunca bilgisayar zorlanıyor, iki üretim bekleyen test süreye takılıyordu | `package.json`, `denetim.e2e.ts` | Aynı anda en çok 4 takım; o teste 200 sn | Giderildi |
 
 Futbol videosunda karşılanmayan 12 şart onay ekranında görünüyor: neon yeşil palet, 3D grafik, müzik, ses efektleri, FIFA kaynak yazısı ve sahne zamanları. Bunlar bu sürümün kapsamı dışında, backlogda.
+
+## Tur 3
+
+| Test | Sonuç |
+|---|---|
+| Ekranlara gözle bakma, 39 şartlı gerçek videoyla | 1 bulgu |
+
+| No | Önem | Bulgu | Yer | Triage kararı | Sonuç |
+|---|---|---|---|---|---|
+| 9 | Orta | 39 şart alt alta dizilince onay düğmesi sayfanın çok altında kalıyordu | `parts.tsx`, `review.tsx` | Karşılanmayanlar açık durur, karşılananlar tek satırda toplanır | Giderildi, testi var |

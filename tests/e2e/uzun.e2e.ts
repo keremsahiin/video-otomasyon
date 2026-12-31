@@ -42,7 +42,9 @@ test("2. hazır metin birebir okunur ve yazılır, süre istekten gelir, 40 şar
   assert.equal(JSON.parse(v.requirements).length, 40); assert.equal(JSON.parse(v.review).requirements.length, 40);
   // Üçüncü sahne sayı sahnesi; taklit senarist hazır yazıyı koymadı, bu kullanıcıya söylenir.
   await go(`/onay?v=${v.id}`); await page.locator(".notes", { hasText: '3. sahnede "REKORLAR KIRILIR MI?" yazısı ekranda eksik' }).waitFor();
-  await page.locator(".checks li", { hasText: "Kural 40 uygulansın." }).waitFor();
+  // Karşılanan 40 şart toplu durur, onay düğmesi ekranın altına itilmez; tıklayınca hepsi görünür.
+  const last = page.locator(".checks li", { hasText: "Kural 40 uygulansın." }); assert.equal(await last.isVisible(), false); assert.ok((await btn("Onayla ve planla").boundingBox())!.y < 1100);
+  await page.getByText("40 şart karşılandı").click(); await last.waitFor(); assert.equal(await page.locator(".checks li").count(), 40);
 });
 test("3. değişiklik isteği: metne dokunmayan hazır metni korur, süreyi değiştirir; bir kısmını değiştiren serbest bırakır, tamamını yazan yenisini koyar", async () => {
   const id = vids()[0].id, change = async (text: string) => { await go(`/onay?v=${id}`); await page.getByLabel("Şunu değiştir").fill(text); await btn("Değiştir ve yeniden üret").click(); await toast("Değişiklik alındı"); await until("başladı", () => vids(`id = ${id}`)[0].status !== "onay_bekliyor", 10); await ready(id); return vids(`id = ${id}`)[0]; };
