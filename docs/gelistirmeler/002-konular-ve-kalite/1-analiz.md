@@ -1,6 +1,6 @@
 # 002 Konular ve video kalitesi: Analiz
 
-Durum: sürüyor. Hedef sürüm: 1.1.0
+Durum: bitti. Hedef sürüm: 1.1.0
 
 ## Fikir
 
@@ -37,3 +37,17 @@ Panelde videolar tek düz listede. Kanalın tek promptu var, konu kavramı yok. 
 - Fotoğraf seçimi ve bitmiş videoya bakma, video başına süreyi ve Claude kullanımını artırır.
 - Mevcut veritabanı korunmalı: eski videolar kaybolmadan yeni yapıya taşınır.
 - Otomasyon açıkken geliştirme yapılıyor; çalışan panele ve veriye dokunulmaz.
+
+## Kararlar
+
+| Soru | Karar | Tarih |
+|---|---|---|
+| Gruplama | Konu > Seri > Bölüm; ayrıca etiketler | 31 Aralık 2026 |
+| Arayüz | Konular sol menüde; onay ekranında solda liste, sağda video | 31 Aralık 2026 |
+| Video kalitesi | Telifsiz fotoğraf, harita ve rota, istek takibi ve son izleme, konuya özel görünüm (dördü de) | 31 Aralık 2026 |
+| Çok videolu istek | Sormadan bölümlere ayrılıp üretilir, istenmeyen bölüm seri sayfasından çıkarılır | 31 Aralık 2026 |
+
+## Kapsam dışı (backlog)
+
+- İzlenme sonuçlarına göre konu ve anlatım öğrenme (yayınlanmış video birikince).
+- Serileri YouTube oynatma listesine ekleme.
