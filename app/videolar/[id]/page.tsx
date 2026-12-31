@@ -24,7 +24,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     </div>
     <Review key={v.id} v={v} />
     {v.script ? <><h2>Devamı</h2><ActionForm action={nextPart} className="panel form"><input type="hidden" name="video_id" value={v.id} />
-      <label>Devam bölümünde ne olsun?<textarea name="wish" maxLength={500} placeholder="Boş bırakırsanız doğal devamını sistem seçer" /></label>
+      <label>Devam bölümünde ne olsun?<textarea name="wish" placeholder="Boş bırakırsanız doğal devamını sistem seçer" /></label>
       <div><Submit>Devam bölümü üret</Submit></div></ActionForm></> : null}
     {ps.length ? <><h2>Paylaşımlar</h2><div className="panel"><PlanControls v={v} posts={ps} />{ps.map((p) => <PostRow key={p.id} p={p} v={v} />)}</div></> : null}
     {cs.length ? <><h2>Yorumlar</h2><div className="panel">{cs.map((c) => <div className="post" key={c.id}><b>{c.author}</b> <span className="soft small">{PLATFORM[c.platform]}, {when(c.created_at)}</span><div>{c.text}</div></div>)}</div></> : null}

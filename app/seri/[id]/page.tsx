@@ -4,7 +4,7 @@ import { parts, series, topic, topics, viewsOf } from "@/src/core/db";
 import { dropPart, nextPart, removeSeries, replan, saveSeries } from "../../actions-topics";
 import { ActionForm, Submit } from "../../client";
 import { label, n } from "../../lib";
-import { Badge, Crumbs, PlanState, Progress, Tags } from "../../parts";
+import { Badge, Crumbs, Long, PlanState, Progress, Tags } from "../../parts";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -23,11 +23,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         {(v.status === "sirada" || v.status === "hata") && !v.file ? <ActionForm action={dropPart}><input type="hidden" name="id" value={v.id} /><Submit confirm="Eminim, çıkar">Çıkar</Submit></ActionForm> : null}
       </li>))}</ol> : null}
     {s.plan === "hazir" ? <ActionForm action={nextPart} className="panel form" id="devam" reset>{hidden}
-      <label>Devam bölümü<textarea name="wish" maxLength={500} placeholder="Bu bölümde ne anlatılsın? Boş bırakırsanız serinin doğal devamını sistem seçer." /></label>
+      <label>Devam bölümü<textarea name="wish" placeholder="Bu bölümde ne anlatılsın? Boş bırakırsanız serinin doğal devamını sistem seçer." /></label>
       <div><Submit className="main">Devam bölümü üret</Submit></div></ActionForm> : null}
     <h2>Seri bilgileri</h2>
     <ActionForm key={`${s.name}-${s.topic_id}-${s.requirements.length}`} action={saveSeries} className="panel form">{hidden}
-      {s.request ? <div><b>İsteğiniz</b><p className="quote">{s.request}</p></div> : null}
+      {s.request ? <div><b>İsteğiniz</b><div className="quote"><Long text={s.request} /></div></div> : null}
       <div className="cols"><label>Seri adı<input name="name" defaultValue={s.name} maxLength={80} /></label>
         <label>Konusu<select name="topic_id" defaultValue={s.topic_id}>{topics(t.channel_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label></div>
       <label>Bölümlerde aranacak şartlar<textarea name="requirements" defaultValue={s.requirements.join("\n")} placeholder="Her satıra bir şart" style={{ minHeight: 110 }} /></label>

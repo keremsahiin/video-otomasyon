@@ -7,7 +7,7 @@ import { organizeVideo } from "./actions-topics";
 import { rejectVideo, restoreVideo, retryVideo, reviewVideo, reviseVideo } from "./actions";
 import { ActionForm, Submit } from "./client";
 import { label } from "./lib";
-import { Place } from "./parts";
+import { Checks, Long, Place } from "./parts";
 
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
@@ -27,9 +27,9 @@ export function Review({ v }: { v: Video }) {
         <header><Place v={v} /><h2 style={{ margin: 0 }}>{label(v)}</h2></header>
         {all.length > 1 ? <p className="soft" style={{ margin: 0 }}>{all.find((c) => c.id === v.channel_id)?.name}</p> : null}
         {v.error ? <p className="bad" style={{ overflowWrap: "anywhere" }}>{v.error}</p> : null}
-        {busy && v.revision ? <p className="soft">İstenen değişiklik: {v.revision}</p> : null}
+        {busy && v.revision ? <div className="soft">İstenen değişiklik: <Long text={v.revision} /></div> : null}
         {v.review?.requirements.length && !busy ? (
-          <section className="checks" aria-label="İstek denetimi"><h3>İstediğiniz şartlar</h3><ul>{v.review.requirements.map((r, i) => <li key={i} className={r.ok ? "yes" : "no"}><span className="sr">{r.ok ? "Karşılandı: " : "Karşılanmadı: "}</span>{r.requirement}{r.note ? <small>{r.note}</small> : null}</li>)}</ul></section>
+          <Checks list={v.review.requirements} />
         ) : null}
         {v.notes.length ? <ul className={`notes ${serious ? "serious" : ""}`}>{v.notes.map((x, i) => <li key={i}>{x.replace(/^Üretim: (SORUN: )?/, "").replace(/^DOĞRULUK/, "Doğruluk sorunu")}</li>)}</ul> : null}
         {v.script && !busy ? (

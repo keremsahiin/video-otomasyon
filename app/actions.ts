@@ -47,7 +47,7 @@ export const reviseVideo = async (f: FormData) => act(() => {
   const v = video(id(f));
   if (v?.status !== "onay_bekliyor") return fail("Bu video artık onay beklemiyor.");
   // İstek, son izlemenin denetleyeceği şartlara da eklenir.
-  updateVideo(v.id, { status: "sirada", revision: wish, requirements: [...v.requirements, `Değişiklik isteği: ${wish}`].slice(-15), repaired: 0, attempts: 0, retry_at: null, error: null });
+  updateVideo(v.id, { status: "sirada", revision: wish, requirements: [...v.requirements, `Değişiklik isteği: ${wish}`], repaired: 0, attempts: 0, retry_at: null, error: null });
   log("bilgi", `Değişiklik istendi: ${wish.slice(0, 120)}`, id(f));
   return "Değişiklik alındı, video yeniden üretiliyor.";
 });

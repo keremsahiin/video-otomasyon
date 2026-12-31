@@ -16,3 +16,7 @@ Sonraya bırakılan işler. Yapılınca işaretlenir.
 - [ ] **YouTube oynatma listesi:** Her serinin YouTube'da kendi listesine eklenmesi.
 - [ ] **Fotoğrafı bulunamayan yerler:** Açık lisanslı fotoğrafı olmayan yer şimdilik yazılı sahneyle anlatılıyor. Pexels anahtarı girilince veya kullanıcı kendi fotoğrafını yükleyebilince azalır.
 - [ ] **Openverse günlük sınırı:** Üyeliksiz arama hakkı günde 8-10 fotoğraflı videoya yetmeyebilir. Gerçek kullanımda bakılacak, gerekirse ücretsiz üyelik anahtarı eklenecek.
+- [ ] **Ses efektleri:** Geçişlerde whoosh, büyük sayılarda bass vuruşu (kullanıcının Futbol promptunda isteniyor).
+- [ ] **İstekteki renkler:** "Neon yeşil, siyah, beyaz" gibi istekler şimdilik yalnız Konu ayarlarındaki renkten geliyor.
+- [ ] **Ekranda veri kaynağı:** Video sonunda "Kaynak: FIFA" gibi küçük yazı.
+- [ ] **Hareketli yapay zeka videosu ve 3D sahne:** Video üreten servis bağlanınca.

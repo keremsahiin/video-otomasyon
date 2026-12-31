@@ -2,6 +2,16 @@
 
 Numara `ana.özellik.düzeltme` biçimindedir. Her geliştirme tamamlanınca artar ve git etiketi alır.
 
+## 1.1.1 (1 Ocak 2027)
+
+- **Sınırsız istek:** İstek ve devam bölümü kutularında karakter sınırı yok. Uzun istekteki şartların hepsi üretime ve son izlemeye gider; önceden 12'den sonrası atılıyordu.
+- **Hazır metin:** İstekte sahne sahne yazılmış seslendirme ve ekran yazıları kelimesi kelimesine kullanılır. Sayılar yine denetlenir, sorun varsa onay ekranında yazar.
+- **Süre:** İstekte söylenen süre, konu ve kanal ayarının önüne geçer.
+- **Görünüm:** İstek kutusu yazdıkça büyür, uzun metinler kısa görünüp tıklayınca açılır.
+- **Son izleme:** Videoda bulunmayan müzik ve ses efekti artık karşılanmış sayılmaz.
+
+Ayrıntı: [003](docs/gelistirmeler/003-sinirsiz-prompt/).
+
 ## 1.1.0 (31 Aralık 2026)
 
 - **Konular:** Her konunun kendi promptu, rengi, tasarımı, sesi ve süresi olur. Videolar konu > seri > bölüm düzeninde durur, etiketle süzülür.

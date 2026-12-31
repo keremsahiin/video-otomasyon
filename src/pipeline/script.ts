@@ -4,8 +4,9 @@ import { recentTopics, service } from "../core/db";
 import { askService } from "../providers/custom";
 import { secret } from "../core/secrets";
 import { spoken } from "../core/turkish";
+import { allSpoken, givenPrompt, givenProblems, pin } from "./given";
 import { brief, seriesContext } from "./plan";
-import type { Channel, Profile, Scene, Script, Style, Video } from "../core/types";
+import type { Channel, Given, Profile, Scene, Script, Style, Video } from "../core/types";
 
 /** Türkçe seslendirmenin ölçülen ortalama hızı (sayılar yazıyla sayılır). */
 export const WORDS_PER_SECOND = 2.05;
@@ -30,7 +31,7 @@ const sceneSchema = z.object({
 export const scriptSchema = z.object({
   title: z.string().describe("Yayın başlığı, en çok 80 karakter"),
   hook: z.string().describe("İlk sahnede ekranda görünecek çarpıcı yazı, en çok 7 kelime"),
-  scenes: z.array(sceneSchema).min(3).max(14),
+  scenes: z.array(sceneSchema).min(1).max(40),
   description: z.string().describe("2-3 cümlelik açıklama, etiketsiz"),
   hashtags: z.array(z.string()).describe("4-7 etiket, # işareti olmadan"),
   x_text: z.string().describe("X gönderisi, en çok 240 karakter, link içermez"),
@@ -87,14 +88,16 @@ Görseller (visual)
 ${untrusted}`;
 }
 
-const spokenLength = (s: Script) => s.scenes.reduce((n, x) => n + spoken(x.narration).split(/\s+/).filter(Boolean).length, 0);
+export const spokenLength = (s: Script) => s.scenes.reduce((n, x) => n + spoken(x.narration).split(/\s+/).filter(Boolean).length, 0);
 
 /** Şemanın ifade edemediği kurallar. Boş dizi: senaryo kurguya hazır. */
-export function scriptProblems(s: Script, ch: Pick<Channel, "min_seconds" | "max_seconds">, styles: Style[]): string[] {
-  const out: string[] = [];
+export function scriptProblems(s: Script, ch: Pick<Channel, "min_seconds" | "max_seconds">, styles: Style[], given: Given[] = []): string[] {
+  const out = givenProblems(s, given);
   const words = spokenLength(s);
   const lo = Math.round(ch.min_seconds * WORDS_PER_SECOND * 0.85), hi = Math.round(ch.max_seconds * WORDS_PER_SECOND);
-  if (words < lo || words > hi) out.push(`Toplam metin okununca ${words} kelime tutuyor (sayılar yazıyla sayılır); ${lo}-${hi} arasında olmalı.`);
+  if (!given.length && (s.scenes.length < 3 || s.scenes.length > 14)) out.push("Senaryo 3-14 sahne olmalı.");
+  // Hazır metin kısaltılıp uzatılamaz; süreye etkisi onay ekranında söylenir.
+  if (!allSpoken(given) && (words < lo || words > hi)) out.push(`Toplam metin okununca ${words} kelime tutuyor (sayılar yazıyla sayılır); ${lo}-${hi} arasında olmalı.`);
   s.scenes.forEach((x, i) => {
     const n = `Sahne ${i + 1}`;
     if (!x.narration.trim()) out.push(`${n}: metin boş.`);
@@ -132,8 +135,8 @@ export async function writeScript(ch: Profile, v: Video): Promise<{ script: Scri
   const system = writerSystem(styles, !writer);
   const range = `${Math.round(ch.min_seconds * WORDS_PER_SECOND)}-${Math.round(ch.max_seconds * WORDS_PER_SECOND * 0.95)}`;
   const demands = v.requirements.length ? `\nVideoda mutlaka karşılanacak şartlar (sonra gelen, öncekini geçersiz kılabilir):\n${v.requirements.map((r) => `- ${r}`).join("\n")}\n` : "";
-  const base = `${brief(ch)}${seriesContext(v)}\nBugünün tarihi: ${new Date().toLocaleDateString("tr-TR")}\nKonu: ${v.topic}\nAçı: ${v.angle}\n${demands}` +
-    `Hedef süre: ${ch.min_seconds}-${ch.max_seconds} saniye, yani toplam ${range} kelime seslendirme (sayılar okunduğu gibi sayılır: 2011 dört kelimedir). Her sahne 3-7 saniye, yani en çok 15 kelime; uzun anlatımı iki sahneye böl.`;
+  const base = `${brief(ch)}${seriesContext(v)}\nBugünün tarihi: ${new Date().toLocaleDateString("tr-TR")}\nKonu: ${v.topic}\nAçı: ${v.angle}\n${demands}${givenPrompt(v.given)}` +
+    `Hedef süre: ${ch.min_seconds}-${ch.max_seconds} saniye, yani toplam ${range} kelime seslendirme (sayılar okunduğu gibi sayılır: 2011 dört kelimedir). ${v.given.length ? "" : "Her sahne 3-7 saniye, yani en çok 15 kelime; uzun anlatımı iki sahneye böl."}`;
   const revise = v.revision && v.script
     ? `\n\nBu videonun önceki senaryosu:\n${JSON.stringify({ ...v.script, title: v.title, description: v.description, hashtags: v.hashtags, x_text: v.x_text })}\n\nVideoyu izleyen şunu istedi:\n<istek>\n${v.revision}\n</istek>\nİsteği uygula. İstekle ilgisi olmayan sahnelerin metnini, arama sözünü ve görsel tarifini, ayrıca başlık, açıklama, etiket ve X metnini harfi harfine koru. Fotoğrafın değişmesi isteniyorsa o sahnenin search_query alanını değiştir.`
     : "";
@@ -146,8 +149,7 @@ export async function writeScript(ch: Profile, v: Video): Promise<{ script: Scri
       })
     : null;
   const notesText = facts ? `\n\nAraştırma notları (yalnızca bunlara dayan):\n${JSON.stringify(facts.facts)}` : "";
-  const write = (prompt: string) =>
-    writer ? askService(writer, { schema: scriptSchema, system, prompt: prompt + notesText }) : askClaude({ schema: scriptSchema, system, web: true, prompt });
+  const write = async (prompt: string): Promise<Script> => pin(await (writer ? askService(writer, { schema: scriptSchema, system, prompt: prompt + notesText }) : askClaude({ schema: scriptSchema, system, web: true, prompt })), v.given);
   let script = await write(`${base}${revise}\n\n${writer ? "Senaryoyu yaz." : "Konuyu araştır ve senaryoyu yaz."}`);
   const notes: string[] = [];
 
@@ -155,7 +157,7 @@ export async function writeScript(ch: Profile, v: Video): Promise<{ script: Scri
     script = await write(`${base}\n\nŞu senaryoda düzeltilmesi gerekenler var:\n${JSON.stringify(script)}\n\nSorunlar:\n${reasons.map((r) => `- ${r}`).join("\n")}${v.revision ? `\n\nBu senaryo şu isteğe göre yazıldı, istek korunmalı:\n<istek>\n${v.revision}\n</istek>` : ""}\n\nBunları gider, sorunsuz kısımları koru.`);
   };
   for (let i = 0; i < 2; i++) {
-    const p = scriptProblems(script, ch, styles);
+    const p = scriptProblems(script, ch, styles, v.given);
     if (!p.length) break;
     await fix(p);
   }
@@ -168,13 +170,14 @@ export async function writeScript(ch: Profile, v: Video): Promise<{ script: Scri
       `Gösterilen kaynaklar:\n${JSON.stringify(script.sources)}\n\nKaynakları aç, gerekirse başka kaynaklara bak. Yalnızca gerçekten sorunlu olanları yaz; sorun yoksa boş liste döndür.`,
   });
   let { problems } = await check();
-  if (problems.some((p) => p.serious)) {
+  // Metnin tamamı kullanıcınınsa düzeltilecek bir şey yoktur; sorun onay ekranında ona söylenir.
+  if (!allSpoken(v.given) && problems.some((p) => p.serious)) {
     await fix(problems.map((p) => `${p.claim}: ${p.issue}`));
     ({ problems } = await check());
   }
   notes.push(...problems.map((p) => `${p.serious ? "DOĞRULUK" : "Not"}: ${p.claim}: ${p.issue}`));
 
-  const left = scriptProblems(script, ch, styles);
+  const left = scriptProblems(script, ch, styles, v.given);
   const fatal = left.filter((p) => p.startsWith("Sahne"));
   if (fatal.length) throw new Error(`Senaryo kurallara uymadı: ${fatal.join(" ")}`);
   notes.push(...left);

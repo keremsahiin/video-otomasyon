@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { channel, channels, series, topic, topics, viewsOf } from "@/src/core/db";
-import { STEPS, type Series, type Topic, type Video } from "@/src/core/types";
+import { STEPS, type Review, type Series, type Topic, type Video } from "@/src/core/types";
 import { requestVideos } from "./actions-topics";
 import { ActionForm, Submit } from "./client";
 import { STATUS, STEP, label, n } from "./lib";
@@ -45,6 +45,22 @@ export function Tiles({ list, part, children }: { list: Video[]; part?: boolean;
   const views = viewsOf(list.map((v) => v.id));
   return <div className={part ? "strip" : "grid"}>{list.map((v) => <Tile key={v.id} v={v} part={part} views={views.get(v.id)} />)}{children}</div>;
 }
+/** Uzun metin sayfayı doldurmasın diye başı görünür, tıklayınca tamamı açılır. */
+export const Long = ({ text }: { text: string }) => text.length <= 320 ? <>{text}</> : (
+  <details className="long"><summary><span className="short">{text.slice(0, 220).trimEnd()}… </span><span className="more" /></summary><span className="full">{text}</span></details>
+);
+/** Karşılanmayan şartlar hep açık durur; karşılananlar çoksa onay düğmesini aşağı itmesin diye tek satırda toplanır. */
+export function Checks({ list }: { list: Review["requirements"] }) {
+  const row = (r: Review["requirements"][number], i: number) => <li key={i} className={r.ok ? "yes" : "no"}><span className="sr">{r.ok ? "Karşılandı: " : "Karşılanmadı: "}</span><Long text={r.requirement} />{r.note ? <small>{r.note}</small> : null}</li>;
+  const met = list.filter((r) => r.ok), missing = list.filter((r) => !r.ok);
+  return (
+    <section className="checks" aria-label="İstek denetimi"><h3>İstediğiniz şartlar</h3>
+      {list.length <= 8 ? <ul>{list.map(row)}</ul> : (<>
+        {missing.length ? <ul>{missing.map(row)}</ul> : null}
+        {met.length ? <details className="met"><summary>{met.length} şart karşılandı</summary><ul>{met.map(row)}</ul></details> : null}</>)}
+    </section>
+  );
+}
 export const PlanState = ({ s }: { s: Series }) =>
   s.plan === "hazir" ? null : <p className={s.plan === "hata" ? "bad" : "soft"} style={{ margin: 0 }}>{s.plan === "hata" ? `İstek planlanamadı: ${s.error}` : s.error ? `Yeniden denenecek: ${s.error}` : "İstek okunuyor, bölümlerine ayrılıyor…"}</p>;
 
@@ -54,7 +70,7 @@ export function RequestBox({ topicId }: { topicId?: number }) {
   return (
     <ActionForm action={requestVideos} className="request panel" reset>
       <label htmlFor="istek">Ne üretelim?</label>
-      <textarea id="istek" name="request" maxLength={2000} placeholder="Örnek: Osmanlı'nın üç büyük kuşatması, her biri ayrı video olsun. Gerçek görseller kullan, sonunda haritada göster." />
+      <textarea id="istek" name="request" placeholder="Örnek: Osmanlı'nın üç büyük kuşatması, her biri ayrı video olsun. Gerçek görseller kullan, sonunda haritada göster." />
       <div className="row">
         {topicId ? <input type="hidden" name="topic_id" value={topicId} /> : (
           <select name="topic_id" aria-label="Konu" defaultValue={list[0]?.id}>

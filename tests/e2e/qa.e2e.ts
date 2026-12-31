@@ -46,11 +46,9 @@ test("boş hâlde her sayfa açılır, başlığı ve boş durum yazısı doğru
   await page.getByText("Otomasyon kapalı").waitFor();
   assert.equal(await page.title(), "Video Otomasyon");
 });
-test("ana sayfa: konu yazma, boş bırakma, uzun konu ve iki anahtar", async () => {
+test("ana sayfa: konu yazma, boş bırakma ve iki anahtar", async () => {
   await go("/");
-  await page.getByLabel("Ne üretelim?").evaluate((i) => { i.removeAttribute("maxlength"); });
-  await page.getByLabel("Ne üretelim?").fill("a".repeat(2001)); await btn("Üret").click();
-  await alert("İstek en çok 2000 karakter olabilir.");
+  assert.equal(await page.locator("#istek[maxlength], textarea[name=wish][maxlength]").count(), 0);
   assert.equal(one("SELECT count(*) n FROM videos").n, 0);
   await page.getByLabel("Ne üretelim?").fill("<b>Konu</b> & 'tırnak'"); await btn("Üret").click(); await toast("İstek alındı, birazdan bölümlerine ayrılıp sıraya girecek.");
   assert.equal(await page.locator(".error").count(), 0, "eski hata kalkmalı"); await page.getByText("İstek okunuyor, bölümlerine ayrılıyor…").waitFor();

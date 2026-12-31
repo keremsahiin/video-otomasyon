@@ -4,7 +4,8 @@ import { UserError } from "@/src/core/errors";
 /** Her işlem sonucunu söyler: `ok` ekranda kısa süre görünür, `error` formun altında kalır, `go` varsa o sayfaya geçilir. */
 export type Result = { ok: string; go?: string } | { error: string };
 
-export const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+/** Tarayıcı formdaki satır sonlarını CRLF yapar; metin yazıldığı gibi saklanır. */
+export const str = (f: FormData, k: string) => String(f.get(k) ?? "").replace(/\r\n?/g, "\n").trim();
 export const formId = (f: FormData) => Number(f.get("id"));
 export const fail = (m: string): never => { throw new UserError(m); };
 export async function act(job: () => string | { ok: string; go?: string } | Promise<string>): Promise<Result> {

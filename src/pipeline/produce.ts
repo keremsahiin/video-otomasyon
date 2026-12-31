@@ -9,8 +9,9 @@ import { photos } from "../providers/photos";
 import { aiImage, stockVideo } from "../providers/visuals";
 import { notify } from "../core/notify";
 import { approve } from "../publish/schedule";
-import { cleanTags } from "./plan";
-import { asEmphasis, pickTopic, usableStyles, writeScript } from "./script";
+import { allSpoken } from "./given";
+import { PART_WISH, cleanTags, readOne } from "./plan";
+import { WORDS_PER_SECOND, asEmphasis, pickTopic, spokenLength, usableStyles, writeScript } from "./script";
 import { pickMusic, rasterize, renderVideo } from "./render";
 import { checkVideo } from "./quality";
 import { watchVideo } from "./watch";
@@ -23,22 +24,33 @@ const hash = (...p: unknown[]) => crypto.createHash("sha1").update(JSON.stringif
 export async function produce(id: number): Promise<void> {
   let v = video(id);
   if (!v) return;
-  const ch = profile(v);
+  let ch = profile(v);
   const dir = videoDir(id);
 
   if (!v.topic || !v.angle) {
     setStep(id, "fikir");
-    if (v.topic) updateVideo(id, { angle: "Konunun en şaşırtıcı yanı" });
-    else {
+    if (v.topic) {
+      const r = await readOne(ch, v.wish || v.topic);
+      updateVideo(id, { wish: v.wish || v.topic, topic: r.topic || v.topic, angle: r.angle || "Konunun en şaşırtıcı yanı", given: r.given, min_seconds: r.min_seconds, max_seconds: r.max_seconds,
+        requirements: [...new Set([...v.requirements.filter((x) => !x.startsWith(PART_WISH)), ...r.requirements])] });
+    } else {
       const t = await pickTopic(ch, v);
       updateVideo(id, t);
       log("bilgi", `Konu seçildi: ${t.topic}`, id);
     }
     v = video(id)!;
+    ch = profile(v);
   }
 
   if (!v.script || v.revision) {
     setStep(id, "senaryo");
+    // Kullanıcının değişiklik isteği süreyi veya hazır metni de değiştirebilir; otomatik düzeltme değiştiremez.
+    if (v.revision && v.script && !v.repaired && (v.given.length || /\d|["“”]|seslendirme|ekran yazı/i.test(v.revision))) {
+      const r = await readOne(ch, v.revision, JSON.stringify(v.script.scenes.map((s) => ({ seslendirme: s.narration, ekran: s.headline }))));
+      updateVideo(id, { given: r.text_change === "yok" ? v.given : r.text_change === "tamami" ? r.given : [], ...(r.min_seconds ? { min_seconds: r.min_seconds, max_seconds: r.max_seconds } : {}) });
+      v = video(id)!;
+      ch = profile(v);
+    }
     const { script, notes } = await writeScript(ch, v);
     updateVideo(id, {
       script, notes, revision: null, title: script.title, description: script.description,
@@ -51,9 +63,13 @@ export async function produce(id: number): Promise<void> {
   const notes = v.notes.filter((n) => !n.startsWith("Üretim:"));
 
   setStep(id, "ses");
+  // Hazır metin kısaltılamaz; istenen süreye sığması için ses anlaşılır kaldığı kadar hızlanır.
+  // "Tam 30 saniye" gibi dar istekte aralığın ortası, geniş aralıkta üst sınır hedeflenir.
+  const goal = ch.max_seconds < ch.min_seconds * 1.25 ? (ch.min_seconds + ch.max_seconds) / 2 : ch.max_seconds;
+  const fixed = allSpoken(v.given), pace = fixed ? Math.min(1.2, Math.max(1, spokenLength(script) / WORDS_PER_SECOND / goal)) : 1;
   const voices = await speak(ch, script.scenes.map((s) => ({
-    text: s.narration, base: path.join(dir, `ses-${hash(ch.voice_provider, ch.voice_name, s.narration)}`),
-  })));
+    text: s.narration, base: path.join(dir, `ses-${hash(ch.voice_provider, ch.voice_name, s.narration, ...(pace > 1 ? [pace] : []))}`),
+  })), pace);
 
   setStep(id, "gorseller");
   const scenes: TimedScene[] = script.scenes.map((s, i) => ({ ...s, audio: voices[i].file, duration: voices[i].duration, words: voices[i].words, asset: null, asset_kind: null, asset_seconds: null, credit: null }));
@@ -66,14 +82,15 @@ export async function produce(id: number): Promise<void> {
   await addMaps(ch, dir, scenes, notes, fallback);
 
   setStep(id, "kurgu");
+  const music = pickMusic(id);
   const { final, thumb } = await renderVideo(
-    { scenes, hook: script.hook, accent: ch.accent, theme: ch.theme, seed: id, channel: ch.name, music: pickMusic(id), musicVolume: ch.music_volume }, dir);
+    { scenes, hook: script.hook, accent: ch.accent, theme: ch.theme, seed: id, channel: ch.name, music, musicVolume: ch.music_volume }, dir);
 
   setStep(id, "kontrol");
-  const q = await checkVideo(final, ch, script.scenes.map((s, i) => ({ text: s.narration, heard: voices[i].heard })));
+  const q = await checkVideo(final, ch, script.scenes.map((s, i) => ({ text: s.narration, heard: voices[i].heard })), fixed);
   let review: Review | null = null, fix = "";
   try {
-    ({ fix, ...review } = await watchVideo(final, v, scenes, usableStyles(ch).join(", "), notes.filter((n) => n.startsWith("Üretim:"))));
+    ({ fix, ...review } = await watchVideo(final, v, scenes, usableStyles(ch).join(", "), notes.filter((n) => n.startsWith("Üretim:")), { fixedText: v.given.length > 0, music: Boolean(music) }));
   } catch (e) { notes.push(`Üretim: Son izleme yapılamadı, videoyu dikkatle izleyin (${(e as Error).message.slice(0, 160)})`); }
   notes.push(...q.warnings.map((w) => `Üretim: ${w}`), ...q.errors.map((w) => `Üretim: SORUN: ${w}`), ...(review?.defects ?? []).map((d) => `Üretim: Son izleme: ${d}`));
   let made: Made = {
@@ -106,7 +123,7 @@ export async function produce(id: number): Promise<void> {
   const { title } = made.fields;
   if (!channel(ch.id).auto_publish) { await notify("Video onayını bekliyor", title); return; }
   // Otomatik paylaşım açıkken bile sorunlu video insan onayına kalır.
-  if (made.errors.length || !made.fields.review || faults(made.fields.review) || made.fields.notes.some((n) => n.startsWith("DOĞRULUK"))) {
+  if (made.errors.length || !made.fields.review || faults(made.fields.review) || made.fields.notes.some((n) => /^(DOĞRULUK|Hazır metin)/.test(n))) {
     log("uyari", "Kalite kontrolde sorun bulundu, otomatik paylaşılmadı; onayınızı bekliyor", id);
     await notify("Video kontrolden geçemedi, onayını bekliyor", title);
   } else if (!channel(ch.id).platforms.length) {

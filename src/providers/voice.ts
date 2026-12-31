@@ -46,10 +46,10 @@ export function alignWords(text: string, heard: Timed[], duration: number): Word
   return tokens.map((text, i) => ({ text, start: times[i]![0], end: times[i]![1] }));
 }
 
-async function localVoice(items: { text: string; file: string }[], voice: string): Promise<Timed[][] & { heard?: string[] }> {
+async function localVoice(items: { text: string; file: string }[], voice: string, pace: number): Promise<Timed[][] & { heard?: string[] }> {
   const { stdout } = await run(path.join(ROOT, ".venv/bin/python"), [path.join(ROOT, "python/ses.py")], {
     input: JSON.stringify({
-      voice, speed: 1.05,
+      voice, speed: 1.05 * pace,
       jobs: items.map((i) => ({ text: i.text.split(/\s+/).map(spokenToken).join(" "), wav: i.file, synth: !fs.existsSync(i.file) })),
     }),
     env: { OTOMASYON_MODELLER: MODELS, SUPERTONIC_CACHE_DIR: path.join(MODELS, "supertonic"), HF_HOME: path.join(MODELS, "hf") },
@@ -87,7 +87,7 @@ async function elevenLabs(text: string, file: string, voiceId: string): Promise<
   return words;
 }
 
-export async function speak(ch: Channel, scenes: { text: string; base: string }[]): Promise<Spoken[]> {
+export async function speak(ch: Channel, scenes: { text: string; base: string }[], pace = 1): Promise<Spoken[]> {
   if (ch.voice_provider === "elevenlabs") {
     const voiceId = secret("ELEVENLABS_VOICE_ID");
     if (!voiceId) throw new Error("ElevenLabs seçili ama ses kimliği (Voice ID) girilmemiş");
@@ -103,7 +103,7 @@ export async function speak(ch: Channel, scenes: { text: string; base: string }[
     return out;
   }
   const items = scenes.map((s) => ({ text: s.text, file: `${s.base}.wav` }));
-  const timed = await localVoice(items, ch.voice_name);
+  const timed = await localVoice(items, ch.voice_name, pace);
   return Promise.all(items.map(async (it, i) => {
     const duration = await mediaDuration(it.file);
     return { file: it.file, duration, heard: timed.heard![i], words: alignWords(it.text, timed[i], duration) };

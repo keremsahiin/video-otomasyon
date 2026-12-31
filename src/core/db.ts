@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { BACKUPS, DATA } from "./paths";
 import { STYLES } from "./types";
-import type { Channel, Platform, Post, Profile, Script, Series, Service, Step, Topic, Video, VideoStatus } from "./types";
+import type { Channel, Given, Platform, Post, Profile, Script, Series, Service, Step, Topic, Video, VideoStatus } from "./types";
 
 let _db: DatabaseSync | null = null;
 
@@ -118,6 +118,10 @@ function prepare(d: DatabaseSync) {
   addColumn("channels", "text_service", "INTEGER NOT NULL DEFAULT 0");
   addColumn("channels", "image_service", "INTEGER NOT NULL DEFAULT 0");
   addColumn("posts", "uncertain", "INTEGER NOT NULL DEFAULT 0");
+  addColumn("videos", "wish", "TEXT NOT NULL DEFAULT ''");
+  addColumn("videos", "given", "TEXT NOT NULL DEFAULT '[]'");
+  addColumn("videos", "min_seconds", "INTEGER");
+  addColumn("videos", "max_seconds", "INTEGER");
   // Tek komut: iki süreç birden boş veritabanı görse de kanal bir kez eklenir.
   d.prepare("INSERT INTO channels (name, prompt) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM channels)").run(
     "İlk kanal",
@@ -148,7 +152,7 @@ const toChannel = (r: Row): Channel => ({
 const toVideo = (r: Row): Video => ({
   ...(r as any), hashtags: JSON.parse(r.hashtags), notes: JSON.parse(r.notes),
   script: r.script ? (JSON.parse(r.script) as Script) : null,
-  tags: JSON.parse(r.tags), requirements: JSON.parse(r.requirements), review: r.review ? JSON.parse(r.review) : null,
+  tags: JSON.parse(r.tags), requirements: JSON.parse(r.requirements), given: JSON.parse(r.given), review: r.review ? JSON.parse(r.review) : null,
 });
 const toTopic = (r: Row): Topic => ({ ...(r as any), daily: Boolean(r.daily) });
 const toSeries = (r: Row): Series => ({ ...(r as any), requirements: JSON.parse(r.requirements) });
@@ -232,12 +236,13 @@ export const removePart = (id: number) => atomic(() => {
 export const deleteSeries = (id: number) => atomic(() =>
   Boolean(db().prepare("DELETE FROM series WHERE id = ? AND NOT EXISTS (SELECT 1 FROM videos WHERE series_id = ?)").run(id, id).changes));
 
-/** Üretim hattının gördüğü ayarlar: kanalınki, üstüne konununki. */
-export function profile(v: Pick<Video, "channel_id" | "topic_id">): Profile {
+/** Üretim hattının gördüğü ayarlar: kanalınki, üstüne konununki, onun üstüne istekte söylenen süre. */
+export function profile(v: Pick<Video, "channel_id" | "topic_id"> & Partial<Pick<Video, "min_seconds" | "max_seconds">>): Profile {
   const c = channel(v.channel_id), t = topic(v.topic_id);
   return {
     ...c, theme: t?.theme ?? "enerjik", topic_name: t?.name ?? "", topic_prompt: t?.prompt ?? "", accent: t?.accent ?? c.accent, voice_name: t?.voice_name ?? c.voice_name,
     ...(t?.min_seconds && t.max_seconds ? { min_seconds: t.min_seconds, max_seconds: t.max_seconds } : {}),
+    ...(v.min_seconds && v.max_seconds ? { min_seconds: v.min_seconds, max_seconds: v.max_seconds } : {}),
   };
 }
 
@@ -263,12 +268,12 @@ export function videos(status?: VideoStatus | VideoStatus[], limit = 200, offset
   return (db().prepare(`SELECT * FROM videos ${where} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...s, limit, offset) as Row[]).map(toVideo);
 }
 export const updateVideo = (id: number, p: Partial<Video> & { retry_at?: string | null }) => update("videos", id, p);
-export function createVideo(topicId: number, subject = "", o: { angle?: string; series?: number; requirements?: string[]; tags?: string[] } = {}): number {
+export function createVideo(topicId: number, subject = "", o: { angle?: string; series?: number; requirements?: string[]; tags?: string[]; wish?: string; given?: Given[]; min_seconds?: number | null; max_seconds?: number | null } = {}): number {
   const t = topic(topicId);
   if (!t) throw new Error("Konu bulunamadı");
   const part = o.series ? parts(o.series).length + 1 : 1;
-  return Number(db().prepare("INSERT INTO videos (channel_id, topic_id, topic, angle, series_id, part, requirements, tags, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .run(t.channel_id, topicId, subject, o.angle ?? "", o.series ?? null, part, JSON.stringify(o.requirements ?? []), JSON.stringify(o.tags ?? []), now()).lastInsertRowid);
+  return Number(db().prepare("INSERT INTO videos (channel_id, topic_id, topic, angle, series_id, part, requirements, tags, wish, given, min_seconds, max_seconds, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(t.channel_id, topicId, subject, o.angle ?? "", o.series ?? null, part, JSON.stringify(o.requirements ?? []), JSON.stringify(o.tags ?? []), o.wish ?? "", JSON.stringify(o.given ?? []), o.min_seconds ?? null, o.max_seconds ?? null, now()).lastInsertRowid);
 }
 /** Sıradaki videoyu tek işlemde sahiplenir; iki işçi açılsa bile aynı video iki kez üretilmez. */
 export function claimNextVideo(): Video | null {

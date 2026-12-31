@@ -1,6 +1,6 @@
 {
   "name": "video-otomasyon",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,7 @@
     "isci": "tsx src/worker/index.ts",
     "tipler": "tsc --noEmit",
     "test": "OTOMASYON_VERI=.test-veri tsx --test tests/*.test.ts",
-    "e2e": "OTOMASYON_DIST=.next-test OTOMASYON_VERI=.test-veri next build > /dev/null && tsx --test tests/e2e/*.e2e.ts"
+    "e2e": "OTOMASYON_DIST=.next-test OTOMASYON_VERI=.test-veri next build > /dev/null && tsx --test --test-concurrency=4 tests/e2e/*.e2e.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.358",
