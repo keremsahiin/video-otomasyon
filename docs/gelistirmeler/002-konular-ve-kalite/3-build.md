@@ -15,7 +15,7 @@ Durum: bitti
 | V2 Harita ve rota | Bitti | `src/providers/map.ts` |
 | V3 Zaman çizelgesi, geçişler; V4 Üç tasarım | Bitti | `remotion/Short.tsx`, `remotion/look.ts` |
 | V5 İstek takibi ve son izleme | Bitti | `src/pipeline/watch.ts`, `src/pipeline/produce.ts` |
-| V6 İstanbul karşılaştırması | 4. aşamada yapılır | |
+| V6 İstanbul karşılaştırması | Bitti | Sonuç aşağıda |
 | S1 Sürüm kuralı | Bitti | `CHANGELOG.md`, `.claude/skills/kerem/SKILL.md`, `app/layout.tsx` |
 
 ## Plandan sapmalar
@@ -26,3 +26,16 @@ Durum: bitti
 ## Yapım sırasında çıkan olay
 
 Bir deneme betiği, ayrı veri klasörü verilmeden çalıştırıldığı için 1.1.0 veritabanı taşıması kullanıcının asıl veritabanında erken çalıştı. Taşıma yalnız ekleme yapar ve önce kopya alır (`data/yedek/surum-1.0.0-oncesi-1.1.0.db`). Bütün video, paylaşım, yorum, kayıt ve ayarlar kopyayla karşılaştırıldı, fark çıkmadı; açık olan 1.0.0 paneli çalışmayı sürdürdü. Eski sürüm açıkken eklenebilecek konusuz kayıtlar için açılışta kendini düzelten adım eklendi.
+
+## V6: İstanbul isteği yeniden üretildi
+
+Aynı istek, asıl verinin kopyası üzerinde gerçek Claude ve gerçek kaynaklarla çalıştırıldı.
+
+| | 1.0.0 | 1.1.0 |
+|---|---|---|
+| Video sayısı | İstenen iki videodan biri | İkisi de, aynı seride |
+| Fotoğraf | Yok | Gerçek yer fotoğrafları, fotoğrafçı adıyla |
+| Harita | Yok | Numaralı duraklar, çizilen rota, yürüyüş mesafesi |
+| İstek takibi | Yok | Anadolu yakası: 1 şart eksik, onay ekranında yazıyor. Avrupa yakası: bir değişiklik isteğinden sonra 6 şartın 6'sı tamam |
+
+Anadolu yakası videosunun iki sahnesi fotoğrafsız kaldı. Fethi Paşa Korusu'nun açık lisanslı fotoğrafı bulunamadı, Openverse'ün günlük arama hakkı da testlerde dolmuştu.

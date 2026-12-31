@@ -1,6 +1,6 @@
 # 002 Konular ve video kalitesi: QA + verify + complete
 
-Durum: sürüyor
+Durum: tamamlandı
 
 ## QA
 
@@ -20,3 +20,26 @@ Testler: `tests/e2e/qa.e2e.ts` (eski ekranlar), `tests/e2e/qa-konu.e2e.ts` (yeni
 | Bulunamayan sayfa | Olmayan seri ve konu | Türkçe hata sayfası | Geçti |
 | Görünüm | 8 yeni ekran, açık ve koyu tema, 1280, 820 ve 390 genişlik | Taşma, soluk yazı, etiketsiz alan ve adsız düğme yok | Geçti |
 | Eski ekranlar | 001'deki QA'nın tamamı yeni düzene uyarlandı | 15 test | Geçti |
+
+## Verify
+
+Kod `32e6a08` kaydında dondurulduktan sonra resmi komutlarla koşuldu (31 Aralık 2026, 20:50-20:55). Koşu sırasında yalnız belgeler değişti.
+
+| Komut | Sonuç |
+|---|---|
+| `pnpm tipler` | Hatasız |
+| `pnpm test` | 42/42 |
+| `pnpm e2e` | 48/48 (23 e2e, 25 QA), atlanan yok |
+
+İlk verify denemesi (20:33) testlerden geçti, ama aynı aşamadaki yükseltme denemesi 3 bulgu çıkardı; 4. aşamaya dönüldü (22, 23 ve 24. bulgular).
+
+## Yapılmayan testler
+
+- OpenAI görseli, Pexels, ElevenLabs, YouTube, Instagram, X: gerçek anahtar ve hesapla denenmedi (backlogda).
+- Sesin kulağa nasıl geldiği: beğeni kullanıcıda.
+- "Mac açılınca başla": gerçek bir oturum açılışıyla denenmedi.
+- Günde 8-10 fotoğraflı video: uzun süreli üretim denenmedi (backlogda).
+
+## Complete
+
+31 Aralık 2026'da 1.1.0 olarak tamamlandı. Sonraya kalanlar [BACKLOG.md](../../BACKLOG.md) içinde.

@@ -1,6 +1,6 @@
 # 002 Konular ve video kalitesi: Review + triage
 
-Durum: sürüyor
+Durum: bitti (6. tur sıfır bulgu)
 
 ## Tur 1
 
@@ -67,3 +67,49 @@ Durum: sürüyor
 |---|---|---|---|---|---|
 | 19 | Orta | Otomatik düzeltme bir kusuru giderirken başkasını doğurabiliyor (durak adını "Köprü" diye kısaltınca durak haritadan düştü) | `produce.ts`, `script.ts` | İki hâl karşılaştırılır, kusuru az olan kalır; yer adı tam yazılır | Giderildi |
 | 20 | Düşük | Haritada yürüyüş mesafesi en üstteki durağın üstüne biniyordu | `Short.tsx`, `map.ts` | Başlığın hemen altına alındı, harita biraz indirildi | Giderildi |
+
+## Tur 4
+
+### Çalıştırılan testler
+
+| Test | Sonuç |
+|---|---|
+| Tip kontrolü, birim ve akış | Temiz, 40/40 |
+| E2e ve QA'nın tamamı | 48/48 |
+| Gerçek üretim: İstanbul 2. bölüm, değişiklik isteğiyle yeniden | 6 şartın 6'sı tamam, kusur yok |
+| Başlatıcı, ayrı klasörde | 1 bulgu |
+
+### Bulgular
+
+| No | Önem | Bulgu | Yer | Triage kararı | Sonuç |
+|---|---|---|---|---|---|
+| 21 | Yüksek | Klasör zaten varsa başlatıcı yeni sürümün paketlerini kurmuyordu, panel açılmazdı | `Baslat.command` | Kilit dosyası yeniyse paketler kurulur | Giderildi |
+
+## Tur 5
+
+### Çalıştırılan testler
+
+| Test | Sonuç |
+|---|---|
+| Tip kontrolü, birim ve akış | Temiz, 40/40 |
+| E2e ve QA'nın tamamı | 48/48 |
+| 1.0.0'dan 1.1.0'a yükseltme: temiz kopya, gerçek verinin kopyası, başlatıcının tamamı | 3 bulgu |
+
+### Bulgular
+
+| No | Önem | Bulgu | Yer | Triage kararı | Sonuç |
+|---|---|---|---|---|---|
+| 22 | Kritik | Panel ve işçi veritabanını aynı anda açınca işçi "database is locked" ile düşüyor, otomasyon kapanıyordu | `db.ts` | Kilitte beklenir, gerekirse açılış baştan denenir | Giderildi |
+| 23 | Orta | İki süreç boş veritabanını birlikte görürse ilk kanal iki kez eklenebilirdi | `db.ts` | Tek komutla eklenir | Giderildi |
+| 24 | Orta | Yarıda kesilen sürüm yedeği tamam sayılabilirdi | `db.ts` | Geçici dosyaya yazılır, bitince adını alır | Giderildi |
+
+`tests/acilis.test.ts` eklendi. 22. bulguyu eski kodda yakaladığı görüldü. Düzeltmeden sonra yükseltme üç kez üst üste sorunsuz geçti.
+
+## Tur 6
+
+| Test | Sonuç |
+|---|---|
+| Tip kontrolü, birim ve akış | Temiz, 42/42 |
+| E2e ve QA'nın tamamı | 48/48 |
+
+Bulgu yok.
