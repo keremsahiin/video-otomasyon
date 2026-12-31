@@ -13,8 +13,10 @@ function toTopics(d: DatabaseSync) {
   if (has("SELECT 1 FROM sqlite_master WHERE name = 'topics'")) return;
   const copy = path.join(BACKUPS, "surum-1.0.0-oncesi-1.1.0.db");
   if (has("SELECT 1 FROM videos LIMIT 1") && !fs.existsSync(copy)) {
-    // Panel ve işçi birlikte açılırsa kopyayı biri alır, ötekinin denemesi "dosya var" der.
-    try { d.prepare("VACUUM INTO ?").run(copy); } catch (e) { if (!fs.existsSync(copy)) throw e; }
+    // Her süreç kendi geçici dosyasına yazar; yarıda kesilen kopya yedek sayılmaz.
+    const part = `${copy}.${process.pid}`;
+    fs.rmSync(part, { force: true });
+    try { d.prepare("VACUUM INTO ?").run(part); if (!fs.existsSync(copy)) fs.renameSync(part, copy); } finally { fs.rmSync(part, { force: true }); }
   }
   d.exec("BEGIN IMMEDIATE");
   try {
@@ -46,12 +48,23 @@ function toTopics(d: DatabaseSync) {
   } catch (e) { d.exec("ROLLBACK"); throw e; }
 }
 
+/** Panel ve işçi birlikte açılınca SQLite bazı kilitlerde beklemeden hata verir; açılış baştan denenir. */
 export function db(): DatabaseSync {
-  if (_db) return _db;
-  const d = new DatabaseSync(path.join(DATA, "otomasyon.db"));
+  const until = Date.now() + 20_000;
+  while (!_db) {
+    const d = new DatabaseSync(path.join(DATA, "otomasyon.db"), { timeout: 5000 });
+    try { prepare(d); _db = d; } catch (e) {
+      d.close();
+      if (((e as { errcode?: number }).errcode ?? 0) % 256 !== 5 || Date.now() > until) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50 + Math.random() * 100);
+    }
+  }
+  return _db;
+}
+
+function prepare(d: DatabaseSync) {
   d.exec(`
     PRAGMA journal_mode = WAL;
-    PRAGMA busy_timeout = 5000;
     PRAGMA foreign_keys = ON;
     CREATE TABLE IF NOT EXISTS channels (
       id INTEGER PRIMARY KEY, name TEXT NOT NULL, prompt TEXT NOT NULL,
@@ -105,12 +118,11 @@ export function db(): DatabaseSync {
   addColumn("channels", "text_service", "INTEGER NOT NULL DEFAULT 0");
   addColumn("channels", "image_service", "INTEGER NOT NULL DEFAULT 0");
   addColumn("posts", "uncertain", "INTEGER NOT NULL DEFAULT 0");
-  if (!d.prepare("SELECT 1 FROM channels LIMIT 1").get()) {
-    d.prepare("INSERT INTO channels (name, prompt) VALUES (?, ?)").run(
-      "İlk kanal",
-      "Az bilinen, şaşırtıcı ama doğrulanabilir bilgiler. Bilim, tarih, doğa ve günlük hayattan. Merak uyandıran, sade ve akıcı bir anlatım.",
-    );
-  }
+  // Tek komut: iki süreç birden boş veritabanı görse de kanal bir kez eklenir.
+  d.prepare("INSERT INTO channels (name, prompt) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM channels)").run(
+    "İlk kanal",
+    "Az bilinen, şaşırtıcı ama doğrulanabilir bilgiler. Bilim, tarih, doğa ve günlük hayattan. Merak uyandıran, sade ve akıcı bir anlatım.",
+  );
   toTopics(d);
   // Eski sürüm açıkken eklenmiş kanal ve videolar konusuz kalmasın.
   d.exec(`
@@ -119,7 +131,6 @@ export function db(): DatabaseSync {
   `);
   // SQLite'ın kendi küçültmesi Türkçe harfleri tanımaz; arama bununla yapılır.
   d.function("tr_kucuk", { deterministic: true }, (s) => String(s ?? "").toLocaleLowerCase("tr"));
-  return (_db = d);
 }
 
 export const now = () => new Date().toISOString();
