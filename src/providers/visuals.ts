@@ -3,7 +3,12 @@ import { download } from "../core/net";
 import { secret } from "../core/secrets";
 import { service, setting } from "../core/db";
 import { run } from "../core/run";
+import { CODEX, codexSignedIn } from "./codex";
 import { serviceImage } from "./custom";
+import type { Channel } from "../core/types";
+
+/** Kanalın seçtiği çizer bağlı mı? */
+export const canDraw = (ch: Pick<Channel, "image_service">) => Boolean(ch.image_service === CODEX ? codexSignedIn() : ch.image_service ? service(ch.image_service) : secret("OPENAI_API_KEY"));
 
 /** `credit` açıklamaya, `screen` videonun üstüne yazılır. */
 export interface Asset { kind: "video" | "image"; credit: string | null; screen?: string; id?: number | string }
@@ -28,7 +33,7 @@ export async function stockVideo(q: string, seconds: number, file: string, used:
   return { kind: "video", credit: `${pick.user.name} / Pexels`, id: pick.id };
 }
 
-/** `serviceId` 0 ise OpenAI, değilse panelden eklenen servis kullanılır. */
+/** `serviceId` 0 ise OpenAI, değilse panelden eklenen servis kullanılır. Codex görselleri `codexDraw` ile toplu çizilir. */
 export async function aiImage(prompt: string, file: string, serviceId = 0): Promise<Asset> {
   if (serviceId) {
     const s = service(serviceId);

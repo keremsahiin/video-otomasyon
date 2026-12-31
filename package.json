@@ -1,6 +1,6 @@
 {
   "name": "video-otomasyon",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "panel": "next dev -p 4300 -H 127.0.0.1",
     "isci": "tsx src/worker/index.ts",
     "tipler": "tsc --noEmit",
-    "test": "OTOMASYON_VERI=.test-veri tsx --test tests/*.test.ts",
+    "test": "OTOMASYON_VERI=.test-veri CODEX_HOME=.test-veri/codex tsx --test tests/*.test.ts",
     "e2e": "OTOMASYON_DIST=.next-test OTOMASYON_VERI=.test-veri next build > /dev/null && tsx --test --test-concurrency=4 tests/e2e/*.e2e.ts"
   },
   "dependencies": {
@@ -20,6 +20,7 @@
     "@fontsource-variable/instrument-sans": "^6.0.1",
     "@mapbox/vector-tile": "^3.0.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@openai/codex": "0.180.0",
     "@remotion/bundler": "^4.0.553",
     "@remotion/renderer": "^4.0.553",
     "@remotion/transitions": "^4.0.553",

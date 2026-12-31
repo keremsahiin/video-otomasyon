@@ -6,8 +6,11 @@ import { videoDir } from "../core/paths";
 import { mediaDuration, speak } from "../providers/voice";
 import { MAP_CREDIT, MAP_SCREEN, drawMap, sameName } from "../providers/map";
 import { photos } from "../providers/photos";
+import { CODEX, codexBusy, codexDraw } from "../providers/codex";
+import { cutout } from "../providers/layers";
 import { aiImage, stockVideo } from "../providers/visuals";
 import { notify } from "../core/notify";
+import { run } from "../core/run";
 import { approve } from "../publish/schedule";
 import { allSpoken } from "./given";
 import { PART_WISH, cleanTags, readOne } from "./plan";
@@ -51,7 +54,14 @@ export async function produce(id: number): Promise<void> {
       v = video(id)!;
       ch = profile(v);
     }
+    // Codex hakkı dolmaya yakınsa senarist baştan başka görsel seçsin; yoksa o sahneler yazıya dönerdi.
+    let spared = "";
+    if (!v.script && ch.image_service === CODEX && usableStyles(ch).includes("gorsel")) {
+      const why = await codexBusy();
+      if (why) { ch = { ...ch, styles: ch.styles.filter((s) => s !== "gorsel") }; spared = `Yapay zeka görseli kullanılmadı (${why})`; }
+    }
     const { script, notes } = await writeScript(ch, v);
+    if (spared) { notes.push(spared); log("uyari", spared, id); }
     updateVideo(id, {
       script, notes, revision: null, title: script.title, description: script.description,
       hashtags: script.hashtags.map((h) => h.replace(/[#\s]/g, "")).filter(Boolean), x_text: script.x_text, ...(v.tags.length ? {} : { tags: cleanTags(script.tags ?? []) }),
@@ -77,6 +87,7 @@ export async function produce(id: number): Promise<void> {
     notes.push(`Üretim: Sahne ${i + 1} görseli alınamadı, yazılı sahne kullanıldı (${why})`);
     scenes[i] = { ...scenes[i], ...asEmphasis(script.scenes[i]) };
   };
+  await addDrawings(ch, dir, scenes, notes, fallback);
   await addFootage(ch, dir, scenes, fallback);
   await addPhotos(dir, scenes, fallback);
   await addMaps(ch, dir, scenes, notes, fallback);
@@ -137,15 +148,50 @@ const faults = (r: Review | null) => (r ? r.defects.length + r.requirements.filt
 const readMeta = (file: string) => { try { return JSON.parse(fs.readFileSync(`${file}.json`, "utf8")); } catch { return null; } };
 type Fallback = (i: number, why: string) => void;
 
-/** Stok video ve yapay zeka görseli. */
+/** Codex'in çizdiği sahneler: arka plan ve varsa önünde ayrı hareket eden nesne. Çizilen dosya bir daha istenmez. */
+async function addDrawings(ch: Profile, dir: string, scenes: TimedScene[], notes: string[], fallback: Fallback) {
+  const drawn = scenes.flatMap((s, i) => (s.visual === "gorsel" ? [i] : []));
+  for (const i of drawn.slice(ch.ai_scenes)) fallback(i, `videoda en çok ${ch.ai_scenes} yapay zeka sahnesi olabilir`);
+  if (ch.image_service !== CODEX) return;
+  const jobs = drawn.slice(0, ch.ai_scenes).map((i) => {
+    const s = scenes[i], front = (s.layer_prompt ?? "").trim();
+    return { i, s, front, back: path.join(dir, `gorsel-${hash("codex", s.image_prompt, front)}.jpg`), layer: front ? path.join(dir, `gorsel-${hash("katman", s.image_prompt, front)}.png`) : null };
+  });
+  const raw = (f: string) => `${f}.ham.png`;
+  const wanted = new Map<string, { prompt: string; file: string; transparent?: boolean }>();
+  for (const j of jobs) {
+    if (!readMeta(j.back)) wanted.set(j.back, { file: raw(j.back), prompt: j.front ? `${j.s.image_prompt}\nThis is an empty background plate. Do not show this subject anywhere, it is added later: ${j.front}` : j.s.image_prompt });
+    if (j.layer && !readMeta(j.layer)) wanted.set(j.layer, { file: raw(j.layer), transparent: true, prompt: `${j.front}\nLighting and style must match this setting, but do not draw the setting: ${j.s.image_prompt}` });
+  }
+  const result = await codexDraw([...wanted.values()]);
+  for (const [file, w] of wanted) {
+    if (result.get(w.file) !== null) continue;
+    let meta: object | null = { kind: "image", credit: null };
+    if (w.transparent) meta = { cut: await cutout(w.file, file) };
+    else await run("ffmpeg", ["-y", "-v", "error", "-i", w.file, "-frames:v", "1", "-q:v", "2", file]);
+    fs.rmSync(w.file, { force: true });
+    fs.writeFileSync(`${file}.json`, JSON.stringify(meta));
+  }
+  for (const { i, s, back, layer } of jobs) {
+    if (!readMeta(back)) { fallback(i, result.get(raw(back))?.message ?? "Codex görseli çizemedi"); continue; }
+    const cut = layer ? readMeta(layer)?.cut : null;
+    if (layer && !cut) notes.push(`Not: Sahne ${i + 1} öndeki nesne olmadan kuruldu (${result.get(raw(layer))?.message ?? "nesne arka planından temiz ayrılmadı"})`);
+    Object.assign(s, { asset: back, asset_kind: "image", credit: null, layer: cut ? { file: layer, ...cut } : null });
+  }
+}
+
+/** Stok video ve Codex dışındaki servislerin yapay zeka görseli. */
 async function addFootage(ch: Profile, dir: string, scenes: TimedScene[], fallback: Fallback) {
   const used = new Set<number | string>();
   for (const [i, s] of scenes.entries()) {
     if (s.visual !== "stok" && s.visual !== "gorsel") continue;
-    const file = path.join(dir, `gorsel-${hash(s.visual, s.visual === "stok" ? [i, s.search_query] : [s.image_prompt, ch.image_service])}${s.visual === "stok" ? ".mp4" : ".jpg"}`);
+    if (s.visual === "gorsel" && ch.image_service === CODEX) continue;
+    // Bu servisler tek katman çizer; öndeki nesne aynı görselin içinde istenir.
+    const prompt = s.layer_prompt?.trim() ? `${s.image_prompt}\nIn front, as the main subject: ${s.layer_prompt}` : s.image_prompt;
+    const file = path.join(dir, `gorsel-${hash(s.visual, s.visual === "stok" ? [i, s.search_query] : [prompt, ch.image_service])}${s.visual === "stok" ? ".mp4" : ".jpg"}`);
     try {
       let a = readMeta(file);
-      if (!a) fs.writeFileSync(`${file}.json`, JSON.stringify(a = s.visual === "stok" ? await stockVideo(s.search_query, s.duration + 0.6, file, used) : await aiImage(s.image_prompt, file, ch.image_service)));
+      if (!a) fs.writeFileSync(`${file}.json`, JSON.stringify(a = s.visual === "stok" ? await stockVideo(s.search_query, s.duration + 0.6, file, used) : await aiImage(prompt, file, ch.image_service)));
       // Önceki üretimden kalan klip de sayılır; değişen sahne aynı klibi yeniden seçmesin.
       if (a.id) used.add(a.id);
       Object.assign(s, { asset: file, asset_kind: a.kind, asset_seconds: a.kind === "video" ? await mediaDuration(file) : null, credit: a.credit });

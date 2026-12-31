@@ -238,7 +238,7 @@ test("bağlantılar: her anahtar kaydedilir ve silinir, YouTube izni, servis ekl
   await page.getByLabel("Adres").fill(e.serviceUrl); await page.getByLabel("İşi").selectOption("gorsel"); await btn("Servis ekle").click(); await toast("Servis eklendi.");
   await btn("Dene").click(); await toast("Servis yanıt veriyor."); e.serviceState(false); await btn("Dene").click(); await alert("Servis şu an yanıt veremiyor (503)"); e.serviceState(true);
   db.prepare("UPDATE channels SET image_service = 1").run();
-  await btn("Sil").click(); await page.waitForTimeout(450); await btn("Eminim, sil").click(); await toast("Servis silindi."); assert.equal(one("SELECT image_service i FROM channels").i, 0);
+  await btn("Sil").click(); await page.waitForTimeout(450); await btn("Eminim, sil").click(); await toast("Servis silindi."); assert.equal(one("SELECT image_service i FROM channels").i, -1);
 });
 test("sistem: anahtarlar, yedek, model adları", async () => {
   await go("/sistem");

@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { channels, services } from "@/src/core/db";
 import { accountKey, has, type AccountKey, type SecretKey } from "@/src/core/secrets";
 import { addService, removeService, saveSecret, tryService } from "../actions";
 import { ActionForm, Submit } from "../client";
+import { CodexPanel } from "./codex";
 
 const Key = ({ k, label }: { k: SecretKey; label: string }) => (
   <ActionForm action={saveSecret} className="row" reset>
@@ -25,7 +27,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     <div className="panel stack">
       <Key k="CLAUDE_CODE_OAUTH_TOKEN" label="Claude setup token" />
       <p className="small soft">Terminalde “claude setup-token” çalıştırıp çıkan değeri yapıştırın. Boşsa bu bilgisayardaki Claude Code oturumu kullanılır.</p>
-      <Key k="OPENAI_API_KEY" label="OpenAI API anahtarı (yapay zeka görselleri)" />
+      <Suspense fallback={<p className="soft">Codex durumu soruluyor…</p>}><CodexPanel /></Suspense>
+      <Key k="OPENAI_API_KEY" label="OpenAI API anahtarı (isteğe bağlı, görsel başına ücretli)" />
       <Key k="PEXELS_API_KEY" label="Pexels API anahtarı (stok görüntü, ücretsiz)" />
       <Key k="ELEVENLABS_API_KEY" label="ElevenLabs API anahtarı (sonra etkinleştirilecek)" />
       <Key k="ELEVENLABS_VOICE_ID" label="ElevenLabs ses kimliği (Voice ID)" />

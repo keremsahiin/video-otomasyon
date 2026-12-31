@@ -46,6 +46,7 @@ const fake = (fn: (c: Call) => unknown) => {
 };
 
 test("anahtarlar yalnız sahibine açık dosyada saklanır ve silinebilir", () => {
+  D.updateChannel(1, { image_service: 0 });
   setSecret("OPENAI_API_KEY", " sk-deneme ");
   assert.equal(secret("OPENAI_API_KEY"), "sk-deneme");
   assert.equal(fs.statSync(path.join(tmp, ".env")).mode & 0o777, 0o600);

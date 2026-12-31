@@ -2,6 +2,8 @@ import Link from "next/link";
 import { channels, db, services } from "@/src/core/db";
 import { PLATFORMS } from "@/src/core/types";
 import { has } from "@/src/core/secrets";
+import { CODEX } from "@/src/providers/codex";
+import { canDraw } from "@/src/providers/visuals";
 import { addChannel, removeChannel, saveChannel } from "../actions";
 import { ActionForm, Submit } from "../client";
 import { PLATFORM } from "../lib";
@@ -31,12 +33,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
         <label className="check"><input type="checkbox" name="styles" value="grafik" defaultChecked={c.styles.includes("grafik")} />Hareketli yazı, grafik ve harita</label>
         <label className="check"><input type="checkbox" name="styles" value="foto" defaultChecked={c.styles.includes("foto")} />Telifsiz arşiv fotoğrafı</label>
         <label className="check"><input type="checkbox" name="styles" value="stok" defaultChecked={c.styles.includes("stok")} />Stok görüntü{has("PEXELS_API_KEY") ? "" : " (Pexels anahtarı bekliyor)"}</label>
-        <label className="check"><input type="checkbox" name="styles" value="gorsel" defaultChecked={c.styles.includes("gorsel")} />Yapay zeka görseli{has("OPENAI_API_KEY") || c.image_service ? "" : " (OpenAI anahtarı bekliyor)"}</label>
+        <label className="check"><input type="checkbox" name="styles" value="gorsel" defaultChecked={c.styles.includes("gorsel")} />Yapay zeka sahnesi{canDraw(c) ? "" : c.image_service === CODEX ? " (Codex girişi bekliyor)" : " (OpenAI anahtarı bekliyor)"}</label>
       </div></fieldset>
       <fieldset><legend>Paylaşılacak yerler</legend><div className="row" style={{ gap: 20 }}>{PLATFORMS.map((p) => <label className="check" key={p}><input type="checkbox" name="platforms" value={p} defaultChecked={c.platforms.includes(p)} />{PLATFORM[p]}</label>)}</div></fieldset>
       <div className="cols">
         <label>Senaryoyu yazan<select name="text_service" defaultValue={c.text_service}><option value={0}>Claude</option>{sv.filter((s) => s.kind === "metin").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <label>Görselleri üreten<select name="image_service" defaultValue={c.image_service}><option value={0}>OpenAI</option>{sv.filter((s) => s.kind === "gorsel").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label>Görselleri üreten<select name="image_service" defaultValue={c.image_service}><option value={CODEX}>Codex (ChatGPT üyeliğinizle)</option><option value={0}>OpenAI API (ücretli)</option>{sv.filter((s) => s.kind === "gorsel").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label>En çok yapay zeka sahnesi<input name="ai_scenes" inputMode="numeric" defaultValue={c.ai_scenes} /></label>
       </div>
       <p className="soft small" style={{ margin: "-8px 0 0" }}>Başka servis seçseniz de konu seçimi, araştırma ve doğruluk kontrolü Claude'da kalır. Yeni servisi Bağlantılar sayfasından ekleyin.</p>
       <div className="cols">

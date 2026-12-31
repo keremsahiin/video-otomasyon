@@ -2,6 +2,15 @@
 
 Numara `ana.özellik.düzeltme` biçimindedir. Her geliştirme tamamlanınca artar ve git etiketi alır.
 
+## 1.2.0 (1 Ocak 2027)
+
+- **Codex:** Yapay zeka sahnelerini ChatGPT üyeliğinizdeki Codex çizer, ek ücret yok. Bu bilgisayardaki Codex girişi kullanılır; giriş yoksa Bağlantılar'dan yapılır.
+- **Hareketli sahneler:** Arka plan ve öndeki nesne ayrı çizilir; kamera, nesne ve ortam (toz, yağmur, kar, kıvılcım, sis) ayrı hareket eder.
+- **Hak koruması:** Bağlantılar'da kalan hak görünür. Sınır dolunca videolar Codex'siz üretilir ve onay ekranı bunu söyler.
+- **Sahne sınırı:** Bir videodaki en çok yapay zeka sahnesi Kanal ayarlarından seçilir (varsayılan 6).
+
+Ayrıntı: [004](docs/gelistirmeler/004-video-servisi-codex/).
+
 ## 1.1.1 (1 Ocak 2027)
 
 - **Sınırsız istek:** İstek ve devam bölümü kutularında karakter sınırı yok. Uzun istekteki şartların hepsi üretime ve son izlemeye gider; önceden 12'den sonrası atılıyordu.

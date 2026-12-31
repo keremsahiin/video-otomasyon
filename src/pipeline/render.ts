@@ -29,7 +29,7 @@ async function serveFiles(files: Map<string, string>) {
     const file = files.get(decodeURIComponent((req.url ?? "").slice(1)));
     if (!file) { res.writeHead(404).end(); return; }
     const size = fs.statSync(file).size;
-    const type = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4" }[path.extname(file)] ?? "application/octet-stream";
+    const type = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4" }[path.extname(file)] ?? "application/octet-stream";
     const head = { "content-type": type, "access-control-allow-origin": "*", "accept-ranges": "bytes" };
     const m = req.headers.range?.match(/bytes=(\d+)-(\d*)/);
     if (m) {
@@ -70,13 +70,13 @@ export async function renderVideo(props: VideoProps, outDir: string) {
   const add = (f: string) => { const k = `${files.size}${path.extname(f)}`; files.set(k, f); return k; };
   const local = {
     ...props,
-    scenes: props.scenes.map((s) => ({ ...s, audio: add(s.audio), asset: s.asset ? add(s.asset) : null })),
+    scenes: props.scenes.map((s) => ({ ...s, audio: add(s.audio), asset: s.asset ? add(s.asset) : null, layer: s.layer ? { ...s.layer, file: add(s.layer.file) } : null })),
     music: props.music ? add(props.music) : null,
   };
   const srv = await serveFiles(files);
   try {
     const link = (k: string | null) => (k ? `${srv.url}/${k}` : null);
-    const inputProps: VideoProps = { ...local, scenes: local.scenes.map((s) => ({ ...s, audio: link(s.audio)!, asset: link(s.asset) })), music: link(local.music) };
+    const inputProps: VideoProps = { ...local, scenes: local.scenes.map((s) => ({ ...s, audio: link(s.audio)!, asset: link(s.asset), layer: s.layer ? { ...s.layer, file: link(s.layer.file)! } : null })), music: link(local.music) };
     const serveUrl = await getBundle();
     const composition = await selectComposition({ serveUrl, id: "Kisa", inputProps });
     const raw = path.join(outDir, "ham.mp4");

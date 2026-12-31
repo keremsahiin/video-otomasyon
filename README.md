@@ -10,7 +10,7 @@ Terminalden: `pnpm basla`
 
 ## İlk kurulum
 
-1. **Bağlantılar:** Claude setup token'ı ve OpenAI anahtarını girin. Stok görüntü için ücretsiz Pexels anahtarı ekleyin.
+1. **Bağlantılar:** Claude setup token'ı girin ve Codex'in bağlı olduğuna bakın; değilse "Codex'e gir" ile ChatGPT hesabınızla girin. Stok görüntü için ücretsiz Pexels anahtarı ekleyin.
 2. **Kanal ayarları:** Promptu, süreyi, günlük sayıyı ve sesi belirleyin.
 3. **Konular:** Soldaki "Yeni konu" ile bir konu açın (ör. Tarih). Kendi promptu, rengi, tasarımı ve sesi olabilir.
 4. **Konu sayfası:** "Ne üretelim?" kutusuna isteğinizi yazın. Kaliteyi beğenince "Günlük üretim"i açın.
@@ -29,7 +29,7 @@ Terminalden: `pnpm basla`
 | Paylaşımlar | Yayınlanan gönderiler, linkler, platform toplamları |
 | Yorumlar | Bağlı hesaplardan gelen yorumlar |
 | Kanal ayarları | Prompt, süre, tarz, ses, günlük sayı, yayın saatleri, yeni kanal |
-| Bağlantılar | Anahtarlar, sosyal medya hesapları, başka yapay zeka servisleri |
+| Bağlantılar | Codex durumu ve kalan hak, anahtarlar, sosyal medya hesapları, başka yapay zeka servisleri |
 | Sistem | Bildirim, Mac açılınca başlama, temizlik, yedek, modeller |
 
 ## İşleyiş
@@ -39,6 +39,8 @@ istek → bölümlere ayırma → araştırma ve senaryo → doğruluk kontrolü
 - Bir istek birden çok video istiyorsa bölümlere ayrılır ve hepsi aynı seride durur. Devam bölümü öncekileri bilir, tekrar etmez.
 - Günlük üretim, bu ayarı açık olan konular arasında sırayla döner.
 - Claude bitmiş videonun karelerine bakar, isteğinizle karşılaştırır. Eksik bulursa bir kez düzeltir; kalanı onay ekranında gösterir.
+- Yapay zeka sahnelerini Codex çizer, ChatGPT üyeliğinizin Codex hakkından düşer. Arka plan ve öndeki nesne ayrı çizilir; hareket bu bilgisayarda kurulur.
+- Codex hakkının %80'i dolunca (Bağlantılar'dan değişir) videolar Codex'siz üretilir. Ücretli bir servise kendiliğinden geçilmez.
 - Arşiv fotoğrafları ve haritalar anahtar istemez. Anahtarı girilmemiş görsel tarzı kullanılmaz.
 - Üretim yarıda kalırsa kaldığı yerden sürer. "Şunu değiştir" yalnızca değişen sahnelerin sesini ve görselini yeniler.
 - Otomatik paylaşım açıkken bile kontrolde sorun çıkan video onay bekler.
@@ -74,6 +76,7 @@ OpenAI uyumlu servisler koda dokunmadan Bağlantılar sayfasından eklenir. Uyum
 - Yerel ses: Supertonic 3 (OpenRAIL-M). Lisans, içeriğin makine üretimi olduğunun belirtilmesini ister; açıklamalara bu not otomatik eklenir.
 - Fotoğraflar Wikimedia Commons ve Openverse'ten gelir; yalnız CC0, kamu malı ve CC BY lisanslılar kullanılır. Fotoğrafçı adı ekranda ve video açıklamasında yazar.
 - Haritalar OpenFreeMap (© OpenMapTiles, veri OpenStreetMap), yürüyüş yolları FOSSGIS sunucusundan gelir.
+- Codex girişi yalnız yerel kullanım içindir; OpenAI bu girişin ticari veya barındırılan hizmetlerde kullanılmasına izin vermez.
 - Remotion bireyler ve en çok 3 çalışanlı şirketler için ücretsizdir.
 
 ## Geliştirme belgeleri

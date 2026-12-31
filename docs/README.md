@@ -9,7 +9,7 @@ Her geliştirme beş aşamadan geçer: analiz → plan → build → review + tr
 | [001](gelistirmeler/001-ilk-surum/) | İlk sürüm | Bitti | Bitti, onaylandı | Bitti | Bitti | Bitti | Tamamlandı, 31 Aralık 2026 |
 | [002](gelistirmeler/002-konular-ve-kalite/) | Konular, arayüz ve video kalitesi | Bitti | Bitti, onaylandı | Bitti | Bitti | Bitti | Tamamlandı, 31 Aralık 2026, v1.1.0 |
 | [003](gelistirmeler/003-sinirsiz-prompt/) | Sınırsız prompt, hazır metin ve süre | Bitti | Bitti, onaylandı | Bitti | Bitti | Bitti | Tamamlandı, 1 Ocak 2027, v1.1.1 |
-| [004](gelistirmeler/004-video-servisi-codex/) | Video üreten servis ve Codex girişi | Bitti | Sürüyor | Bekliyor | Bekliyor | Bekliyor | 2. aşamada, hedef v1.2.0 |
+| [004](gelistirmeler/004-video-servisi-codex/) | Video üreten servis ve Codex girişi | Bitti | Bitti | Bitti | Sürüyor | Bekliyor | 4. aşamada, hedef v1.2.0 |
 
 ## Klasör düzeni
 

@@ -6,6 +6,7 @@ import { UserError } from "@/src/core/errors";
 import { backup, setAutostart } from "@/src/core/maintenance";
 import { ACCOUNT_KEYS, accountKey, isSecretKey, serviceKey, setSecret } from "@/src/core/secrets";
 import { PLATFORMS, STYLES, type Platform, type Style } from "@/src/core/types";
+import { CODEX, codexLimit, codexStatus } from "@/src/providers/codex";
 import { checkBaseUrl, testService } from "@/src/providers/custom";
 import { parseLink } from "@/src/publish/links";
 import { connected } from "@/src/publish/platforms";
@@ -66,15 +67,15 @@ export const saveChannel = async (f: FormData) => act(() => {
   if (!styles.length) fail("En az bir video tarzı seçin.");
   const start = str(f, "publish_start"), end = str(f, "publish_end");
   if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || start >= end) fail("Yayın bitişi, başlangıcından sonra olmalı.");
-  const text = Number(str(f, "text_service") || 0), image = Number(str(f, "image_service") || 0);
-  if ((text && service(text)?.kind !== "metin") || (image && service(image)?.kind !== "gorsel")) fail("Seçilen servis artık yok, sayfayı yenileyin.");
+  const text = Number(str(f, "text_service") || 0), image = Number(str(f, "image_service") || CODEX);
+  if ((text && service(text)?.kind !== "metin") || (image > 0 && service(image)?.kind !== "gorsel") || image < CODEX) fail("Seçilen servis artık yok, sayfayı yenileyin.");
   updateChannel(c.id, {
     name, prompt, min_seconds: min, max_seconds: max, daily_count: whole(f, "daily_count", "Günlük video sayısı", 1, 20), styles,
     platforms: (f.getAll("platforms") as Platform[]).filter((p) => PLATFORMS.includes(p)), publish_start: start, publish_end: end,
     voice_provider: str(f, "voice_provider") === "elevenlabs" ? "elevenlabs" : "yerel",
     voice_name: /^[MF][1-5]$/.test(str(f, "voice_name")) ? str(f, "voice_name") : c.voice_name,
     accent: /^#[0-9a-fA-F]{6}$/.test(str(f, "accent")) ? str(f, "accent") : c.accent,
-    music_volume: whole(f, "music_volume", "Müzik sesi", 0, 100) / 100, text_service: text, image_service: image,
+    music_volume: whole(f, "music_volume", "Müzik sesi", 0, 100) / 100, text_service: text, image_service: image, ai_scenes: whole(f, "ai_scenes", "Yapay zeka sahnesi sayısı", 1, 12),
   });
   return "Ayarlar kaydedildi, sıradaki videodan itibaren geçerli.";
 });
@@ -109,6 +110,15 @@ export const saveModels = async (f: FormData) => act(() => {
     setSetting(k, str(f, k));
   }
   return "Modeller kaydedildi.";
+});
+export const tryCodex = async (_: FormData) => act(async () => {
+  const s = await codexStatus(true);
+  if (!s.signedIn) return fail(s.error ?? "Codex girişi yok. “Codex'e gir” düğmesiyle girin.");
+  return `Codex bağlı. ${s.usage.map((u) => `${u.name}: %${u.used}`).join(", ")} kullanıldı.`;
+});
+export const saveCodexLimit = async (f: FormData) => act(() => {
+  setSetting("codex_sinir", String(whole(f, "limit", "Koruma sınırı", 5, 100)));
+  return `Codex, hakkın %${codexLimit()} kadarı dolunca duracak.`;
 });
 export const addService = async (f: FormData) => act(() => {
   const name = str(f, "name"), model = str(f, "model"), kind = str(f, "kind");

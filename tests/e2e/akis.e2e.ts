@@ -24,7 +24,8 @@ test("1. anahtarlar panelden girilir, sayfada görünmez", async () => {
   assert.equal(fs.statSync(path.join(e.dir, ".env")).mode & 0o777, 0o600);
 });
 test("2. video panelden istenir; konu, senaryo, ses, stok, görsel ve kurgu tamamlanır", async () => {
-  db.prepare("UPDATE channels SET min_seconds = 10, max_seconds = 20").run();
+  // Ücretli OpenAI yolu burada, varsayılan Codex yolu codex.e2e.ts içinde denenir.
+  db.prepare("UPDATE channels SET min_seconds = 10, max_seconds = 20, image_service = 0").run();
   e.startWorker();
   await go("/");
   await page.getByText("Otomasyon çalışıyor").waitFor({ timeout: 20_000 });
@@ -37,6 +38,7 @@ test("2. video panelden istenir; konu, senaryo, ses, stok, görsel ve kurgu tama
   assert.equal(v.topic, "Ahtapotun kalpleri");
   assert.deepEqual(JSON.parse(v.hashtags), ["ahtapot", "denizcanlısı"]);
   const files = fs.readdirSync(path.join(e.data, "videolar", String(v.id)));
+  assert.ok(e.lines("cagrilar.jsonl").some((l) => l.includes("api.openai.com") && l.includes("In front, as the main subject: a tiny diver")), "öndeki nesne tek katmanlı serviste kaybolmaz");
   assert.ok(files.some((f) => /^gorsel-.*\.jpg$/.test(f)) && files.some((f) => /^gorsel-.*\.mp4$/.test(f)), files.join());
   assert.ok(!JSON.parse(v.notes).some((n: string) => n.includes("alınamadı")), v.notes);
   await until("bildirim", () => e.lines("bildirim.txt").includes("Video onayını bekliyor|Deneme başlığı"), 10);

@@ -7,6 +7,7 @@ import {
 } from "remotion";
 import { FPS, sceneFrames } from "../src/core/timing";
 import type { Theme, TimedScene } from "../src/core/types";
+import { Living } from "./Living";
 import { LOOKS, mix, readable, surface, textOn, type Look, type Surface } from "./look";
 
 export type ShortProps = {
@@ -305,7 +306,7 @@ const Footage: React.FC<{ s: TimedScene; index: number; frames: number }> = ({ s
   const head = usePop(4), card = usePop(2, 18);
   return (
     <AbsoluteFill style={{ background: look.dark, overflow: "hidden" }}>
-      {s.asset_kind === "video"
+      {s.visual === "gorsel" ? <Living s={s} index={index} frames={frames} tone={tone} /> : s.asset_kind === "video"
         ? <Loop durationInFrames={Math.max(30, Math.floor((s.asset_seconds ?? 5) * fps) - 2)}><OffthreadVideo src={s.asset!} muted style={fill} /></Loop>
         : s.framed ? (
           <>
