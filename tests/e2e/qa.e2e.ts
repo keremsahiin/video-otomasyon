@@ -185,11 +185,11 @@ test("kanal ayarları: her alanın hatası, tümünün kaydı, kanal açma ve si
   await go("/kanal");
   const save = () => btn("Ayarları kaydet").click();
   for (const [l, bad, msg, good] of [["Kanal adı", "", "Kanal adı boş olamaz.", "Kanalım"], ["Genel içerik promptu", " ", "Genel içerik promptu boş olamaz.", "Yeni prompt"], ["En kısa süre (sn)", "5", "En kısa süre 10 ile 170 arasında tam sayı olmalı.", "20"], ["En uzun süre (sn)", "181", "En uzun süre 15 ile 180 arasında tam sayı olmalı.", "22"], ["En uzun süre (sn)", "22", "En uzun süre, en kısa süreden en az 5 saniye fazla olmalı.", "45"],
-    ["Günlük video sayısı", "8,5", "Günlük video sayısı 1 ile 20 arasında tam sayı olmalı.", "9"], ["Günlük video sayısı", "", "Günlük video sayısı 1 ile 20 arasında tam sayı olmalı.", "9"], ["Yayın bitişi", "08:00", "Yayın bitişi, başlangıcından sonra olmalı.", "23:00"], ["Müzik sesi (%)", "101", "Müzik sesi 0 ile 100 arasında tam sayı olmalı.", "0"]]) {
+    ["Günlük video sayısı", "8,5", "Günlük video sayısı 1 ile 20 arasında tam sayı olmalı.", "9"], ["Günlük video sayısı", "", "Günlük video sayısı 1 ile 20 arasında tam sayı olmalı.", "9"], ["Yayın bitişi", "08:00", "Yayın bitişi, başlangıcından sonra olmalı.", "23:00"], ["Müzik sesi (%)", "101", "Müzik sesi 0 ile 100 arasında tam sayı olmalı.", "0"], ["En çok yapay zeka sahnesi", "13", "Yapay zeka sahnesi sayısı 1 ile 12 arasında tam sayı olmalı.", "6"]]) {
     const field = l === "Genel içerik promptu" ? page.locator("textarea[name=prompt]").first() : page.getByLabel(l, { exact: true });
     await field.fill(bad); await save(); await alert(msg); await field.fill(good);
   }
-  for (const s of ["Hareketli yazı, grafik ve harita", "Telifsiz arşiv fotoğrafı", "Stok görüntü", "Yapay zeka görseli"]) await page.getByLabel(new RegExp(`^${s}`)).uncheck();
+  for (const s of ["Hareketli yazı, grafik ve harita", "Telifsiz arşiv fotoğrafı", "Stok görüntü", "Yapay zeka sahnesi"]) await page.getByLabel(new RegExp(`^${s}`)).uncheck();
   await save(); await alert("En az bir video tarzı seçin."); await page.getByLabel("Hareketli yazı, grafik ve harita").check();
   await page.getByLabel("TikTok").uncheck(); await page.getByLabel("Yerel ses").selectOption("F3"); await page.getByLabel("Vurgu rengi").fill("#00aa88"); await page.getByLabel("Yayın başlangıcı").fill("09:30");
   assert.equal(await page.locator('option[value="elevenlabs"]').isDisabled(), true);
@@ -238,7 +238,7 @@ test("bağlantılar: her anahtar kaydedilir ve silinir, YouTube izni, servis ekl
   await page.getByLabel("Adres").fill(e.serviceUrl); await page.getByLabel("İşi").selectOption("gorsel"); await btn("Servis ekle").click(); await toast("Servis eklendi.");
   await btn("Dene").click(); await toast("Servis yanıt veriyor."); e.serviceState(false); await btn("Dene").click(); await alert("Servis şu an yanıt veremiyor (503)"); e.serviceState(true);
   db.prepare("UPDATE channels SET image_service = 1").run();
-  await btn("Sil").click(); await page.waitForTimeout(450); await btn("Eminim, sil").click(); await toast("Servis silindi."); assert.equal(one("SELECT image_service i FROM channels").i, 0);
+  await btn("Sil").click(); await page.waitForTimeout(450); await btn("Eminim, sil").click(); await toast("Servis silindi."); assert.equal(one("SELECT image_service i FROM channels").i, -1);
 });
 test("sistem: anahtarlar, yedek, model adları", async () => {
   await go("/sistem");

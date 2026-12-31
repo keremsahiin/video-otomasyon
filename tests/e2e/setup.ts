@@ -16,9 +16,11 @@ export async function setup(name: string) {
   fs.mkdirSync(data);
   fs.symlinkSync(path.join(ROOT, "data/models"), path.join(data, "models"));
   fs.writeFileSync(path.join(dir, "osa.sh"), `#!/bin/sh\nprintf '%s|%s\\n' "$7" "$8" >> "${dir}/bildirim.txt"\n`, { mode: 0o755 });
+  // Codex varsayılan olarak bağlıdır; giriş ekranı kendi testinde sınanır.
+  fs.mkdirSync(path.join(dir, "codex")); fs.writeFileSync(path.join(dir, "codex/auth.json"), "{}");
   const env = {
     ...process.env, OTOMASYON_KOK: ROOT, OTOMASYON_VERI: data, OTOMASYON_GIZLI: path.join(dir, ".env"), OTOMASYON_DIST: ".next-test",
-    OTOMASYON_LAUNCHAGENTS: path.join(dir, "agents"), OTOMASYON_OSASCRIPT: path.join(dir, "osa.sh"), E2E_DIR: dir, ANTHROPIC_API_KEY: "sk-kullanilmamali",
+    OTOMASYON_LAUNCHAGENTS: path.join(dir, "agents"), OTOMASYON_OSASCRIPT: path.join(dir, "osa.sh"), E2E_DIR: dir, CODEX_HOME: path.join(dir, "codex"), OTOMASYON_CODEX: path.join(ROOT, "tests/e2e/codex.mjs"), ANTHROPIC_API_KEY: "sk-kullanilmamali",
   };
   // Panel önceden derlenir (`pnpm e2e`); test dosyaları aynı anda, ayrı kapılarda koşar.
   const PORT = await new Promise<number>((r) => { const s = http.createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => r(p)); }); });
@@ -65,7 +67,7 @@ export async function setup(name: string) {
   return {
     BASE, dir, data, db, one, page, context, errors, until, startWorker, startPanel, stop, env,
     serviceUrl: `http://127.0.0.1:${(service.address() as any).port}/v1`, serviceState: (on: boolean) => { serviceUp = on; },
-    stopPanel: () => stop(panel), stopWorker: (sig?: NodeJS.Signals) => stop(worker, sig),
+    stopPanel: () => stop(panel), workerPid: () => worker?.pid, stopWorker: (sig?: NodeJS.Signals) => stop(worker, sig),
     lines: (f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8").trim().split("\n").filter(Boolean) : []),
     toast: (text: string | RegExp) => page.locator(".toast", { hasText: text }).waitFor(),
     alert: (text: string | RegExp) => page.locator(".error", { hasText: text }).first().waitFor(),

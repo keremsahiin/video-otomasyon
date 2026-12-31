@@ -58,10 +58,21 @@ globalThis.__claude = (prompt, schema, images) => {
     ],
     description: "Rota açıklaması.", hashtags: ["rota"], x_text: "X", sources: [{ claim: "Yer", url: "https://kaynak.example/a" }],
   };
+  const draw = (o) => (/gorsel kullanılamıyor/.test(prompt) ? { visual: "vurgu", headline: "Çizimsiz" } : { visual: "gorsel", ...o });
+  if (/KATMAN/.test(topic)) return {
+    title: "Katmanlı video", hook: "Açılış yazısı",
+    scenes: [
+      s("Bu altın para tam yüz yıl denizin dibinde kaldı.", "", draw({ image_prompt: "dark sea floor", layer_prompt: "a gold coin", camera: "yaklas", layer_motion: "don", air: "toz" })),
+      s("Onu bulan dalgıç önce taş sandı.", "", draw({ image_prompt: "sandy reef", layer_prompt: "OPAK stone", camera: "sag", layer_motion: "sagdan", air: "sis" })),
+      s("Bugün paranın değeri kimse tarafından bilinmiyor.", "", draw({ image_prompt: "SUZGEC hall", headline: "Değeri belirsiz" })),
+      s("Belki de en güzel yanı tam olarak bu.", "", draw({ image_prompt: "sunrise over sea", camera: "yukari", air: "yagmur" })),
+    ],
+    description: "Açıklama.", hashtags: ["para"], x_text: "X", sources: [{ claim: "Para", url: "https://kaynak.example/a" }],
+  };
   return {
     title: changed ? "Değişen başlık" : "Deneme başlığı", hook: "Açılış yazısı",
     scenes: [
-      s("Ahtapotların tam üç kalbi var ve kanları mavi.", "gorsel", { image_prompt: "octopus" }),
+      s("Ahtapotların tam üç kalbi var ve kanları mavi.", "", draw({ image_prompt: "octopus", layer_prompt: "a tiny diver" })),
       s(changed ? "Yüzerken bu kalplerden biri tamamen duruyor, bu yeni cümle." : "Yüzerken bu kalplerden biri duruyor.", "stok", { search_query: "octopus swimming", headline: "Biri duruyor" }),
       s("Kollarında ise 2 yüz milyondan fazla sinir hücresi bulunuyor.", "buyuk_sayi", { number_value: 200, number_suffix: " milyon", headline: "Kollardaki sinir hücresi" }),
     ],

@@ -109,3 +109,4 @@ button.danger { background: var(--bad); border-color: var(--bad); color: var(--b
   .review, .desk .review { grid-template-columns: minmax(0, 1fr); } .review video { position: static; max-width: 340px; } .parts li { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .steps .now { animation: none; } }
+.usage { display: grid; gap: 6px; } .usage progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); } .usage progress::-webkit-progress-bar { background: var(--line); } .usage progress::-webkit-progress-value { background: var(--bar); border-radius: 4px; } .usage progress::-moz-progress-bar { background: var(--bar); }

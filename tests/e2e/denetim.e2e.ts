@@ -43,7 +43,7 @@ test("1b. düzeltme videoyu kötüleştirirse ilk hâl geri gelir", async () => 
 test("2. planlanamayan istek anlaşılır hata verir ve yeniden denenir", async () => {
   await go(`/konu/${topicId}`); await ask("PLANSIZ istek");
   await until("hata", () => { db.prepare("UPDATE series SET retry_at = NULL WHERE plan = 'bekliyor'").run(); return one("SELECT plan FROM series ORDER BY id DESC LIMIT 1").plan === "hata"; }, 30);
-  const s = one("SELECT * FROM series ORDER BY id DESC LIMIT 1"); assert.ok(e.lines("bildirim.txt").some((l) => l.startsWith("İstek planlanamadı|")));
+  const s = one("SELECT * FROM series ORDER BY id DESC LIMIT 1"); await until("bildirim", () => e.lines("bildirim.txt").some((l) => l.startsWith("İstek planlanamadı|")), 10);
   await go(`/seri/${s.id}`); await page.getByText("İstek planlanamadı: ").waitFor(); assert.equal(await btn("Devam bölümü üret").count(), 0);
   await btn("Şimdi dene").click(); await toast("İstek yeniden sıraya alındı.");
   await btn("Seriyi sil").click(); await page.waitForTimeout(450); await btn("Eminim, seriyi sil").click(); await toast("Seri silindi."); await page.waitForURL(`**/konu/${topicId}`);

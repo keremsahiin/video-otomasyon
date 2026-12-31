@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { askClaude } from "../providers/claude";
 import { recentTopics, service } from "../core/db";
+import { canDraw } from "../providers/visuals";
 import { askService } from "../providers/custom";
 import { secret } from "../core/secrets";
 import { spoken } from "../core/turkish";
 import { allSpoken, givenPrompt, givenProblems, pin } from "./given";
 import { brief, seriesContext } from "./plan";
+import { AIRS, CAMERAS, LAYER_MOTIONS } from "../core/types";
 import type { Channel, Given, Profile, Scene, Script, Style, Video } from "../core/types";
 
 /** Türkçe seslendirmenin ölçülen ortalama hızı (sayılar yazıyla sayılır). */
@@ -24,7 +26,11 @@ const sceneSchema = z.object({
     .describe("liste: 2-4 madde (label). karsilastirma: tam 2 (label, display). cubuk_grafik: 2-5 (label, value, display). zaman: 2-5, eskiden yeniye (display: yıl veya tarih, label: en çok 5 kelimelik olay). Diğerlerinde boş."),
   search_query: z.string().describe("foto: gösterilecek yerin, kişinin veya nesnenin özel adı, fotoğraf arşivinde aranacak biçimde (ör. Beylerbeyi Palace). stok: 2-4 kelimelik İngilizce arama. Diğerlerinde boş."),
   alt_query: z.string().default("").describe("Yalnız foto: ilk arama sonuç vermezse denenecek ikinci arama; adın başka dildeki hâli veya biraz daha geneli"),
-  image_prompt: z.string().describe("Yalnız gorsel: ayrıntılı İngilizce görsel tarifi. Diğerlerinde boş."),
+  image_prompt: z.string().describe("Yalnız gorsel: arka planın ayrıntılı İngilizce tarifi. layer_prompt doluysa öndeki nesneyi buraya yazma. Diğerlerinde boş."),
+  layer_prompt: z.string().default("").describe("Yalnız gorsel: arka planın önünde ayrı hareket edecek TEK nesnenin İngilizce tarifi (ör. 'a single wet leather football'). Öne çıkan tek nesne yoksa boş."),
+  camera: z.enum(CAMERAS).default("yaklas").describe("Yalnız gorsel: kameranın hareketi"),
+  layer_motion: z.enum(LAYER_MOTIONS).default("salin").describe("Yalnız gorsel: öndeki nesnenin hareketi. salin: hafifçe süzülür; don: yalnız top, para, tekerlek gibi yuvarlanan şeyler; dünya küresi veya yazılı nesne değil"),
+  air: z.enum(AIRS).default("yok").describe("Yalnız gorsel: ortamda uçuşan şey; sahneye uymuyorsa yok"),
   places: z.array(z.object({ name: z.string().describe("Yerin haritada aranınca bulunan tam özel adı, en çok 22 karakter; kısaltma yok (Köprü değil Galata Köprüsü)"), lat: z.number(), lon: z.number() })).default([]).describe("Yalnız harita: gidiş sırasıyla 1-7 yer. Diğerlerinde boş."),
   route: z.enum(["yuruyus", "cizgi", "yok"]).default("yok").describe("Yalnız harita: yuruyus yürünebilir gezi rotası, cizgi uzak yerler arasında yol veya sefer, yok yalnız işaretler"),
 });
@@ -41,7 +47,7 @@ export const scriptSchema = z.object({
 
 /** Anahtarı girilmemiş servise dayanan tarzlar elenir; hiçbiri kalmazsa grafik her zaman çalışır. */
 export function usableStyles(ch: Channel): Style[] {
-  const ok = ch.styles.filter((s) => s === "grafik" || s === "foto" || (s === "stok" ? secret("PEXELS_API_KEY") : ch.image_service ? service(ch.image_service) : secret("OPENAI_API_KEY")));
+  const ok = ch.styles.filter((s) => s === "grafik" || s === "foto" || (s === "stok" ? secret("PEXELS_API_KEY") : canDraw(ch)));
   return ok.length ? ok : ["grafik"];
 }
 
@@ -59,7 +65,7 @@ export async function pickTopic(ch: Profile, v: Video) {
   });
 }
 
-function writerSystem(styles: Style[], web: boolean) {
+function writerSystem(styles: Style[], web: boolean, most: number) {
   return `Türkçe dikey kısa videoların (Shorts, Reels, TikTok) senaristisin. İzleyici videoyu ilk iki saniyede geçebilir; bu yüzden metin doğrudan en çarpıcı noktayla başlar ve sonuna kadar yeni bir şey vererek ilerler.
 
 Anlatım
@@ -77,13 +83,15 @@ Görseller (visual)
     "vurgu (ekranda tek güçlü cümle)",
     ...(styles.includes("foto") ? ["foto (adı belli gerçek bir yerin, tarihi kişinin, eserin, canlının veya nesnenin arşiv fotoğrafı ya da tablosu)"] : []),
     ...(styles.includes("stok") ? ["stok (genel hareketli görüntü; doğa, şehir, insan, eylem)"] : []),
-    ...(styles.includes("gorsel") ? ["gorsel (yapay zeka çizimi; tarihi an, hayali sahne veya stokta bulunmayacak şey)"] : []),
+    ...(styles.includes("gorsel") ? [`gorsel (yapay zekanın çizdiği, kamerası ve öndeki nesnesi hareket eden sahne; tarihi an, atmosfer, simge, hayali sahne; videoda en çok ${most} kez)`] : []),
   ].join("; ")}.
 - Sahnenin söylediğini en iyi gösteren türü seç ve türleri çeşitlendir. Art arda ikiden fazla aynı tür kullanma. ${styles.some((s) => s !== "grafik") ? "Sahnelerin yarısından fazlası gerçek görüntü (foto, stok veya gorsel) olsun ve video bir görüntüyle açılsın; " : ""}vurgu en çok iki kez geçsin.
 - foto'da tam olarak o sahnede söylenen şeyi ara; "eski şehir", "mutlu insanlar" gibi genel aramalar foto değil stok işidir. Yaşayan kişilerin fotoğrafını isteme. headline'a yerin veya kişinin adını yaz.
 - Yer anlatan videoda harita kullan; gezi rotasında bütün duraklar ziyaret sırasıyla tek haritada olsun ve koordinatları webden kontrol et. Harita sahnesinin metni en az 9 kelime olsun ki yol çizilebilsin.
 - cubuk_grafik ve buyuk_sayi yalnızca doğrulanmış sayılarla kullanılır.
-- image_prompt ışık, mekan, kadraj ve üslubu tarif eder; video boyunca aynı üslubu koru. Görselde yazı, logo, marka ve tanınabilir gerçek kişi olmasın.
+- image_prompt ışık, mekan, kadraj ve üslubu tarif eder; video boyunca aynı üslubu koru. Görselde yazı, logo, marka ve tanınabilir gerçek kişi olmasın.${styles.includes("gorsel") ? `
+- gorsel sahnede en etkili anlatım iki katmandır: image_prompt boş mekanı, layer_prompt önünde duran tek nesneyi tarif eder; ikisinin ışığı ve üslubu aynı olsun. Nesne bütün olarak görünsün; kalabalık, manzara veya duman öndeki nesne olamaz. camera, layer_motion ve air sahnenin duygusuna uysun, art arda sahnelerde değişsin.
+- Video konuya uygun çarpıcı bir gorsel sahneyle açılsın; ilk söylenen gerçek bir yer, eser veya kişiyse foto ile açmak daha doğrudur. gorsel bir simgedir: belirli bir maçın, belgenin veya haberin gerçek görüntüsüymüş gibi kullanma, onun için foto seç.` : ""}
 
 ${untrusted}`;
 }
@@ -91,7 +99,7 @@ ${untrusted}`;
 export const spokenLength = (s: Script) => s.scenes.reduce((n, x) => n + spoken(x.narration).split(/\s+/).filter(Boolean).length, 0);
 
 /** Şemanın ifade edemediği kurallar. Boş dizi: senaryo kurguya hazır. */
-export function scriptProblems(s: Script, ch: Pick<Channel, "min_seconds" | "max_seconds">, styles: Style[], given: Given[] = []): string[] {
+export function scriptProblems(s: Script, ch: Pick<Channel, "min_seconds" | "max_seconds"> & Partial<Pick<Channel, "ai_scenes">>, styles: Style[], given: Given[] = []): string[] {
   const out = givenProblems(s, given);
   const words = spokenLength(s);
   const lo = Math.round(ch.min_seconds * WORDS_PER_SECOND * 0.85), hi = Math.round(ch.max_seconds * WORDS_PER_SECOND);
@@ -117,6 +125,8 @@ export function scriptProblems(s: Script, ch: Pick<Channel, "min_seconds" | "max
     }
     if (x.visual === "vurgu" && !x.headline.trim()) out.push(`${n}: vurgu için headline gerekli.`);
   });
+  const drawn = s.scenes.filter((x) => x.visual === "gorsel").length;
+  if (drawn > (ch.ai_scenes ?? Infinity)) out.push(`Senaryoda ${drawn} gorsel sahnesi var, en çok ${ch.ai_scenes} olabilir; fazlasını başka türe çevir.`);
   if (s.title.length > 95) out.push("Başlık 95 karakteri geçiyor.");
   if (s.x_text.length > 250) out.push("x_text 250 karakteri geçiyor.");
   if (!s.sources.length) out.push("En az bir kaynak gerekli.");
@@ -132,13 +142,13 @@ export async function writeScript(ch: Profile, v: Video): Promise<{ script: Scri
   // Seçilen servis webe erişemeyebilir: araştırmayı ve denetimi Claude yapar, senaryoyu servis yazar.
   const writer = ch.text_service ? service(ch.text_service) : undefined;
   if (ch.text_service && !writer) throw new Error("Seçili metin servisi silinmiş; Kanal ayarlarından yenisini seçin");
-  const system = writerSystem(styles, !writer);
+  const system = writerSystem(styles, !writer, ch.ai_scenes);
   const range = `${Math.round(ch.min_seconds * WORDS_PER_SECOND)}-${Math.round(ch.max_seconds * WORDS_PER_SECOND * 0.95)}`;
   const demands = v.requirements.length ? `\nVideoda mutlaka karşılanacak şartlar (sonra gelen, öncekini geçersiz kılabilir):\n${v.requirements.map((r) => `- ${r}`).join("\n")}\n` : "";
   const base = `${brief(ch)}${seriesContext(v)}\nBugünün tarihi: ${new Date().toLocaleDateString("tr-TR")}\nKonu: ${v.topic}\nAçı: ${v.angle}\n${demands}${givenPrompt(v.given)}` +
     `Hedef süre: ${ch.min_seconds}-${ch.max_seconds} saniye, yani toplam ${range} kelime seslendirme (sayılar okunduğu gibi sayılır: 2011 dört kelimedir). ${v.given.length ? "" : "Her sahne 3-7 saniye, yani en çok 15 kelime; uzun anlatımı iki sahneye böl."}`;
   const revise = v.revision && v.script
-    ? `\n\nBu videonun önceki senaryosu:\n${JSON.stringify({ ...v.script, title: v.title, description: v.description, hashtags: v.hashtags, x_text: v.x_text })}\n\nVideoyu izleyen şunu istedi:\n<istek>\n${v.revision}\n</istek>\nİsteği uygula. İstekle ilgisi olmayan sahnelerin metnini, arama sözünü ve görsel tarifini, ayrıca başlık, açıklama, etiket ve X metnini harfi harfine koru. Fotoğrafın değişmesi isteniyorsa o sahnenin search_query alanını değiştir.`
+    ? `\n\nBu videonun önceki senaryosu:\n${JSON.stringify({ ...v.script, title: v.title, description: v.description, hashtags: v.hashtags, x_text: v.x_text })}\n\nVideoyu izleyen şunu istedi:\n<istek>\n${v.revision}\n</istek>\nİsteği uygula. İstekle ilgisi olmayan sahnelerin metnini, arama sözünü, görsel tarifini, öndeki nesnesini ve hareketini, ayrıca başlık, açıklama, etiket ve X metnini harfi harfine koru. Fotoğrafın değişmesi isteniyorsa o sahnenin search_query alanını değiştir.`
     : "";
   const facts = writer
     ? await askClaude({

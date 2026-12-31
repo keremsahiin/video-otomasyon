@@ -30,8 +30,10 @@ export interface Channel {
   music_volume: number;
   /** 0: Claude */
   text_service: number;
-  /** 0: OpenAI */
+  /** -1: Codex (ChatGPT üyeliği), 0: OpenAI API (ücretli) */
   image_service: number;
+  /** Bir videoda yapay zekanın çizdiği en çok sahne. */
+  ai_scenes: number;
 }
 
 /** Kanalın altındaki konu (ör. Tarih). Boş bırakılan ayar kanaldan gelir. `videos.topic` ise tek videonun işlediği konudur. */
@@ -81,9 +83,22 @@ export interface Scene {
   search_query: string;
   alt_query?: string;
   image_prompt: string;
+  /** Yalnız gorsel: öndeki tek nesne. Boşsa sahne tek katmanlıdır. */
+  layer_prompt?: string;
+  camera?: Camera;
+  layer_motion?: LayerMotion;
+  air?: Air;
   places?: Place[];
   route?: "yuruyus" | "cizgi" | "yok";
 }
+export const CAMERAS = ["yaklas", "uzaklas", "sag", "sol", "yukari"] as const;
+export type Camera = (typeof CAMERAS)[number];
+export const LAYER_MOTIONS = ["salin", "yaklas", "yuksel", "sagdan", "soldan", "don"] as const;
+export type LayerMotion = (typeof LAYER_MOTIONS)[number];
+export const AIRS = ["yok", "toz", "yagmur", "kar", "kivilcim", "sis"] as const;
+export type Air = (typeof AIRS)[number];
+/** Arka plandan ayrı hareket eden, saydam zeminli nesne. `bottom`: nesne görselin altından çıkıyor, ekranın altına oturur. */
+export interface Layer { file: string; w: number; h: number; bottom: boolean }
 export interface Place { name: string; lat: number; lon: number }
 
 /** Kullanıcının hazır yazdığı sahne: seslendirmesi, ekran yazıları ve görüntü tarifi. */
@@ -174,6 +189,7 @@ export interface TimedScene extends Scene {
   title_low?: boolean;
   map?: MapData | null;
   asset_seconds: number | null;
+  layer?: Layer | null;
   credit: string | null;
   screen_credit?: string | null;
   /** Yatay veya küçük fotoğraf büyütülüp bozulmasın diye çerçeve içinde gösterilir. */

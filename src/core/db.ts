@@ -112,8 +112,8 @@ function prepare(d: DatabaseSync) {
   `);
   // Sonradan eklenen sütunlar; panel ve işçi aynı anda açılırsa ikincisinin denemesi zararsızdır.
   const addColumn = (table: string, column: string, type: string) => {
-    if ((d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column)) return;
-    try { d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); } catch (e) { if (!/duplicate column/.test((e as Error).message)) throw e; }
+    if ((d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column)) return false;
+    try { d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); return true; } catch (e) { if (!/duplicate column/.test((e as Error).message)) throw e; return false; }
   };
   addColumn("channels", "text_service", "INTEGER NOT NULL DEFAULT 0");
   addColumn("channels", "image_service", "INTEGER NOT NULL DEFAULT 0");
@@ -127,6 +127,8 @@ function prepare(d: DatabaseSync) {
     "İlk kanal",
     "Az bilinen, şaşırtıcı ama doğrulanabilir bilgiler. Bilim, tarih, doğa ve günlük hayattan. Merak uyandıran, sade ve akıcı bir anlatım.",
   );
+  // 1.2.0: görselleri ek ücret istemeyen Codex çizer. Sütun yeni eklendiyse bir kez yapılır, sonraki seçim korunur.
+  if (addColumn("channels", "ai_scenes", "INTEGER NOT NULL DEFAULT 6")) d.exec("UPDATE channels SET image_service = -1 WHERE image_service = 0");
   toTopics(d);
   // Eski sürüm açıkken eklenmiş kanal ve videolar konusuz kalmasın.
   d.exec(`
@@ -178,7 +180,7 @@ export const channel = (id: number) => {
   return toChannel(r);
 };
 export const createChannel = (name: string, prompt: string) => atomic(() => {
-  const id = Number(db().prepare("INSERT INTO channels (name, prompt, styles) VALUES (?, ?, ?)").run(name, prompt, JSON.stringify(STYLES)).lastInsertRowid);
+  const id = Number(db().prepare("INSERT INTO channels (name, prompt, styles, image_service) VALUES (?, ?, ?, -1)").run(name, prompt, JSON.stringify(STYLES)).lastInsertRowid);
   createTopic(id, "Genel", "");
   return id;
 });
@@ -253,7 +255,7 @@ export const createService = (s: Omit<Service, "id">) =>
   Number(db().prepare("INSERT INTO services (name, kind, base_url, model) VALUES (?, ?, ?, ?)").run(s.name, s.kind, s.base_url, s.model).lastInsertRowid);
 export function deleteService(id: number) {
   db().prepare("UPDATE channels SET text_service = 0 WHERE text_service = ?").run(id);
-  db().prepare("UPDATE channels SET image_service = 0 WHERE image_service = ?").run(id);
+  db().prepare("UPDATE channels SET image_service = -1 WHERE image_service = ?").run(id);
   db().prepare("DELETE FROM services WHERE id = ?").run(id);
 }
 export const updateChannel = (id: number, p: Partial<Channel>) => update("channels", id, p);

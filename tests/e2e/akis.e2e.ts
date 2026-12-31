@@ -24,7 +24,8 @@ test("1. anahtarlar panelden girilir, sayfada görünmez", async () => {
   assert.equal(fs.statSync(path.join(e.dir, ".env")).mode & 0o777, 0o600);
 });
 test("2. video panelden istenir; konu, senaryo, ses, stok, görsel ve kurgu tamamlanır", async () => {
-  db.prepare("UPDATE channels SET min_seconds = 10, max_seconds = 20").run();
+  // Ücretli OpenAI yolu burada, varsayılan Codex yolu codex.e2e.ts içinde denenir.
+  db.prepare("UPDATE channels SET min_seconds = 10, max_seconds = 20, image_service = 0").run();
   e.startWorker();
   await go("/");
   await page.getByText("Otomasyon çalışıyor").waitFor({ timeout: 20_000 });
@@ -37,6 +38,7 @@ test("2. video panelden istenir; konu, senaryo, ses, stok, görsel ve kurgu tama
   assert.equal(v.topic, "Ahtapotun kalpleri");
   assert.deepEqual(JSON.parse(v.hashtags), ["ahtapot", "denizcanlısı"]);
   const files = fs.readdirSync(path.join(e.data, "videolar", String(v.id)));
+  assert.ok(e.lines("cagrilar.jsonl").some((l) => l.includes("api.openai.com") && l.includes("In front, as the main subject: a tiny diver")), "öndeki nesne tek katmanlı serviste kaybolmaz");
   assert.ok(files.some((f) => /^gorsel-.*\.jpg$/.test(f)) && files.some((f) => /^gorsel-.*\.mp4$/.test(f)), files.join());
   assert.ok(!JSON.parse(v.notes).some((n: string) => n.includes("alınamadı")), v.notes);
   await until("bildirim", () => e.lines("bildirim.txt").includes("Video onayını bekliyor|Deneme başlığı"), 10);
@@ -139,7 +141,7 @@ test("8. eklenen servis senaryoyu yazar, araştırma ve denetim Claude'da kalır
   await form.getByLabel("Servis adı").fill("Yerel model"); await form.getByLabel("Model").fill("m1"); await form.getByLabel("Adres").fill(e.serviceUrl); await form.getByLabel("API anahtarı").fill("sk-servis");
   await form.getByRole("button", { name: "Servis ekle" }).click();
   await toast("Yerel model eklendi");
-  await page.getByRole("button", { name: "Dene" }).click();
+  await page.getByRole("button", { name: "Dene", exact: true }).click();
   await toast("Yerel model çalışıyor");
   await go("/kanal");
   await page.getByLabel("Senaryoyu yazan").selectOption({ label: "Yerel model" });
@@ -162,7 +164,14 @@ test("9. işçi aniden kapanırsa üretim kaldığı yerden sürer, ikinci işç
   assert.equal(second.status, 1); assert.match(second.stderr, /zaten çalışıyor/);
   const writes = () => e.lines("cagrilar.jsonl").filter((l) => l.includes('"claude":"title')).length, asked = writes();
   const orphans = () => spawnSync("ps", ["-axo", "ppid=,command="], { encoding: "utf8", maxBuffer: 32e6 }).stdout.split("\n").filter((l) => /^\s*1\s/.test(l) && l.includes(`${ROOT}/node_modules/.remotion/`)).length;
-  await until("kurgu tarayıcısı", () => spawnSync("pgrep", ["-f", "node_modules/.remotion/"]).status === 0, 20);
+  // Yanda koşan takımların tarayıcısı sayılmasın: yalnız bu işçinin altındaki süreçlere bakılır.
+  const ownBrowser = () => {
+    const rows = spawnSync("ps", ["-axo", "pid=,ppid=,command="], { encoding: "utf8", maxBuffer: 32e6 }).stdout.split("\n").map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter((m) => m !== null);
+    const mine = new Set([String(e.workerPid())]);
+    for (let n = 0; n !== mine.size;) { n = mine.size; for (const [, pid, parent] of rows) if (mine.has(parent)) mine.add(pid); }
+    return rows.some(([, pid, , cmd]) => mine.has(pid) && cmd.includes(`${ROOT}/node_modules/.remotion/`));
+  };
+  await until("kurgu tarayıcısı", ownBrowser, 30);
   await e.stopWorker("SIGKILL"); await until("arkada kalan tarayıcı", () => orphans() > 0, 10);
   e.startWorker(); await until("temizlik", () => orphans() === 0, 15);
   await until("devam", () => last().status === "onay_bekliyor");
