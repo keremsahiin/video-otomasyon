@@ -86,6 +86,9 @@ export interface Scene {
 }
 export interface Place { name: string; lat: number; lon: number }
 
+/** Kullanıcının hazır yazdığı sahne: seslendirmesi, ekran yazıları ve görüntü tarifi. */
+export interface Given { narration: string; texts: string[]; visual: string }
+
 export interface Script {
   title: string;
   hook: string;
@@ -107,6 +110,13 @@ export interface Video {
   tags: string[];
   /** Kullanıcının bu videodan istediği, bitince denetlenen şartlar. */
   requirements: string[];
+  /** Kullanıcının yalnız bu video için yazdığı istek (devam bölümü), kısaltılmamış. */
+  wish: string;
+  /** İstekte hazır verilen sahneler; metinleri değiştirilmez. */
+  given: Given[];
+  /** İstekte söylenen süre. Boşsa konu ve kanal ayarı geçerlidir. */
+  min_seconds: number | null;
+  max_seconds: number | null;
   review: Review | null;
   /** Son izlemenin otomatik düzeltmesi en çok bir kez yapılır. */
   repaired: number;

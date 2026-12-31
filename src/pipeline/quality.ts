@@ -4,15 +4,17 @@ import type { Channel } from "../core/types";
 
 export interface Quality { duration: number; errors: string[]; warnings: string[] }
 
-export async function checkVideo(file: string, ch: Channel, speech: { text: string; heard: string }[]): Promise<Quality> {
+export async function checkVideo(file: string, ch: Channel, speech: { text: string; heard: string }[], fixedText = false): Promise<Quality> {
   const errors: string[] = [], warnings: string[] = [];
   const probe = JSON.parse((await run("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", file])).stdout);
   const v = probe.streams.find((s: any) => s.codec_type === "video"), a = probe.streams.find((s: any) => s.codec_type === "audio");
   const duration = Number(probe.format.duration);
   if (!v || v.width !== 1080 || v.height !== 1920) errors.push(`Görüntü boyutu beklenenden farklı: ${v?.width}x${v?.height}`);
   if (!a) errors.push("Videoda ses yok");
-  if (duration < ch.min_seconds * 0.75 || duration > ch.max_seconds * 1.2) errors.push(`Süre ${duration.toFixed(0)} sn; kanal aralığı ${ch.min_seconds}-${ch.max_seconds} sn`);
-  else if (duration < ch.min_seconds * 0.92 || duration > ch.max_seconds * 1.08) warnings.push(`Süre ${duration.toFixed(0)} sn, kanal aralığının biraz dışında`);
+  if (fixedText) {
+    if (duration < ch.min_seconds * 0.92 || duration > ch.max_seconds * 1.08) warnings.push(`Verdiğiniz metin okununca ${duration.toFixed(0)} sn tuttu, istenen süre en çok ${ch.max_seconds} sn. Metin değiştirilmedi`);
+  } else if (duration < ch.min_seconds * 0.75 || duration > ch.max_seconds * 1.2) errors.push(`Süre ${duration.toFixed(0)} sn; istenen ${ch.min_seconds}-${ch.max_seconds} sn`);
+  else if (duration < ch.min_seconds * 0.92 || duration > ch.max_seconds * 1.08) warnings.push(`Süre ${duration.toFixed(0)} sn, istenen aralığın (${ch.min_seconds}-${ch.max_seconds} sn) biraz dışında`);
 
   const scan = (await run("ffmpeg", ["-hide_banner", "-i", file, "-vf", "scale=270:-2,blackdetect=d=0.7:pix_th=0.05", "-af", "silencedetect=noise=-45dB:d=2", "-f", "null", "-"])).stderr;
   if (/black_start/.test(scan)) errors.push("Videoda siyah ekran var");

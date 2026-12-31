@@ -11,7 +11,6 @@ const theSeries = (n: number) => series(n) ?? fail("Seri bulunamadı, sayfayı y
 /** İstek yazılırsa seri açılır ve Claude bölümlere ayırır; boşsa tek video sıraya girer, konusunu sistem seçer. */
 export const requestVideos = async (f: FormData): Promise<Result> => act(() => {
   const t = theTopic(Number(f.get("topic_id"))), text = str(f, "request");
-  if (text.length > 2000) fail("İstek en çok 2000 karakter olabilir.");
   if (!text) { createVideo(t.id); return "Video sıraya alındı, konusunu sistem seçecek."; }
   createSeries(t.id, text.replace(/\s+/g, " ").slice(0, 60), text, "bekliyor");
   return "İstek alındı, birazdan bölümlerine ayrılıp sıraya girecek.";
@@ -51,7 +50,7 @@ export const saveSeries = async (f: FormData): Promise<Result> => act(() => {
   const s = theSeries(id(f)), name = str(f, "name"), to = theTopic(Number(f.get("topic_id")));
   if (!name) fail("Seri adı boş olamaz.");
   if (theTopic(s.topic_id).channel_id !== to.channel_id) fail("Seri başka kanala taşınamaz.");
-  const requirements = [...new Set(str(f, "requirements").split("\n").map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean))].slice(0, 15);
+  const requirements = [...new Set(str(f, "requirements").split("\n").map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean))];
   updateSeries(s.id, { name: name.slice(0, 80), requirements });
   if (to.id !== s.topic_id) moveSeries(s.id, to.id);
   return "Seri kaydedildi.";
@@ -67,7 +66,6 @@ export const replan = async (f: FormData): Promise<Result> => act(() => {
 });
 export const nextPart = async (f: FormData): Promise<Result> => act(() => {
   const wish = str(f, "wish");
-  if (wish.length > 500) fail("Bölüm isteği en çok 500 karakter olabilir.");
   const vid = Number(f.get("video_id"));
   if (vid) {
     const v = video(vid) ?? fail("Video bulunamadı."), made = video(continueVideo(v, wish))!;

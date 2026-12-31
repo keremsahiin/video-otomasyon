@@ -6,6 +6,18 @@ import { execFileSync } from "node:child_process";
 
 const dir = process.env.E2E_DIR;
 const record = (o) => fs.appendFileSync(path.join(dir, "cagrilar.jsonl"), JSON.stringify(o) + "\n");
+/** İstekteki "Seslendirme: “…”", "Ekran yazısı: …", "- şart" ve "N saniye" satırlarını ayırır. */
+const wishOf = (wish) => {
+  const scenes = [];
+  for (const line of wish.split("\n")) {
+    if (/^SAHNE \d/.test(line)) scenes.push({ narration: "", texts: [], visual: "" });
+    const say = line.match(/^Seslendirme: “(.*)”/)?.[1], text = line.match(/^Ekran yazısı: (.*)/)?.[1];
+    if (say) scenes.at(-1).narration = /ÇARPIT/.test(wish) ? `${say} uydurma` : say;
+    if (text) scenes.at(-1).texts.push(text);
+  }
+  const sec = Number(wish.match(/(\d+) saniye/)?.[1]) || null;
+  return { scenes, min_seconds: sec, max_seconds: sec, requirements: [...wish.matchAll(/^- (.*)$/gm)].map((m) => m[1]) };
+};
 globalThis.__claude = (prompt, schema, images) => {
   const keys = Object.keys(schema.properties);
   record({ claude: keys.join(","), resim: images, prompt: prompt.slice(0, 6000), anahtar: process.env.ANTHROPIC_API_KEY ?? null });
@@ -15,8 +27,13 @@ globalThis.__claude = (prompt, schema, images) => {
   if (keys.includes("parts")) {
     const wish = prompt.match(/<istek>\n([\s\S]*)\n<\/istek>/)[1];
     if (/PLANSIZ/.test(wish)) return { hata: "plan yapılamadı" };
-    const part = (topic) => ({ topic, angle: "Merak", requirements: /ROTA/.test(wish) ? ["Sonda harita olsun"] : [] });
+    const own = wishOf(wish);
+    const part = (topic) => ({ ...own, topic, angle: "Merak", requirements: [...(/ROTA/.test(wish) ? ["Sonda harita olsun"] : []), ...own.requirements] });
     return { name: /ROTA/.test(wish) ? "Deneme rotaları" : wish.slice(0, 40), parts: /iki ayrı/.test(wish) ? [part(`${wish} birinci yaka`), part(`${wish} ikinci yaka`)] : [part(wish)], requirements: /ROTA/.test(wish) ? ["Gerçek fotoğraf kullanılsın"] : [], tags: ["#Deneme", "deniz"] };
+  }
+  if (keys.includes("text_change")) {
+    const wish = prompt.match(/<istek>\n([\s\S]*)\n<\/istek>/)[1], own = wishOf(wish), change = prompt.startsWith("Hazır videonun");
+    return { ...own, topic: wish.slice(0, 200), angle: "Merak", text_change: own.scenes.length > 1 ? "tamami" : own.scenes.length || /metni değiştir/.test(wish) ? "bir_kismi" : "yok", requirements: change ? [] : [`Bu bölümde istenen: ${wish.slice(0, 200)}`, ...own.requirements] };
   }
   if (keys.includes("picks")) return { picks: [...prompt.matchAll(/^SAHNE (\d+)/gm)].map((m) => ({ scene: Number(m[1]), photo: 1, focus_x: 30, focus_y: 60 })) };
   if (keys.includes("defects")) {

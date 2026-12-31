@@ -49,7 +49,8 @@ button:disabled { opacity: 0.55; cursor: default; }
 :focus-visible { outline: 3px solid var(--bar); outline-offset: 2px; }
 input, textarea, select { font: inherit; width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); }
 input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--bar); } input[type="color"] { display: block; padding: 3px; height: 40px; width: 70px; }
-textarea { resize: vertical; min-height: 84px; }
+textarea { resize: vertical; min-height: 84px; field-sizing: content; max-height: 60vh; }
+.long summary { cursor: pointer; list-style: none; } .long summary::-webkit-details-marker { display: none; } .long .more { color: var(--ink); text-decoration: underline; white-space: nowrap; } .long .more::after { content: "Tamamını göster"; } .long[open] .more::after { content: "Kısalt"; } .long[open] .short { display: none; } .long .full { white-space: pre-wrap; overflow-wrap: anywhere; }
 label { display: block; font-weight: 600; } label > input:not([type="checkbox"]), label > textarea, label > select { margin-top: 5px; font-weight: 400; }
 label.check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
 fieldset { border: 0; padding: 0; margin: 0; } legend { font-weight: 600; padding: 0; margin-bottom: 6px; }

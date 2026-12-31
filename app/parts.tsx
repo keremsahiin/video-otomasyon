@@ -45,6 +45,10 @@ export function Tiles({ list, part, children }: { list: Video[]; part?: boolean;
   const views = viewsOf(list.map((v) => v.id));
   return <div className={part ? "strip" : "grid"}>{list.map((v) => <Tile key={v.id} v={v} part={part} views={views.get(v.id)} />)}{children}</div>;
 }
+/** Uzun metin sayfayı doldurmasın diye başı görünür, tıklayınca tamamı açılır. */
+export const Long = ({ text }: { text: string }) => text.length <= 320 ? <>{text}</> : (
+  <details className="long"><summary><span className="short">{text.slice(0, 220).trimEnd()}… </span><span className="more" /></summary><span className="full">{text}</span></details>
+);
 export const PlanState = ({ s }: { s: Series }) =>
   s.plan === "hazir" ? null : <p className={s.plan === "hata" ? "bad" : "soft"} style={{ margin: 0 }}>{s.plan === "hata" ? `İstek planlanamadı: ${s.error}` : s.error ? `Yeniden denenecek: ${s.error}` : "İstek okunuyor, bölümlerine ayrılıyor…"}</p>;
 
@@ -54,7 +58,7 @@ export function RequestBox({ topicId }: { topicId?: number }) {
   return (
     <ActionForm action={requestVideos} className="request panel" reset>
       <label htmlFor="istek">Ne üretelim?</label>
-      <textarea id="istek" name="request" maxLength={2000} placeholder="Örnek: Osmanlı'nın üç büyük kuşatması, her biri ayrı video olsun. Gerçek görseller kullan, sonunda haritada göster." />
+      <textarea id="istek" name="request" placeholder="Örnek: Osmanlı'nın üç büyük kuşatması, her biri ayrı video olsun. Gerçek görseller kullan, sonunda haritada göster." />
       <div className="row">
         {topicId ? <input type="hidden" name="topic_id" value={topicId} /> : (
           <select name="topic_id" aria-label="Konu" defaultValue={list[0]?.id}>

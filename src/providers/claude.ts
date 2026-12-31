@@ -51,6 +51,7 @@ export async function askClaude<T>(o: { schema: z.ZodType<T>; system: string; pr
     throw new Error("Claude yanıt vermeden kapandı");
   } catch (e) {
     if (ac.signal.aborted) throw new TemporaryError("Claude 12 dakikada yanıt vermedi");
+    if (/prompt is too long|context (window|length)|request too large/i.test((e as Error).message)) throw new Error("Metin, Claude'un bir seferde okuyabileceğinden uzun. Kısaltın veya ayrı isteklere bölün");
     const msg = (e as Error).message, why = temporaryReason(msg);
     if (why) throw new TemporaryError(`${why} (${msg.slice(0, 200)})`);
     throw e;
