@@ -29,3 +29,5 @@
 | 1 Ocak 2027 | İstek uzunluğu | Karakter ve şart sınırı yok; tek sınır Claude'un bir seferde okuyabildiği metin |
 | 1 Ocak 2027 | Hazır metin | Bütün sahneleri yazılmış istekte metin kelimesi kelimesine kullanılır; sayı yanlış görünse de değiştirilmez, onayda uyarı çıkar |
 | 1 Ocak 2027 | Süre | İstekte söylenen süre konu ve kanal ayarının önüne geçer; hazır metin süreyle çelişirse metin önceliklidir |
+| 1 Ocak 2027 | Ücretli servis | Claude ve Codex üyelikleri dışında ücretli ürün kullanılmaz (önceki "Bütçe" kararının yerine geçer) |
+| 1 Ocak 2027 | Codex | Bilgisayardaki girişle sahne görsellerini ve ilk kareyi çizer |
