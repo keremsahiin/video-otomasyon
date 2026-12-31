@@ -1,6 +1,6 @@
 # 004 Video servisi ve Codex: QA + verify + complete
 
-Durum: sürüyor
+Durum: tamamlandı
 
 ## QA
 
@@ -23,7 +23,13 @@ Testler: `tests/e2e/codex.e2e.ts`, `tests/codex.test.ts`, güncellenen `qa.e2e.t
 
 ## Verify
 
-VERIFY
+Kod `37d5c61` kaydında dondurulduktan sonra koşuldu (1 Ocak 2027, 02:39-02:46).
+
+| Komut | Sonuç |
+|---|---|
+| `pnpm tipler` | Hatasız |
+| `pnpm test` | 59/59 |
+| `pnpm e2e` | 61/61, atlanan yok |
 
 ## Yapılmayan testler
 
@@ -33,4 +39,4 @@ VERIFY
 
 ## Complete
 
-COMPLETE
+1 Ocak 2027'de 1.2.0 olarak tamamlandı. Sonraya kalanlar [BACKLOG.md](../../BACKLOG.md) içinde.
