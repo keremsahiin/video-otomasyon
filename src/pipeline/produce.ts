@@ -4,7 +4,7 @@ import path from "node:path";
 import { channel, log, profile, setStep, updateVideo, video } from "../core/db";
 import { videoDir } from "../core/paths";
 import { mediaDuration, speak } from "../providers/voice";
-import { MAP_CREDIT, MAP_SCREEN, drawMap } from "../providers/map";
+import { MAP_CREDIT, MAP_SCREEN, drawMap, sameName } from "../providers/map";
 import { photos } from "../providers/photos";
 import { aiImage, stockVideo } from "../providers/visuals";
 import { notify } from "../core/notify";
@@ -129,24 +129,35 @@ async function addPhotos(dir: string, scenes: TimedScene[], fallback: Fallback) 
   });
   const missing = jobs.filter((j) => !readMeta(j.file));
   // Bu videoda daha önce kullanılan kareler, sahnesi değişse de yeniden seçilmez.
-  const before = new Set(fs.readdirSync(dir).filter((f) => /^gorsel-.*\.jpg\.json$/.test(f)).map((f) => String(readMeta(path.join(dir, f.slice(0, -5)))?.id)));
+  const old = fs.readdirSync(dir).filter((f) => /^gorsel-.*\.jpg\.json$/.test(f)).map((f) => ({ file: path.join(dir, f.slice(0, -5)), meta: readMeta(path.join(dir, f.slice(0, -5))) })).filter((x) => x.meta?.focus);
+  const before = new Set(old.map((x) => String(x.meta.id)));
   const found = missing.length ? await photos(missing.map(({ s, file }) => ({ file, query: s.search_query, alt: s.alt_query ?? "", narration: s.narration, headline: s.headline })), before) : new Map();
-  for (const { i, s, file } of jobs) {
-    const r = found.get(file);
-    if (r instanceof Error) { fallback(i, r.message); continue; }
-    if (r) fs.writeFileSync(`${file}.json`, JSON.stringify(r));
+  const shown = new Set(jobs.map((j) => readMeta(j.file)?.id).filter(Boolean));
+  for (const { i, s, file: own } of jobs) {
+    const r = found.get(own);
+    let file = own;
+    if (r instanceof Error) {
+      // Düzeltmede arama sözü değişip yenisi bulunamadıysa, aynı şeyin eldeki fotoğrafı yazılı sahneden iyidir.
+      const spare = old.find((x) => !shown.has(x.meta.id) && x.meta.query && (sameName(s.search_query, x.meta.query) || sameName(x.meta.query, s.search_query)));
+      if (!spare) { fallback(i, r.message); continue; }
+      file = spare.file;
+      shown.add(spare.meta.id);
+    } else if (r) fs.writeFileSync(`${file}.json`, JSON.stringify({ ...r, query: `${s.search_query} ${s.alt_query ?? ""}`.trim() }));
     const a = readMeta(file);
     const scale = Math.max(1080 / a.width, 1920 / a.height);
     // Taşan kenarda konunun ekranın ortasına (dikeyde biraz üstüne) gelmesini sağlayan kaydırma yüzdesi.
     const shift = (size: number, view: number, f: number, target: number) => { const over = size * scale - view; return over < 1 ? 50 : Math.round(Math.min(100, Math.max(0, ((f / 100) * size * scale - view * target) / over * 100))); };
-    Object.assign(s, { asset: file, asset_kind: "image", credit: a.credit, screen_credit: a.screen, focus: [shift(a.width, 1080, a.focus[0], 0.5), shift(a.height, 1920, a.focus[1], 0.45)], framed: scale > 1.6 || a.width / a.height > 1.9 });
+    const y = shift(a.height, 1920, a.focus[1], 0.45), framed = scale > 1.6 || a.width / a.height > 1.9;
+    // Konunun ekranda düştüğü yükseklik; yazının durduğu üst bölgeye giriyorsa yazı alta alınır.
+    const seen = (a.focus[1] / 100) * a.height * scale - (y / 100) * Math.max(0, a.height * scale - 1920);
+    Object.assign(s, { asset: file, asset_kind: "image", credit: a.credit, screen_credit: a.screen, focus: [shift(a.width, 1080, a.focus[0], 0.5), y], framed, title_low: !framed && seen < 720 });
   }
 }
 
 async function addMaps(ch: Profile, dir: string, scenes: TimedScene[], notes: string[], fallback: Fallback) {
   for (const [i, s] of scenes.entries()) {
     if (s.visual !== "harita") continue;
-    const file = path.join(dir, `gorsel-${hash("harita", s.places, s.route, ch.theme)}.jpg`);
+    const file = path.join(dir, `gorsel-${hash("harita2", s.places, s.route, ch.theme)}.jpg`);
     try {
       let a = readMeta(file);
       if (!a) {

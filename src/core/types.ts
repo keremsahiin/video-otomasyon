@@ -160,6 +160,8 @@ export interface TimedScene extends Scene {
   asset_kind: "video" | "image" | null;
   /** Fotoğrafın kırpılırken görünür kalacak noktası (yüzde). */
   focus?: [number, number];
+  /** Yüz veya asıl konu ekranın üstündeyse yazı alta, altyazının üstüne iner. */
+  title_low?: boolean;
   map?: MapData | null;
   asset_seconds: number | null;
   credit: string | null;

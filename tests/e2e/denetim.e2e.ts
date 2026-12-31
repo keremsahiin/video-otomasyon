@@ -42,6 +42,11 @@ test("2. planlanamayan istek anlaşılır hata verir ve yeniden denenir", async 
 });
 test("3. fotoğraf kaynağı yanıt vermezse video yine çıkar, neden söylenir", async () => {
   fs.writeFileSync(path.join(e.dir, "foto-yok"), "");
+  // Değişiklikte arama sözü değişip yeni fotoğraf bulunamazsa aynı yerin eldeki fotoğrafı kullanılır.
+  const old = vids("topic LIKE '%IMKANSIZ%'")[0].id;
+  await go(`/onay?v=${old}`); await page.getByLabel("Şunu değiştir").fill("FOTO2 dıştan görünsün"); await btn("Değiştir ve yeniden üret").click(); await toast("Değişiklik alındı"); await ready(old);
+  assert.equal(JSON.parse(vids(`id = ${old}`)[0].script).scenes[0].search_query, "Test Palace dış");
+  assert.ok(!vids(`id = ${old}`)[0].notes.includes("Sahne 1 görseli alınamadı")); assert.match(fs.readFileSync(path.join(e.data, "videolar", String(old), "kunye.json"), "utf8"), /curid=2/);
   await go(`/konu/${topicId}`); await ask("ROTA fotoğrafsız");
   const a = await until("plan", () => vids("topic LIKE '%fotoğrafsız%'")[0], 20); await ready(a.id);
   assert.ok(JSON.parse(vids(`id = ${a.id}`)[0].notes).some((n: string) => n.includes("Sahne 1 görseli alınamadı")));

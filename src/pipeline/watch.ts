@@ -35,7 +35,7 @@ export async function watchVideo(file: string, v: Video, scenes: TimedScene[], u
     });
     return {
       requirements: v.requirements.map((requirement, i) => { const x = r.requirements.find((k) => k.no === i + 1); return { requirement, ok: x?.ok ?? false, note: x ? x.note : "Denetlenemedi" }; }),
-      defects: r.defects.filter((d) => d.serious).map((d) => `Sahne ${d.scene}: ${d.issue}`), fix: r.fix.trim(),
+      defects: r.defects.filter((d) => d.serious).map((d) => `Sahne ${d.scene}: ${d.issue}`), fix: r.fix.replace(/\\"/g, '"').trim(),
     };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }

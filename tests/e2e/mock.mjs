@@ -33,7 +33,7 @@ globalThis.__claude = (prompt, schema, images) => {
   if (/ROTA/.test(topic)) return {
     title: `Rota ${/ikinci/.test(topic) ? "iki" : "bir"}`, hook: "Yürüyerek gezin", tags: ["yedek"],
     scenes: [
-      s(`Bu saray suyun hemen kıyısında duruyor${/IMKANSIZ/.test(topic) ? ", IMKANSIZ" : ""}.`, "foto", { search_query: "Test Palace", headline: "Saray" }),
+      s(`Bu saray suyun hemen kıyısında duruyor${/IMKANSIZ/.test(topic) ? ", IMKANSIZ" : ""}.`, "foto", { search_query: /FOTO2/.test(prompt) ? "Test Palace dış" : "Test Palace", headline: "Saray" }),
       s(repair ? "Düzeltilmiş cümle burada okunuyor ve bitiyor." : `Buradan çarşıya on dakikada yürünüyor${/EKSİK/.test(topic) ? ", EKSİK" : ""}.`, "zaman", { headline: "Tarihi", items: [{ display: "1861", label: "Yapıldı", value: null }, { display: "1984", label: "Müze oldu", value: null }] }),
       s("Haritada gördüğünüz bu iki durak birbirine çok yakın duruyor.", "harita", { headline: "Rota", route: "yuruyus", places: [{ name: "Birinci Durak", lat: 41.03, lon: 29.01 }, { name: "İkinci Durak", lat: 41.036, lon: 29.02 }] }),
     ],

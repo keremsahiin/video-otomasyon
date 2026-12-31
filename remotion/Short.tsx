@@ -241,10 +241,10 @@ const Credit: React.FC<{ text?: string | null; color?: string }> = ({ text, colo
   text ? <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, top: 1556, textAlign: "center", fontFamily: "'Instrument Sans Variable', sans-serif", fontSize: 25, fontWeight: 500, color, textShadow: color.startsWith("rgba") ? "0 1px 8px rgba(0,0,0,.8)" : undefined, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{text}</div> : null;
 
 /** Yazı vurgu renginde bir şerit üstünde: görüntünün üstünde her zaman okunur. */
-const Strip: React.FC<{ text: string; accent: string; size: number; top: number; enter?: number }> = ({ text, accent, size, top, enter = 1 }) => {
+const Strip: React.FC<{ text: string; accent: string; size: number; top?: number; bottom?: number; enter?: number }> = ({ text, accent, size, top, bottom, enter = 1 }) => {
   const look = useLook();
   return (
-    <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, top, fontFamily: look.font, opacity: Math.min(1, enter * 1.5), transform: `translateY(${(1 - enter) * 24}px)` }}>
+    <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, top, bottom, fontFamily: look.font, opacity: Math.min(1, enter * 1.5), transform: `translateY(${(1 - enter) * 24}px)` }}>
       <span style={{ background: accent, color: textOn(accent, look.dark), fontSize: size, fontWeight: look.weight, lineHeight: 1.24, letterSpacing: look.spacing, padding: "6px 24px", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", borderRadius: Math.min(14, look.radius) }}>{text}</span>
     </div>
   );
@@ -315,9 +315,9 @@ const Footage: React.FC<{ s: TimedScene; index: number; frames: number }> = ({ s
             </div>
           </>
         ) : <Img src={s.asset!} style={fill} />}
-      <AbsoluteFill style={{ background: s.framed ? "linear-gradient(180deg, transparent 60%, rgba(8,10,14,.5) 100%)" : "linear-gradient(180deg, rgba(8,10,14,.62) 0%, rgba(8,10,14,.12) 34%, rgba(8,10,14,.05) 55%, rgba(8,10,14,.72) 100%)" }} />
+      <AbsoluteFill style={{ background: s.framed ? "linear-gradient(180deg, transparent 60%, rgba(8,10,14,.5) 100%)" : s.title_low ? "linear-gradient(180deg, rgba(8,10,14,.18) 0%, rgba(8,10,14,.04) 35%, rgba(8,10,14,.5) 62%, rgba(8,10,14,.74) 100%)" : "linear-gradient(180deg, rgba(8,10,14,.62) 0%, rgba(8,10,14,.12) 34%, rgba(8,10,14,.05) 55%, rgba(8,10,14,.72) 100%)" }} />
       {s.headline && index > 0 ? (
-        <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, ...(s.framed ? { top: 200, height: 220, display: "flex", alignItems: "flex-end" } : { top: 270 }), fontFamily: look.font, fontWeight: look.weight - 20, fontSize: fit(s.headline, s.framed ? 84 : 96, 860), lineHeight: 1.05, letterSpacing: look.spacing, color: "#fff", textShadow: "0 4px 30px rgba(0,0,0,.55)", opacity: head, transform: `translateY(${(1 - head) * 30}px)` }}>{s.headline}</div>
+        <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, ...(s.framed ? { top: 200, height: 220, display: "flex", alignItems: "flex-end" } : s.title_low ? { bottom: 640 } : { top: 270 }), fontFamily: look.font, fontWeight: look.weight - 20, fontSize: fit(s.headline, s.framed ? 84 : 96, 860), lineHeight: 1.05, letterSpacing: look.spacing, color: "#fff", textShadow: "0 4px 30px rgba(0,0,0,.55)", opacity: head, transform: `translateY(${(1 - head) * 30}px)` }}>{s.headline}</div>
       ) : null}
       <Credit text={s.screen_credit} />
     </AbsoluteFill>
@@ -325,10 +325,10 @@ const Footage: React.FC<{ s: TimedScene; index: number; frames: number }> = ({ s
 };
 
 /** İlk karede okunur: izleyici kaydırmadan önce videonun ne dediğini görür. */
-const Hook: React.FC<{ text: string; accent: string }> = ({ text, accent }) => {
+const Hook: React.FC<{ text: string; accent: string; low?: boolean }> = ({ text, accent, low }) => {
   const f = useCurrentFrame();
   const scale = interpolate(f, [0, 8], [1.08, 1], out);
-  return <AbsoluteFill style={{ transform: `scale(${scale})`, transformOrigin: "80px 300px" }}><Strip text={text} accent={accent} size={fit(text, 128, 800)} top={300} /></AbsoluteFill>;
+  return <AbsoluteFill style={{ transform: `scale(${scale})`, transformOrigin: low ? "80px 1280px" : "80px 300px" }}><Strip text={text} accent={accent} size={fit(text, low ? 112 : 128, 800)} {...(low ? { bottom: 640 } : { top: 300 })} /></AbsoluteFill>;
 };
 
 const GRAPHICS = { buyuk_sayi: BigNumber, liste: List, karsilastirma: Versus, cubuk_grafik: Bars, zaman: Timeline, vurgu: Emphasis, harita: Emphasis, foto: Emphasis, stok: Emphasis, gorsel: Emphasis };
@@ -352,7 +352,7 @@ const SceneView: React.FC<{ s: TimedScene; index: number; frames: number; accent
       {s.map ? <RouteMap s={s} frames={frames} accent={accent} hook={showHook} /> : image ? <Footage s={s} index={index} frames={frames} /> : (
         <><Backdrop s={sf} accent={accent} index={index} />{showHook ? null : React.createElement(GRAPHICS[s.visual], { s, ink: sf.ink, mark: sf.mark })}</>
       )}
-      {showHook ? <Hook text={hook} accent={accent} /> : null}
+      {showHook ? <Hook text={hook} accent={accent} low={s.title_low} /> : null}
       <Caption scene={s} accent={accent} s={image ? null : sf} />
       <Audio src={s.audio} />
     </AbsoluteFill>

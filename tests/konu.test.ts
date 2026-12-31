@@ -93,6 +93,12 @@ test("yalnız ticari kullanıma açık ve paylaşım şartsız lisanslar geçer"
   for (const [raw, want] of [["cc0", "CC0"], ["CC BY 4.0", "CC BY 4.0"], ["cc-by-2.0-de", "CC BY 2.0"], ["by 2.0", "CC BY 2.0"], ["pd", "Kamu malı"], ["Public domain", "Kamu malı"], ["pdm", "Kamu malı"],
     ["cc-by-sa-4.0", null], ["CC BY-NC 2.0", null], ["cc-by-nd-3.0", null], ["GFDL", null], ["", null], ["fair use", null]] as const) assert.equal(openLicense(raw), want, raw);
 });
+test("uzun açıklama kısalır, fotoğrafçı adları yayında kalır", async () => {
+  const { caption } = await import("../src/publish/platforms");
+  const j = { description: "Uzun. ".repeat(600), hashtags: ["a"], credits: ["Ayşe, CC BY 4.0, Wikimedia Commons https://x.example/1"], aiImages: false };
+  const c = caption(j, 2200); assert.ok(c.length <= 2200); assert.ok(c.endsWith(j.credits[0])); assert.match(c, /…\n\n#a/);
+  assert.ok(caption({ ...j, description: "Kısa" }).startsWith("Kısa\n\n#a"));
+});
 test("yer adı eşleşmesi ek ve yazım farkına dayanır, başka yeri kabul etmez", () => {
   assert.ok(sameName("Kız Kulesi", "Kız Kulesi")); assert.ok(sameName("Mihrimah Sultan Camii", "Mihrimah Sultan Camii (Üsküdar)")); assert.ok(!sameName("Galata Kulesi", "Beyazıt Meydanı"));
 });

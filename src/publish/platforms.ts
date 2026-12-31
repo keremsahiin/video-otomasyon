@@ -31,8 +31,11 @@ const fileBody = (f: string) => fs.openAsBlob(f, { type: "video/mp4" });
 
 const AI_NOTE = "Seslendirme yapay zeka ile üretilmiştir.";
 const AI_NOTE_IMG = "Seslendirme ve görseller yapay zeka ile üretilmiştir.";
-export function caption(j: Pick<Job, "description" | "hashtags" | "credits" | "aiImages">) {
-  return [j.description, j.hashtags.map((h) => `#${h}`).join(" "), j.aiImages ? AI_NOTE_IMG : AI_NOTE, j.credits.length ? `Görüntüler:\n${j.credits.join("\n")}` : ""].filter(Boolean).join("\n\n");
+/** Sınırı aşan metinde açıklama kısalır; lisansların istediği fotoğrafçı adları ve yapay zeka notu hep kalır. */
+export function caption(j: Pick<Job, "description" | "hashtags" | "credits" | "aiImages">, max = Infinity) {
+  const rest = [j.hashtags.map((h) => `#${h}`).join(" "), j.aiImages ? AI_NOTE_IMG : AI_NOTE, j.credits.length ? `Görüntüler:\n${j.credits.join("\n")}` : ""].filter(Boolean).join("\n\n");
+  const room = max - rest.length - 2, text = j.description.length > room ? `${j.description.slice(0, Math.max(0, room - 1)).trimEnd()}…` : j.description;
+  return [text, rest].filter(Boolean).join("\n\n").slice(0, max === Infinity ? undefined : max);
 }
 
 const ytTokens = new Map<string, { token: string; until: number }>();
@@ -57,7 +60,7 @@ const youtube = (need: Need): Adapter => ({
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "content-type": "application/json", "x-upload-content-type": "video/mp4", "x-upload-content-length": String(fs.statSync(j.file).size) },
       body: JSON.stringify({
-        snippet: { title: j.title.replace(/[<>]/g, "").slice(0, 100), description: caption(j).replace(/[<>]/g, ""), tags: j.hashtags, defaultLanguage: "tr", defaultAudioLanguage: "tr" },
+        snippet: { title: j.title.replace(/[<>]/g, "").slice(0, 100), description: caption(j, 4900).replace(/[<>]/g, ""), tags: j.hashtags, defaultLanguage: "tr", defaultAudioLanguage: "tr" },
         status: { privacyStatus: "public", selfDeclaredMadeForKids: false, containsSyntheticMedia: true },
       }),
       signal: AbortSignal.timeout(60_000),
@@ -89,7 +92,7 @@ const instagram = (need: Need): Adapter => { const ig = igCall(need); return {
   async publish(j, committing) {
     const user = need("INSTAGRAM_USER_ID");
     const json = { "content-type": "application/json" };
-    const box = await ig(`${user}/media`, { method: "POST", headers: json, body: JSON.stringify({ media_type: "REELS", upload_type: "resumable", caption: caption(j).slice(0, 2200), share_to_feed: true, is_ai_generated: true }) });
+    const box = await ig(`${user}/media`, { method: "POST", headers: json, body: JSON.stringify({ media_type: "REELS", upload_type: "resumable", caption: caption(j, 2200), share_to_feed: true, is_ai_generated: true }) });
     await call(`https://rupload.facebook.com/ig-api-upload/${IG_V}/${box.id}`, {
       method: "POST", headers: { Authorization: `OAuth ${need("INSTAGRAM_ACCESS_TOKEN")}`, offset: "0", file_size: String(fs.statSync(j.file).size) }, body: await fileBody(j.file),
     }, 10 * 60_000);
