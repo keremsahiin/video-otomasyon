@@ -12,6 +12,12 @@ Her geliştirme sırayla 5 aşamadan geçer. Aşama atlanmaz; bir aşamanın ç�
 4. **Review + triage** (`4-review-triage.md`): Tüm kod incelenir, her adım uçtan uca (e2e) test edilir. Bulgular triage ile önem sırasına konup giderilir, sonra review baştan yapılır. Çıkış: son tur sıfır bulguyla bitti.
 5. **QA + verify + complete** (`5-qa-verify-complete.md`): Her buton, yazı, açılır pencere ve hata mesajı test edilir. QA hatasız bitince verify: e2e ve QA testlerinin tamamı son kez koşulur. Bulgu çıkarsa 4. aşamaya dönülür. Çıkış: verify bulgusuz; geliştirme tamamlandı.
 
+## Yeni geliştirme ve sürümler
+
+Kullanıcı `/kerem` yazınca yeni bir özellik başlıyor demektir: `.claude/skills/kerem/SKILL.md` adımları işletilir ve beş aşama baştan sona uygulanır.
+
+Sürüm `ana.özellik.düzeltme` biçimindedir ve her tamamlanan geliştirmede artar (`package.json`, `CHANGELOG.md`, git etiketi). Repo: https://github.com/keremsahiin/video-otomasyon (herkese açık; `data/`, `.env` ve anahtarlar gönderilmez).
+
 ## Kurallar
 
 - Öneriyi uygulamadan önce kullanıcıya sor.
