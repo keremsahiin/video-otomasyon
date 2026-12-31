@@ -37,24 +37,24 @@ const AirLayer: React.FC<{ air: Air; seed: string; near: boolean }> = ({ air, se
 };
 
 /** Nesne yazı bandı ile altyazı arasında durur; altından kesik nesne ekranın altına oturur. */
-const place = (l: Layer, first: boolean) => {
+const place = (l: Layer, first: boolean, titled: boolean) => {
   // Açılış yazısı iki satır ve büyüktür; nesne onun altında kalacak kadar küçülür.
-  const [maxW, maxH] = l.bottom ? [1000, first ? 1080 : 1180] : first ? [700, 600] : [860, 800];
+  const [maxW, maxH] = l.bottom ? [1000, first ? 1080 : 1180] : first ? [700, 600] : titled ? [740, 680] : [860, 800];
   const k = Math.min(maxW / l.w, maxH / l.h);
-  return { w: l.w * k, h: l.h * k, cx: 540, cy: l.bottom ? 1950 - (l.h * k) / 2 : first ? 985 : 890 };
+  return { w: l.w * k, h: l.h * k, cx: 540, cy: l.bottom ? 1950 - (l.h * k) / 2 : first ? 985 : titled ? 925 : 890 };
 };
-const Subject: React.FC<{ l: Layer; motion: LayerMotion; p: number; cam: { x: number; y: number }; first: boolean }> = ({ l, motion, p, cam, first }) => {
-  const f = useCurrentFrame(), t = f / FPS, b = place(l, first);
+const Subject: React.FC<{ l: Layer; motion: LayerMotion; p: number; cam: { x: number; y: number }; first: boolean; titled: boolean }> = ({ l, motion, p, cam, first, titled }) => {
+  const f = useCurrentFrame(), t = f / FPS, b = place(l, first, titled);
   // İlk sahnede nesne ilk karede yerindedir: akışta görünen ilk kare boş kalmasın.
   const enter = first ? 1 : interpolate(f, [2, 22], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.3)) });
   const slow = Easing.inOut(Easing.sin)(p), drift = l.bottom ? 0 : Math.sin(t * 1.5) * 16;
   const m = {
     salin: { s: 0.98 + slow * 0.07, x: Math.sin(t * 0.9) * 14, y: drift, r: Math.sin(t * 1.1) * 1.8 },
     yaklas: { s: 0.8 + slow * 0.36, x: 0, y: drift + (l.bottom ? 0 : slow * 26), r: Math.sin(t) * 1.2 },
-    yuksel: { s: 0.96 + slow * 0.05, x: 0, y: l.bottom ? 120 - slow * 120 : first ? 80 - slow * 110 : 130 - slow * 210, r: Math.sin(t) },
+    yuksel: { s: 0.96 + slow * 0.05, x: 0, y: l.bottom ? 120 - slow * 120 : first || titled ? 80 - slow * 110 : 130 - slow * 210, r: Math.sin(t) },
     sagdan: { s: 1, x: 170 - slow * 250, y: drift, r: 2.4 - slow * 4 },
     soldan: { s: 1, x: -170 + slow * 250, y: drift, r: -2.4 + slow * 4 },
-    don: { s: 0.84 + slow * 0.26, x: Math.sin(t * 1.3) * 26, y: l.bottom ? 0 : (first ? 30 : 60) - Math.sin(p * Math.PI) * (first ? 70 : 170), r: l.bottom ? 0 : t * 34 },
+    don: { s: 0.84 + slow * 0.26, x: Math.sin(t * 1.3) * 26, y: l.bottom ? 0 : (first || titled ? 30 : 60) - Math.sin(p * Math.PI) * (first || titled ? 70 : 170), r: l.bottom ? 0 : t * 34 },
   }[motion];
   const s = m.s * (0.72 + 0.28 * enter);
   // Altta duran nesne aşağıdan büyür; yoksa büyürken ekranın altıyla arasında boşluk açılır.
@@ -69,7 +69,7 @@ export const Living: React.FC<{ s: TimedScene; index: number; frames: number; to
     <AbsoluteFill style={{ filter: tone }}>
       <Img src={s.asset!} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})` }} />
       <AirLayer air={air} seed={seed} near={false} />
-      {s.layer ? <Subject l={s.layer} motion={s.layer_motion ?? "salin"} p={p} cam={cam} first={index === 0} /> : null}
+      {s.layer ? <Subject l={s.layer} motion={s.layer_motion ?? "salin"} p={p} cam={cam} first={index === 0} titled={Boolean(s.headline)} /> : null}
       <AirLayer air={air} seed={seed} near />
     </AbsoluteFill>
   );

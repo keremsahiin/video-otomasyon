@@ -29,7 +29,7 @@ const sceneSchema = z.object({
   image_prompt: z.string().describe("Yalnız gorsel: arka planın ayrıntılı İngilizce tarifi. layer_prompt doluysa öndeki nesneyi buraya yazma. Diğerlerinde boş."),
   layer_prompt: z.string().default("").describe("Yalnız gorsel: arka planın önünde ayrı hareket edecek TEK nesnenin İngilizce tarifi (ör. 'a single wet leather football'). Öne çıkan tek nesne yoksa boş."),
   camera: z.enum(CAMERAS).default("yaklas").describe("Yalnız gorsel: kameranın hareketi"),
-  layer_motion: z.enum(LAYER_MOTIONS).default("salin").describe("Yalnız gorsel: öndeki nesnenin hareketi. salin: hafifçe süzülür; don: yalnız top, para, gezegen gibi yuvarlak şeyler"),
+  layer_motion: z.enum(LAYER_MOTIONS).default("salin").describe("Yalnız gorsel: öndeki nesnenin hareketi. salin: hafifçe süzülür; don: yalnız top, para, tekerlek gibi yuvarlanan şeyler; dünya küresi veya yazılı nesne değil"),
   air: z.enum(AIRS).default("yok").describe("Yalnız gorsel: ortamda uçuşan şey; sahneye uymuyorsa yok"),
   places: z.array(z.object({ name: z.string().describe("Yerin haritada aranınca bulunan tam özel adı, en çok 22 karakter; kısaltma yok (Köprü değil Galata Köprüsü)"), lat: z.number(), lon: z.number() })).default([]).describe("Yalnız harita: gidiş sırasıyla 1-7 yer. Diğerlerinde boş."),
   route: z.enum(["yuruyus", "cizgi", "yok"]).default("yok").describe("Yalnız harita: yuruyus yürünebilir gezi rotası, cizgi uzak yerler arasında yol veya sefer, yok yalnız işaretler"),
