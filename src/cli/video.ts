@@ -1,9 +1,9 @@
 /** Tek video üretir: pnpm video "konu" (konu boşsa Claude seçer) */
-import { channels, createVideo, log, updateVideo, video } from "../core/db";
+import { channels, createVideo, log, topics, updateVideo, video } from "../core/db";
 import { videoDir } from "../core/paths";
 import { produce } from "../pipeline/produce";
 
-const id = createVideo(channels()[0].id, process.argv.slice(2).join(" ").trim());
+const id = createVideo(topics(channels()[0].id)[0].id, process.argv.slice(2).join(" ").trim());
 updateVideo(id, { status: "uretiliyor", attempts: 1 });
 const t = Date.now();
 try {

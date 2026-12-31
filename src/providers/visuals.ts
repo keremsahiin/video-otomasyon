@@ -1,24 +1,17 @@
 import fs from "node:fs";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { download } from "../core/net";
 import { secret } from "../core/secrets";
 import { service, setting } from "../core/db";
 import { run } from "../core/run";
 import { serviceImage } from "./custom";
 
-export interface Asset { kind: "video" | "image"; credit: string | null; id?: number }
-
-async function download(url: string, file: string) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(180_000) });
-  if (!res.ok || !res.body) throw new Error(`İndirme başarısız: ${res.status}`);
-  await pipeline(Readable.fromWeb(res.body as any), fs.createWriteStream(`${file}.part`));
-  fs.renameSync(`${file}.part`, file);
-}
+/** `credit` açıklamaya, `screen` videonun üstüne yazılır. */
+export interface Asset { kind: "video" | "image"; credit: string | null; screen?: string; id?: number | string }
 
 interface PexelsVideo { id: number; duration: number; user: { name: string }; video_files: { link: string; width: number; height: number; file_type: string }[] }
 
 /** Pexels'ten dikey stok video. `used` aynı videoda aynı klibin tekrar çıkmasını önler. */
-export async function stockVideo(q: string, seconds: number, file: string, used: Set<number>): Promise<Asset> {
+export async function stockVideo(q: string, seconds: number, file: string, used: Set<number | string>): Promise<Asset> {
   const key = secret("PEXELS_API_KEY");
   if (!key) throw new Error("Pexels API anahtarı girilmemiş");
   const res = await fetch(`https://api.pexels.com/videos/search?${new URLSearchParams({ query: q, orientation: "portrait", per_page: "15" })}`, {

@@ -4,6 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
+import { inspect } from "./gorunum";
 import { ROOT, setup } from "./setup";
 
 // İşçi çalışmaz; ekranlar hazır kayıtlarla, her düğme ve hata mesajı tek tek denenir.
@@ -13,10 +14,10 @@ test.after(() => e.close());
 const go = (p: string) => page.goto(BASE + p);
 const btn = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
 const now = () => new Date().toISOString();
-const PAGES = ["/", "/onay", "/videolar", "/takvim", "/paylasimlar", "/yorumlar", "/kanal", "/baglantilar", "/sistem"];
+const PAGES = ["/", "/onay", "/videolar", "/konu/1", "/konu/yeni", "/takvim", "/paylasimlar", "/yorumlar", "/kanal", "/baglantilar", "/sistem"];
 const script = JSON.stringify({ title: "t", hook: "h", scenes: [{ narration: "Birinci cümle.", visual: "vurgu", headline: "a", items: [] }], description: "d", hashtags: ["a"], x_text: "x", sources: [{ claim: "Dayanak", url: "https://www.kaynak.example/a" }, { claim: "Kötü", url: "javascript:alert(1)" }] });
 function add(status: string, o: Record<string, unknown> = {}) {
-  const r = { channel_id: 1, status, topic: "Konu", angle: "a", title: `Video ${status}`, description: "Açıklama", hashtags: '["bir","iki"]', x_text: "X metni", script, notes: "[]", file: "video.mp4", thumb: "kapak.jpg", duration: 2, created_at: now(), ...o };
+  const r = { channel_id: 1, topic_id: 1, status, topic: "Konu", angle: "a", title: `Video ${status}`, description: "Açıklama", hashtags: '["bir","iki"]', x_text: "X metni", script, notes: "[]", file: "video.mp4", thumb: "kapak.jpg", duration: 2, created_at: now(), ...o };
   const id = Number(db.prepare(`INSERT INTO videos (${Object.keys(r).join(",")}) VALUES (${Object.keys(r).map(() => "?").join(",")})`).run(...(Object.values(r) as any[])).lastInsertRowid);
   const dir = path.join(e.data, "videolar", String(id));
   if (r.file) { fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(path.join(e.dir, "s.mp4"), path.join(dir, "video.mp4")); fs.copyFileSync(path.join(e.dir, "g.jpg"), path.join(dir, "kapak.jpg")); fs.writeFileSync(path.join(dir, "kunye.json"), JSON.stringify({ credits: ["Ada / Pexels"], aiImages: true })); }
@@ -27,34 +28,34 @@ const addPost = (video: number, platform: string, status: string, o: Record<stri
   return Number(db.prepare(`INSERT INTO posts (${Object.keys(r).join(",")}) VALUES (${Object.keys(r).map(() => "?").join(",")})`).run(...(Object.values(r) as any[])).lastInsertRowid);
 };
 const video = (id: number) => one("SELECT * FROM videos WHERE id = ?", id);
-const wipe = () => db.exec("DELETE FROM comments; DELETE FROM stat_history; DELETE FROM posts; DELETE FROM videos;");
+const wipe = () => db.exec("DELETE FROM comments; DELETE FROM stat_history; DELETE FROM posts; DELETE FROM videos; DELETE FROM series; DELETE FROM topics WHERE id > 1;");
 
 test("boş hâlde her sayfa açılır, başlığı ve boş durum yazısı doğrudur", async () => {
   const want: Record<string, [string, string]> = {
-    "/": ["Bugün", "Hesaplar bağlanıp ilk video yayınlanınca"], "/onay": ["Onay kuyruğu", "Onay bekleyen video yok"], "/videolar": ["Videolar", "Henüz video yok"], "/takvim": ["Takvim", "Planlanmış paylaşım yok"],
-    "/paylasimlar": ["Paylaşımlar", "Henüz yayınlanmış gönderi yok"], "/yorumlar": ["Yorumlar", "Henüz yorum yok"], "/kanal": ["Kanal ayarları", "İçerik promptu"], "/baglantilar": ["Bağlantılar", "Claude setup token"], "/sistem": ["Sistem", "Henüz yedek alınmadı"],
+    "/": ["Bugün", "Hesaplar bağlanıp ilk video yayınlanınca"], "/onay": ["Onay", "Onay bekleyen video yok"], "/videolar": ["Tüm videolar", "Henüz video yok"], "/konu/1": ["Genel", "Bu konuda henüz video yok"], "/konu/yeni": ["Yeni konu", "Kâğıt dokusu"], "/takvim": ["Takvim", "Planlanmış paylaşım yok"],
+    "/paylasimlar": ["Paylaşımlar", "Henüz yayınlanmış gönderi yok"], "/yorumlar": ["Yorumlar", "Henüz yorum yok"], "/kanal": ["Kanal ayarları", "Genel içerik promptu"], "/baglantilar": ["Bağlantılar", "Claude setup token"], "/sistem": ["Sistem", "Henüz yedek alınmadı"],
   };
   await go("/");
   for (const p of PAGES) {
-    await page.locator(`nav a[href="${p}"]`).click();
+    await page.locator(`.side a[href="${p}"]:not(.brand)`).click();
     await page.waitForURL(BASE + p);
     await page.getByRole("heading", { level: 1, name: want[p][0], exact: true }).waitFor();
     await page.getByText(want[p][1]).first().waitFor();
-    assert.equal(await page.locator("nav a[aria-current]").count(), 1);
+    assert.equal(await page.locator(".side a[aria-current]").count(), p === "/konu/yeni" ? 0 : 1);
   }
   await page.getByText("Otomasyon kapalı").waitFor();
   assert.equal(await page.title(), "Video Otomasyon");
 });
 test("ana sayfa: konu yazma, boş bırakma, uzun konu ve iki anahtar", async () => {
   await go("/");
-  await page.getByLabel("Video konusu").evaluate((i: HTMLInputElement) => { i.removeAttribute("maxlength"); });
-  await page.getByLabel("Video konusu").fill("a".repeat(501)); await btn("Video üret").click();
-  await alert("Konu en çok 500 karakter olabilir.");
+  await page.getByLabel("Ne üretelim?").evaluate((i) => { i.removeAttribute("maxlength"); });
+  await page.getByLabel("Ne üretelim?").fill("a".repeat(2001)); await btn("Üret").click();
+  await alert("İstek en çok 2000 karakter olabilir.");
   assert.equal(one("SELECT count(*) n FROM videos").n, 0);
-  await page.getByLabel("Video konusu").fill("<b>Konu</b> & 'tırnak'"); await btn("Video üret").click(); await toast("Video sıraya alındı.");
-  assert.equal(await page.locator(".error").count(), 0, "eski hata kalkmalı");
+  await page.getByLabel("Ne üretelim?").fill("<b>Konu</b> & 'tırnak'"); await btn("Üret").click(); await toast("İstek alındı, birazdan bölümlerine ayrılıp sıraya girecek.");
+  assert.equal(await page.locator(".error").count(), 0, "eski hata kalkmalı"); await page.getByText("İstek okunuyor, bölümlerine ayrılıyor…").waitFor();
   await page.getByRole("link", { name: "<b>Konu</b> & 'tırnak'" }).waitFor();
-  await btn("Video üret").click(); await toast("Video sıraya alındı, konuyu sistem seçecek.");
+  await btn("Üret").click(); await toast("Video sıraya alındı, konusunu sistem seçecek.");
   await page.getByRole("link", { name: "Konu seçilecek" }).waitFor();
   for (const [n, f] of [["Günlük üretim", "production_on"], ["Otomatik paylaşım", "auto_publish"]]) {
     const s = page.getByRole("switch", { name: new RegExp(n) });
@@ -80,12 +81,12 @@ test("onay: alan hataları, kaydetme, kaynaklar ve uyarılar", async () => {
   await page.evaluate(() => document.querySelectorAll("[maxlength]").forEach((x) => x.removeAttribute("maxlength")));
   await page.getByLabel("Başlık").fill("a".repeat(101)); await btn("Metinleri kaydet").click(); await alert("Başlık en çok 100 karakter olabilir.");
   await page.getByLabel("Başlık").fill("Yeni başlık"); await page.getByLabel("X metni").fill("a".repeat(271)); await btn("Metinleri kaydet").click(); await alert("X metni en çok 270 karakter olabilir.");
-  await page.getByLabel("X metni").fill("X yeni"); await page.getByLabel("Etiketler").fill("#bir, iki  üç"); await page.getByLabel("Açıklama").fill("Satır 1\nSatır 2");
+  await page.getByLabel("X metni").fill("X yeni"); await page.getByLabel("Yayın etiketleri (#)").fill("#bir, iki  üç"); await page.getByLabel("Açıklama").fill("Satır 1\nSatır 2");
   await btn("Metinleri kaydet").click(); await toast("Metinler kaydedildi.");
   const v = video(id);
   assert.deepEqual([v.title, v.x_text, v.hashtags, v.description.replace("\r", "")], ["Yeni başlık", "X yeni", '["bir","iki","üç"]', "Satır 1\nSatır 2"]);
   await btn("Değiştir ve yeniden üret").click(); await alert("Neyin değişmesini istediğinizi yazın.");
-  assert.equal(await page.locator(".count").innerText(), "1");
+  assert.equal(await page.locator(".side .count").first().innerText(), "1");
 });
 test("onay: paylaşılacak yer yokken onay, reddetme adımları, reddi geri alma", async () => {
   const id = one("SELECT id FROM videos").id;
@@ -119,7 +120,7 @@ test("başka sekmede işlenmiş video için açık kalan ekran doğru hatayı ve
 });
 test("video sayfası: her durum, yeniden üretilen video tazelenir", async () => {
   wipe();
-  for (const [s, o, t] of [["sirada", { error: "Claude kullanım sınırı", file: null, script: null }, "Video henüz hazır değil"], ["uretiliyor", { step: "kurgu" }, "Üretiliyor: Kurgu"], ["hata", { error: "Bir sorun" }, "Bir sorun"], ["onaylandi", { scheduled_at: "2099-01-02T10:00:00Z" }, "2 Ocak"], ["sirada", { revision: "Kısalt" }, "İstenen değişiklik: Kısalt"]] as const) {
+  for (const [s, o, t] of [["sirada", { error: "Claude kullanım sınırı", file: null, script: null }, "Video henüz hazır değil"], ["uretiliyor", { step: "kurgu" }, "Kurgu"], ["hata", { error: "Bir sorun" }, "Bir sorun"], ["onaylandi", { scheduled_at: "2099-01-02T10:00:00Z" }, "2 Ocak"], ["sirada", { revision: "Kısalt" }, "İstenen değişiklik: Kısalt"]] as const) {
     const id = add(s, o); await go(`/videolar/${id}`); await page.getByText(t).first().waitFor();
     assert.equal(await btn("Onayla ve planla").count(), 0);
     assert.equal(await btn("Tekrar dene").count(), s === "hata" ? 1 : 0);
@@ -185,13 +186,13 @@ test("paylaşımlar, yorumlar, grafik ve sayfalama çok kayıtla doğru toplar",
 test("kanal ayarları: her alanın hatası, tümünün kaydı, kanal açma ve silme", async () => {
   await go("/kanal");
   const save = () => btn("Ayarları kaydet").click();
-  for (const [l, bad, msg, good] of [["Kanal adı", "", "Kanal adı boş olamaz.", "Kanalım"], ["İçerik promptu", " ", "İçerik promptu boş olamaz.", "Yeni prompt"], ["En kısa süre (sn)", "5", "En kısa süre 10 ile 170 arasında tam sayı olmalı.", "20"], ["En uzun süre (sn)", "181", "En uzun süre 15 ile 180 arasında tam sayı olmalı.", "22"], ["En uzun süre (sn)", "22", "En uzun süre, en kısa süreden en az 5 saniye fazla olmalı.", "45"],
+  for (const [l, bad, msg, good] of [["Kanal adı", "", "Kanal adı boş olamaz.", "Kanalım"], ["Genel içerik promptu", " ", "Genel içerik promptu boş olamaz.", "Yeni prompt"], ["En kısa süre (sn)", "5", "En kısa süre 10 ile 170 arasında tam sayı olmalı.", "20"], ["En uzun süre (sn)", "181", "En uzun süre 15 ile 180 arasında tam sayı olmalı.", "22"], ["En uzun süre (sn)", "22", "En uzun süre, en kısa süreden en az 5 saniye fazla olmalı.", "45"],
     ["Günlük video sayısı", "8,5", "Günlük video sayısı 1 ile 20 arasında tam sayı olmalı.", "9"], ["Günlük video sayısı", "", "Günlük video sayısı 1 ile 20 arasında tam sayı olmalı.", "9"], ["Yayın bitişi", "08:00", "Yayın bitişi, başlangıcından sonra olmalı.", "23:00"], ["Müzik sesi (%)", "101", "Müzik sesi 0 ile 100 arasında tam sayı olmalı.", "0"]]) {
-    const field = l === "İçerik promptu" ? page.locator("textarea[name=prompt]").first() : page.getByLabel(l, { exact: true });
+    const field = l === "Genel içerik promptu" ? page.locator("textarea[name=prompt]").first() : page.getByLabel(l, { exact: true });
     await field.fill(bad); await save(); await alert(msg); await field.fill(good);
   }
-  for (const s of ["Hareketli yazı ve grafik", "Stok görüntü", "Yapay zeka görseli"]) await page.getByLabel(new RegExp(`^${s}`)).uncheck();
-  await save(); await alert("En az bir video tarzı seçin."); await page.getByLabel("Hareketli yazı ve grafik").check();
+  for (const s of ["Hareketli yazı, grafik ve harita", "Telifsiz arşiv fotoğrafı", "Stok görüntü", "Yapay zeka görseli"]) await page.getByLabel(new RegExp(`^${s}`)).uncheck();
+  await save(); await alert("En az bir video tarzı seçin."); await page.getByLabel("Hareketli yazı, grafik ve harita").check();
   await page.getByLabel("TikTok").uncheck(); await page.getByLabel("Yerel ses").selectOption("F3"); await page.getByLabel("Vurgu rengi").fill("#00aa88"); await page.getByLabel("Yayın başlangıcı").fill("09:30");
   assert.equal(await page.locator('option[value="elevenlabs"]').isDisabled(), true);
   await save(); await toast("Ayarlar kaydedildi, sıradaki videodan itibaren geçerli.");
@@ -203,7 +204,7 @@ test("kanal ayarları: her alanın hatası, tümünün kaydı, kanal açma ve si
   await page.getByLabel("Yeni kanalın adı").fill("İkinci"); await page.getByLabel("Yeni kanalın promptu").fill("Başka konu"); await btn("Kanal aç").click(); await toast("İkinci kanalı açıldı.");
   await page.getByRole("link", { name: "İkinci" }).click(); await page.waitForURL(/id=/); await btn("Kanalı sil").waitFor();
   assert.equal(await page.getByLabel("Kanal adı", { exact: true }).inputValue(), "İkinci");
-  await go("/"); assert.equal(await btn("Video üret").count(), 2);
+  await go("/"); assert.equal(await page.getByRole("switch", { name: /Günlük üretim/ }).count(), 2); assert.equal(await page.locator(".side .scroll h3").count(), 2);
   await go("/baglantilar"); await page.getByRole("link", { name: "İkinci" }).click(); await page.waitForURL(/kanal=2/);
   const f = page.locator("form", { has: page.getByLabel("Instagram kullanıcı kimliği") }); await f.getByLabel("Instagram kullanıcı kimliği").fill("42"); await f.getByRole("button").click(); await toast("Anahtar kaydedildi.");
   assert.match(fs.readFileSync(path.join(e.dir, ".env"), "utf8"), /^KANAL_2_INSTAGRAM_USER_ID=42$/m);
@@ -273,22 +274,7 @@ test("görünüm: açık ve koyu temada, masaüstü ve telefonda taşma, etikets
     await page.emulateMedia({ colorScheme: scheme }); await page.setViewportSize({ width, height: 900 });
     for (const u of [...PAGES, `/videolar/${h}`, "/olmayan"]) {
       await go(u);
-      const found = await page.evaluate(() => {
-        const out: string[] = [], c = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-        const rgb = (s: string) => { c.clearRect(0, 0, 1, 1); c.fillStyle = s; c.fillRect(0, 0, 1, 1); const d = c.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
-        const lum = (x: number[]) => { const f = x.slice(0, 3).map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
-        if (document.documentElement.scrollWidth > innerWidth) out.push(`yatay taşma ${document.documentElement.scrollWidth}`);
-        for (const i of document.querySelectorAll<HTMLInputElement>("input:not([type=hidden]),select,textarea")) if (!i.labels?.length && !i.getAttribute("aria-label")) out.push(`etiketsiz alan ${i.name}`);
-        for (const b of document.querySelectorAll("button,a")) if (!b.textContent!.trim() && !b.getAttribute("aria-label")) out.push("adsız düğme");
-        const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        while (w.nextNode()) {
-          const el = w.currentNode.parentElement!; if (!w.currentNode.textContent!.trim() || !el.checkVisibility() || el.closest("script,style,button:disabled,option:disabled")) continue;
-          let bg = [255, 255, 255, 0]; for (let n: HTMLElement | null = el; n && bg[3] < 1; n = n.parentElement) { const x = rgb(getComputedStyle(n).backgroundColor); if (x[3] === 1) bg = x; }
-          const a = lum(rgb(getComputedStyle(el).color)), b = lum(bg), k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-          if (k < 4.5) out.push(`kontrast ${k.toFixed(1)}: ${w.currentNode.textContent!.trim().slice(0, 30)}`);
-        }
-        return [...new Set(out)];
-      });
+      const found = await inspect(page);
       problems.push(...found.map((x) => `${scheme} ${width} ${u}: ${x}`));
       if (process.env.E2E_SAKLA) await page.screenshot({ path: path.join(shots, `${scheme}-${width}-${u.replace(/\W/g, "_")}.png`), fullPage: true });
     }
@@ -311,10 +297,10 @@ test("az görülen mesajlar: kopyalama hatası, eskimiş sekme, silinmiş kayıt
   await btn("Planı iptal et").click(); await page.waitForTimeout(450); await btn("Eminim, iptal et").click(); await plan.getByText("İptal edilecek bekleyen paylaşım kalmadı.").waitFor();
   fs.writeFileSync(path.join(e.dir, ".env"), ""); await btn("Otomatik paylaş").click(); await share.getByText("Bu hesap bağlı değil.").waitFor();
   db.prepare("DELETE FROM posts").run(); await btn("Paylaştım").click(); await link.getByText("Paylaşım bulunamadı.").waitFor();
-  db.prepare("INSERT INTO channels (name, prompt) VALUES ('Geçici', 'x')").run(); const ch = one("SELECT max(id) i FROM channels").i;
-  await go(`/kanal?id=${ch}`); await freeze(); await btn("Kanalı sil").waitFor(); const v = add("sirada", { channel_id: ch });
+  db.prepare("INSERT INTO channels (name, prompt) VALUES ('Geçici', 'x')").run(); const ch = one("SELECT max(id) i FROM channels").i; db.prepare("INSERT INTO topics (channel_id, name) VALUES (?, 'Genel')").run(ch); const tp = one("SELECT max(id) i FROM topics").i;
+  await go(`/kanal?id=${ch}`); await freeze(); await btn("Kanalı sil").waitFor(); const v = add("sirada", { channel_id: ch, topic_id: tp });
   await btn("Kanalı sil").click(); await page.waitForTimeout(450); await btn("Eminim, kanalı sil").click(); await alert("Videosu olan veya tek kalan kanal silinemez.");
-  db.prepare("DELETE FROM videos WHERE id = ?").run(v); db.prepare("DELETE FROM channels WHERE id = ?").run(ch);
+  db.prepare("DELETE FROM videos WHERE id = ?").run(v); db.prepare("DELETE FROM topics WHERE id = ?").run(tp); db.prepare("DELETE FROM channels WHERE id = ?").run(ch);
   await btn("Ayarları kaydet").click(); await alert("Kanal bulunamadı");
   db.prepare("INSERT INTO services (name, kind, base_url, model) VALUES ('Eski', 'metin', 'https://a.example', 'm')").run();
   await go("/kanal"); await freeze(); await page.getByLabel("Senaryoyu yazan").selectOption({ label: "Eski" });
@@ -326,17 +312,17 @@ test("az görülen mesajlar: kopyalama hatası, eskimiş sekme, silinmiş kayıt
   db.prepare("UPDATE videos SET hashtags = 'bozuk' WHERE id = ?").run(id);
   await go("/videolar"); await page.getByRole("heading", { name: "Bu sayfa açılamadı" }).waitFor(); await freeze();
   db.prepare("UPDATE videos SET hashtags = '[]' WHERE id = ?").run(id);
-  await btn("Yeniden dene").click(); await page.getByRole("heading", { name: "Videolar" }).waitFor({ timeout: 4000 });
+  await btn("Yeniden dene").click(); await page.getByRole("heading", { name: "Tüm videolar" }).waitFor({ timeout: 4000 });
   e.errors.length = before;
 });
 test("klavyeyle kullanılır; panel kapanınca anlaşılır hata çıkar, yazılan silinmez", async () => {
   await page.setViewportSize({ width: 1280, height: 900 }); await go("/");
-  await page.getByLabel("Video konusu").fill("Klavye"); await page.keyboard.press("Enter"); await toast("Video sıraya alındı.");
+  await page.getByLabel("Ne üretelim?").fill("Klavye"); await page.keyboard.press("Tab"); await page.keyboard.press("Tab"); await page.keyboard.press("Enter"); await toast("İstek alındı");
   assert.deepEqual(e.errors.filter((x) => !/404/.test(x)), [], "tarayıcı hatası");
-  await page.getByLabel("Video konusu").fill("Kaybolmasın"); await e.stopPanel(); await btn("Video üret").click();
-  await alert("Panele ulaşılamadı. Otomasyonun açık olduğunu kontrol edin."); assert.equal(await page.getByLabel("Video konusu").inputValue(), "Kaybolmasın");
+  await page.getByLabel("Ne üretelim?").fill("Kaybolmasın"); await e.stopPanel(); await btn("Üret").click();
+  await alert("Panele ulaşılamadı. Otomasyonun açık olduğunu kontrol edin."); assert.equal(await page.getByLabel("Ne üretelim?").inputValue(), "Kaybolmasın");
   await page.locator(".offline", { hasText: "Panel kapalı." }).waitFor(); await page.waitForTimeout(6000);
-  assert.equal(await page.getByLabel("Video konusu").inputValue(), "Kaybolmasın", "kapalı panel sayfayı bozmaz");
+  assert.equal(await page.getByLabel("Ne üretelim?").inputValue(), "Kaybolmasın", "kapalı panel sayfayı bozmaz");
   await e.startPanel(); await page.locator(".offline").waitFor({ state: "detached" });
-  await btn("Video üret").click(); await toast("Video sıraya alındı."); assert.equal(one("SELECT topic t FROM videos ORDER BY id DESC LIMIT 1").t, "Kaybolmasın");
+  await btn("Üret").click(); await toast("İstek alındı"); assert.equal(one("SELECT request t FROM series ORDER BY id DESC LIMIT 1").t, "Kaybolmasın");
 });

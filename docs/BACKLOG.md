@@ -12,3 +12,7 @@ Sonraya bırakılan işler. Yapılınca işaretlenir.
 - [ ] **Instagram anahtar süresi:** Erişim anahtarının süresi dolabilir. Hesap bağlanınca süreye bakılıp önceden uyarı veya otomatik yenileme eklenecek.
 - [ ] **TikTok ve elle paylaşılan Instagram istatistikleri:** Şu an alınamıyor; TikTok aracı servisiyle birlikte değerlendirilecek.
 - [ ] **Gerçek kullanımda bakılacaklar:** Oturum açılınca otomatik başlama ve günlerce kesintisiz çalışma.
+- [ ] **Sonuçlardan öğrenme:** Çok izlenen videolara göre konu ve açılış seçimi. Yayınlanmış video birikince.
+- [ ] **YouTube oynatma listesi:** Her serinin YouTube'da kendi listesine eklenmesi.
+- [ ] **Fotoğrafı bulunamayan yerler:** Açık lisanslı fotoğrafı olmayan yer şimdilik yazılı sahneyle anlatılıyor. Pexels anahtarı girilince veya kullanıcı kendi fotoğrafını yükleyebilince azalır.
+- [ ] **Openverse günlük sınırı:** Üyeliksiz arama hakkı günde 8-10 fotoğraflı videoya yetmeyebilir. Gerçek kullanımda bakılacak, gerekirse ücretsiz üyelik anahtarı eklenecek.

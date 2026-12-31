@@ -1,4 +1,4 @@
-import { channel, createPost, db, log, updateVideo, video } from "../core/db";
+import { atomic, channel, createPost, db, log, updateVideo, video } from "../core/db";
 import { UserError } from "../core/errors";
 import type { Channel } from "../core/types";
 import { connected } from "./platforms";
@@ -22,11 +22,6 @@ export function nextSlot(ch: Pick<Channel, "publish_start" | "publish_end" | "da
   throw new Error("Takvimde boş yer bulunamadı");
 }
 
-function atomic<T>(job: () => T): T {
-  const d = db();
-  d.exec("BEGIN IMMEDIATE");
-  try { const r = job(); d.exec("COMMIT"); return r; } catch (e) { d.exec("ROLLBACK"); throw e; }
-}
 const freeSlot = (ch: Channel, except: number) => nextSlot(ch, (db().prepare("SELECT scheduled_at t FROM videos WHERE channel_id = ? AND scheduled_at IS NOT NULL AND id <> ?").all(ch.id, except) as { t: string }[]).map((r) => r.t)).toISOString();
 
 /** Bilgisayar kapalıyken saati geçen videolar açılışta peş peşe paylaşılmasın diye boş saatlere yayılır. */

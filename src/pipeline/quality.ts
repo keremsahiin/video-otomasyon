@@ -12,7 +12,7 @@ export async function checkVideo(file: string, ch: Channel, speech: { text: stri
   if (!v || v.width !== 1080 || v.height !== 1920) errors.push(`Görüntü boyutu beklenenden farklı: ${v?.width}x${v?.height}`);
   if (!a) errors.push("Videoda ses yok");
   if (duration < ch.min_seconds * 0.75 || duration > ch.max_seconds * 1.2) errors.push(`Süre ${duration.toFixed(0)} sn; kanal aralığı ${ch.min_seconds}-${ch.max_seconds} sn`);
-  else if (duration < ch.min_seconds || duration > ch.max_seconds) warnings.push(`Süre ${duration.toFixed(0)} sn, kanal aralığının biraz dışında`);
+  else if (duration < ch.min_seconds * 0.92 || duration > ch.max_seconds * 1.08) warnings.push(`Süre ${duration.toFixed(0)} sn, kanal aralığının biraz dışında`);
 
   const scan = (await run("ffmpeg", ["-hide_banner", "-i", file, "-vf", "scale=270:-2,blackdetect=d=0.7:pix_th=0.05", "-af", "silencedetect=noise=-45dB:d=2", "-f", "null", "-"])).stderr;
   if (/black_start/.test(scan)) errors.push("Videoda siyah ekran var");

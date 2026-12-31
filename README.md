@@ -12,16 +12,19 @@ Terminalden: `pnpm basla`
 
 1. **Bağlantılar:** Claude setup token'ı ve OpenAI anahtarını girin. Stok görüntü için ücretsiz Pexels anahtarı ekleyin.
 2. **Kanal ayarları:** Promptu, süreyi, günlük sayıyı ve sesi belirleyin.
-3. **Ana sayfa:** "Video üret" ile deneyin. Kaliteyi beğenince "Günlük üretim"i açın.
-4. Hesapları açınca Bağlantılar'dan ekleyin. Bağlı olmayan platformlar Takvim'de elle paylaşım için hazır bekler.
+3. **Konular:** Soldaki "Yeni konu" ile bir konu açın (ör. Tarih). Kendi promptu, rengi, tasarımı ve sesi olabilir.
+4. **Konu sayfası:** "Ne üretelim?" kutusuna isteğinizi yazın. Kaliteyi beğenince "Günlük üretim"i açın.
+5. Hesapları açınca Bağlantılar'dan ekleyin. Bağlı olmayan platformlar Takvim'de elle paylaşım için hazır bekler.
 
 ## Panel
 
 | Ekran | İş |
 |---|---|
-| Ana sayfa | Günün özeti, video üretme, günlük üretim ve otomatik paylaşım anahtarları, izlenme grafiği |
-| Onay kuyruğu | Videoyu izleme, metni düzenleme, onaylama, reddetme, "şunu değiştir" |
-| Videolar | Tüm arşiv |
+| Ana sayfa | Yeni istek, üretimin hangi adımda olduğu, konu özetleri, günlük üretim ve otomatik paylaşım anahtarları, izlenme grafiği |
+| Onay | Solda bekleyenler, sağda video. İsteğinizdeki şartların listesi, metin düzenleme, onaylama, reddetme, "şunu değiştir" |
+| Konu | Konunun serileri, bölümleri ve ayarları |
+| Seri | İstek, şartlar, bölümler, devam bölümü üretme, sıradaki bölümü çıkarma |
+| Tüm videolar | Arama; konu, durum ve etiket süzgeci |
 | Takvim | Planlanan paylaşımlar, saat değiştirme, iptal, TikTok için indirme ve metin kopyalama |
 | Paylaşımlar | Yayınlanan gönderiler, linkler, platform toplamları |
 | Yorumlar | Bağlı hesaplardan gelen yorumlar |
@@ -31,9 +34,12 @@ Terminalden: `pnpm basla`
 
 ## İşleyiş
 
-konu → araştırma ve senaryo → doğruluk kontrolü → ses → görseller → kurgu → kalite kontrol → onay → paylaşım → istatistik
+istek → bölümlere ayırma → araştırma ve senaryo → doğruluk kontrolü → ses → fotoğraf, harita ve görseller → kurgu → son izleme → onay → paylaşım → istatistik
 
-- Anahtarı girilmemiş görsel tarzı kullanılmaz; hareketli yazı ve grafik her zaman çalışır.
+- Bir istek birden çok video istiyorsa bölümlere ayrılır ve hepsi aynı seride durur. Devam bölümü öncekileri bilir, tekrar etmez.
+- Günlük üretim, bu ayarı açık olan konular arasında sırayla döner.
+- Claude bitmiş videonun karelerine bakar, isteğinizle karşılaştırır. Eksik bulursa bir kez düzeltir; kalanı onay ekranında gösterir.
+- Arşiv fotoğrafları ve haritalar anahtar istemez. Anahtarı girilmemiş görsel tarzı kullanılmaz.
 - Üretim yarıda kalırsa kaldığı yerden sürer. "Şunu değiştir" yalnızca değişen sahnelerin sesini ve görselini yeniler.
 - Otomatik paylaşım açıkken bile kontrolde sorun çıkan video onay bekler.
 - Claude sınırı dolar veya internet kesilirse video beklemeye alınır, 30 dakika sonra yeniden denenir.
@@ -44,9 +50,9 @@ konu → araştırma ve senaryo → doğruluk kontrolü → ses → görseller �
 
 | Komut | İş |
 |---|---|
-| `pnpm video "konu"` | Tek video üretir (konu boşsa sistem seçer) |
+| `pnpm video "konu"` | Tek video üretir (boşsa konuyu sistem seçer) |
 | `pnpm test` | Birim ve akış testleri |
-| `pnpm e2e` | Uçtan uca testler ve QA (yaklaşık 3 dakika, Chrome gerekir) |
+| `pnpm e2e` | Uçtan uca testler ve QA (yaklaşık 6 dakika, Chrome gerekir) |
 | `pnpm tipler` | Tip kontrolü |
 
 ## Klasörler
@@ -66,6 +72,8 @@ OpenAI uyumlu servisler koda dokunmadan Bağlantılar sayfasından eklenir. Uyum
 ## Lisans notları
 
 - Yerel ses: Supertonic 3 (OpenRAIL-M). Lisans, içeriğin makine üretimi olduğunun belirtilmesini ister; açıklamalara bu not otomatik eklenir.
+- Fotoğraflar Wikimedia Commons ve Openverse'ten gelir; yalnız CC0, kamu malı ve CC BY lisanslılar kullanılır. Fotoğrafçı adı ekranda ve video açıklamasında yazar.
+- Haritalar OpenFreeMap (© OpenMapTiles, veri OpenStreetMap), yürüyüş yolları FOSSGIS sunucusundan gelir.
 - Remotion bireyler ve en çok 3 çalışanlı şirketler için ücretsizdir.
 
 ## Geliştirme belgeleri

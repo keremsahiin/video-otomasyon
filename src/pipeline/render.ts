@@ -1,22 +1,24 @@
 import { bundle } from "@remotion/bundler";
-import { ensureBrowser, renderMedia, selectComposition } from "@remotion/renderer";
+import { ensureBrowser, renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { MUSIC, ROOT } from "../core/paths";
 import { run } from "../core/run";
-import type { TimedScene } from "../core/types";
+import type { Theme, TimedScene } from "../core/types";
 
 export type VideoProps = {
   scenes: TimedScene[];
   hook: string;
   accent: string;
+  theme: Theme;
+  /** Geçişlerin sırası videodan videoya değişsin diye. */
+  seed: number;
   channel: string;
   music: string | null;
   musicVolume: number;
 };
-export const FPS = 30;
 
 let bundled: Promise<string> | null = null;
 const getBundle = () => (bundled ??= bundle({ entryPoint: path.join(ROOT, "remotion/index.ts") }).catch((e) => { bundled = null; throw e; }));
@@ -27,7 +29,7 @@ async function serveFiles(files: Map<string, string>) {
     const file = files.get(decodeURIComponent((req.url ?? "").slice(1)));
     if (!file) { res.writeHead(404).end(); return; }
     const size = fs.statSync(file).size;
-    const type = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4" }[path.extname(file)] ?? "application/octet-stream";
+    const type = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4" }[path.extname(file)] ?? "application/octet-stream";
     const head = { "content-type": type, "access-control-allow-origin": "*", "accept-ranges": "bytes" };
     const m = req.headers.range?.match(/bytes=(\d+)-(\d*)/);
     if (m) {
@@ -47,6 +49,19 @@ async function serveFiles(files: Map<string, string>) {
 export function pickMusic(seed: number): string | null {
   const all = fs.readdirSync(MUSIC).filter((f) => /\.(mp3|m4a|wav)$/i.test(f)).sort();
   return all.length ? path.join(MUSIC, all[seed % all.length]) : null;
+}
+
+/** Harita çizimini bir kez resme çevirir; yüz binlerce çizgi her karede yeniden çizilmesin. */
+export async function rasterize(svg: string, out: string) {
+  await ensureBrowser();
+  const src = `${out}.svg`;
+  fs.writeFileSync(src, svg);
+  const srv = await serveFiles(new Map([["zemin.svg", src]]));
+  try {
+    const inputProps = { src: `${srv.url}/zemin.svg` }, serveUrl = await getBundle();
+    const composition = await selectComposition({ serveUrl, id: "Zemin", inputProps });
+    await renderStill({ composition, serveUrl, output: out, inputProps, imageFormat: "jpeg", jpegQuality: 92, scale: 1.5, timeoutInMilliseconds: 60_000 });
+  } finally { srv.close(); fs.rmSync(src, { force: true }); }
 }
 
 export async function renderVideo(props: VideoProps, outDir: string) {

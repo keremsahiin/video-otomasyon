@@ -28,10 +28,10 @@ test("2. video panelden istenir; konu, senaryo, ses, stok, görsel ve kurgu tama
   e.startWorker();
   await go("/");
   await page.getByText("Otomasyon çalışıyor").waitFor({ timeout: 20_000 });
-  await page.getByLabel("Video konusu").fill("Ahtapotun kalpleri");
-  await page.getByRole("button", { name: "Video üret" }).click();
-  await toast("Video sıraya alındı.");
-  assert.equal(await page.getByLabel("Video konusu").inputValue(), "");
+  await page.getByLabel("Ne üretelim?").fill("Ahtapotun kalpleri");
+  await page.getByRole("button", { name: "Üret", exact: true }).click();
+  await toast("İstek alındı");
+  assert.equal(await page.getByLabel("Ne üretelim?").inputValue(), "");
   await until("video", () => last()?.status === "onay_bekliyor");
   const v = last();
   assert.equal(v.topic, "Ahtapotun kalpleri");
@@ -43,7 +43,7 @@ test("2. video panelden istenir; konu, senaryo, ses, stok, görsel ve kurgu tama
   assert.ok(e.lines("cagrilar.jsonl").every((l) => JSON.parse(l).anahtar !== undefined || JSON.parse(l).url));
 });
 test("3. onay ekranı: video oynar, metin düzenlenir, değişiklik yalnız değişen sahneyi üretir", async () => {
-  await page.getByRole("link", { name: /Onay kuyruğu/ }).click();
+  await page.getByRole("link", { name: /^Onay/ }).click();
   await page.waitForFunction(() => (document.querySelector("video")?.readyState ?? 0) >= 1);
   assert.deepEqual(await page.evaluate(() => { const v = document.querySelector("video")!; return [v.videoWidth, v.videoHeight]; }), [1080, 1920]);
   await page.evaluate(() => { const v = document.querySelector("video")!; v.muted = true; v.currentTime = 5; return v.play(); });
@@ -146,8 +146,8 @@ test("8. eklenen servis senaryoyu yazar, araştırma ve denetim Claude'da kalır
   await page.getByRole("button", { name: "Ayarları kaydet" }).click();
   await toast("Ayarlar kaydedildi");
   await go("/");
-  await page.getByRole("button", { name: "Video üret" }).click();
-  await toast("konuyu sistem seçecek");
+  await page.getByRole("button", { name: "Üret", exact: true }).click();
+  await toast("konusunu sistem seçecek");
   await until("servisli video", () => last().status === "onay_bekliyor");
   assert.equal(last().title, "Servisin başlığı");
   assert.ok(e.lines("servis.jsonl").some((l) => l.includes("Bilgi 1") && l.includes("Bearer sk-servis")));
@@ -155,31 +155,31 @@ test("8. eklenen servis senaryoyu yazar, araştırma ve denetim Claude'da kalır
 });
 test("9. işçi aniden kapanırsa üretim kaldığı yerden sürer, ikinci işçi açılmaz", async () => {
   await go("/");
-  await page.getByLabel("Video konusu").fill("Yarım kalan");
-  await page.getByRole("button", { name: "Video üret" }).click();
+  await page.getByLabel("Ne üretelim?").fill("Yarım kalan");
+  await page.getByRole("button", { name: "Üret", exact: true }).click();
   await until("kurgu", () => last().topic === "Yarım kalan" && last().step === "kurgu");
   const second = spawnSync(process.execPath, ["--import", "tsx", path.join(ROOT, "src/worker/index.ts")], { cwd: ROOT, env: e.env, encoding: "utf8" });
   assert.equal(second.status, 1); assert.match(second.stderr, /zaten çalışıyor/);
-  const asked = e.lines("cagrilar.jsonl").filter((l) => l.includes('"claude"')).length;
+  const writes = () => e.lines("cagrilar.jsonl").filter((l) => l.includes('"claude":"title')).length, asked = writes();
   const orphans = () => spawnSync("ps", ["-axo", "ppid=,command="], { encoding: "utf8", maxBuffer: 32e6 }).stdout.split("\n").filter((l) => /^\s*1\s/.test(l) && l.includes(`${ROOT}/node_modules/.remotion/`)).length;
   await until("kurgu tarayıcısı", () => spawnSync("pgrep", ["-f", "node_modules/.remotion/"]).status === 0, 20);
   await e.stopWorker("SIGKILL"); await until("arkada kalan tarayıcı", () => orphans() > 0, 10);
   e.startWorker(); await until("temizlik", () => orphans() === 0, 15);
   await until("devam", () => last().status === "onay_bekliyor");
-  assert.equal(e.lines("cagrilar.jsonl").filter((l) => l.includes('"claude"')).length, asked, "senaryo yeniden yazılmaz");
+  assert.equal(writes(), asked, "senaryo yeniden yazılmaz");
 });
 test("10. üretim hatası, kota sınırı, tekrar deneme ve reddetme", async () => {
   await go("/");
-  await page.getByLabel("Video konusu").fill("KOTA dolu");
-  await page.getByRole("button", { name: "Video üret" }).click();
-  await toast("Video sıraya alındı.");
+  await page.getByLabel("Ne üretelim?").fill("KOTA dolu");
+  await page.getByRole("button", { name: "Üret", exact: true }).click();
+  await toast("İstek alındı");
   const waiting = () => one("SELECT * FROM videos WHERE topic = 'KOTA dolu'");
-  db.prepare("INSERT INTO videos (channel_id, topic, created_at) VALUES (1, 'KOTA ikinci', ?)").run(new Date().toISOString());
+  db.prepare("INSERT INTO videos (channel_id, topic_id, topic, created_at, retry_at) VALUES (1, 1, 'KOTA ikinci', ?, ?)").run(new Date().toISOString(), new Date(Date.now() + 25_000).toISOString());
   await until("kota", () => waiting()?.error);
   assert.deepEqual([waiting().status, waiting().attempts], ["sirada", 0]);
   await page.waitForTimeout(5000);
   assert.equal(e.lines("cagrilar.jsonl").filter((l) => l.includes("Konu: KOTA")).length, 1, "sıradaki video aynı sınıra ayrıca takılmaz");
-  assert.ok(last().retry_at > new Date().toISOString());
+  assert.ok(one("SELECT retry_at t FROM videos WHERE topic = 'KOTA ikinci'").t > new Date(Date.now() + 20 * 60_000).toISOString());
   await until("bildirim", () => e.lines("bildirim.txt").some((l) => l.startsWith("Üretim beklemede|Claude kullanım sınırı")), 10);
   db.prepare("DELETE FROM videos WHERE topic = 'KOTA ikinci'").run();
   await page.getByText(/Claude kullanım sınırı/).first().waitFor();
@@ -189,8 +189,8 @@ test("10. üretim hatası, kota sınırı, tekrar deneme ve reddetme", async () 
   await page.getByRole("button", { name: "Reddet" }).click(); await page.waitForTimeout(500); await page.getByRole("button", { name: "Eminim, reddet" }).click();
   await toast("Video reddedildi");
   await go("/");
-  await page.getByLabel("Video konusu").fill("BOZUK konu");
-  await page.getByRole("button", { name: "Video üret" }).click();
+  await page.getByLabel("Ne üretelim?").fill("BOZUK konu");
+  await page.getByRole("button", { name: "Üret", exact: true }).click();
   await until("hata", () => { db.prepare("UPDATE videos SET retry_at = NULL WHERE status = 'sirada'").run(); return last().status === "hata"; }, 40);
   await page.getByRole("heading", { name: "Üretilemeyenler" }).waitFor();
   await page.getByRole("button", { name: "Tekrar dene" }).click();
