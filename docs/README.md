@@ -1,0 +1,26 @@
+# Geliştirme belgeleri
+
+Her geliştirme beş aşamadan geçer: analiz → plan → build → review + triage → QA + verify + complete. Kuralları [CLAUDE.md](../CLAUDE.md) içinde.
+
+## Geliştirmeler
+
+| No | Geliştirme | Analiz | Plan | Build | Review + triage | QA + verify | Durum |
+|---|---|---|---|---|---|---|---|
+| [001](gelistirmeler/001-ilk-surum/) | İlk sürüm | Bitti | Bitti, onaylandı | Bitti | Bitti | Bitti | Tamamlandı, 31 Aralık 2026 |
+
+## Klasör düzeni
+
+```
+docs/
+├── README.md            bu sayfa: geliştirmelerin listesi ve durumu
+├── KARARLAR.md          projenin geneli için alınan kararlar
+├── BACKLOG.md           sonraya bırakılan işler
+├── sablon/              yeni geliştirme için boş aşama dosyaları
+└── gelistirmeler/
+    └── 001-ilk-surum/
+        ├── 1-analiz.md
+        ├── 2-plan.md
+        ├── 3-build.md
+        ├── 4-review-triage.md
+        └── 5-qa-verify-complete.md
+```

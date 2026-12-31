@@ -1,0 +1,57 @@
+import Link from "next/link";
+import { channels, db, services } from "@/src/core/db";
+import { PLATFORMS } from "@/src/core/types";
+import { has } from "@/src/core/secrets";
+import { addChannel, removeChannel, saveChannel } from "../actions";
+import { ActionForm, Submit } from "../client";
+import { PLATFORM } from "../lib";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
+  const { id } = await searchParams;
+  const all = channels();
+  const c = all.find((x) => String(x.id) === id) ?? all[0];
+  const eleven = has("ELEVENLABS_API_KEY") && has("ELEVENLABS_VOICE_ID");
+  const empty = !db().prepare("SELECT 1 FROM videos WHERE channel_id = ? LIMIT 1").get(c.id);
+  const sv = services();
+  return (<><h1>Kanal ayarları</h1>
+    {all.length > 1 ? <div className="tabs" role="navigation" aria-label="Kanal">{all.map((x) => <Link key={x.id} href={`/kanal?id=${x.id}`} aria-current={x.id === c.id ? "page" : undefined}>{x.name}</Link>)}</div> : null}
+    <ActionForm key={c.id} action={saveChannel} className="panel form">
+      <input type="hidden" name="id" value={c.id} />
+      <label>Kanal adı<input name="name" defaultValue={c.name} /></label>
+      <label>İçerik promptu<textarea name="prompt" defaultValue={c.prompt} style={{ minHeight: 150 }} /></label>
+      <p className="soft small" style={{ margin: "-10px 0 0" }}>Konu, anlatım tarzı, kaçınılacak şeyler. Değişiklik sıradaki videodan itibaren geçerli olur.</p>
+      <div className="cols">
+        <label>En kısa süre (sn)<input name="min_seconds" inputMode="numeric" defaultValue={c.min_seconds} /></label>
+        <label>En uzun süre (sn)<input name="max_seconds" inputMode="numeric" defaultValue={c.max_seconds} /></label>
+        <label>Günlük video sayısı<input name="daily_count" inputMode="numeric" defaultValue={c.daily_count} /></label>
+        <label>Yayın başlangıcı<input name="publish_start" type="time" defaultValue={c.publish_start} /></label>
+        <label>Yayın bitişi<input name="publish_end" type="time" defaultValue={c.publish_end} /></label>
+      </div>
+      <fieldset><legend>Video tarzı</legend><div className="row" style={{ gap: 20 }}>
+        <label className="check"><input type="checkbox" name="styles" value="grafik" defaultChecked={c.styles.includes("grafik")} />Hareketli yazı ve grafik</label>
+        <label className="check"><input type="checkbox" name="styles" value="stok" defaultChecked={c.styles.includes("stok")} />Stok görüntü{has("PEXELS_API_KEY") ? "" : " (Pexels anahtarı bekliyor)"}</label>
+        <label className="check"><input type="checkbox" name="styles" value="gorsel" defaultChecked={c.styles.includes("gorsel")} />Yapay zeka görseli{has("OPENAI_API_KEY") || c.image_service ? "" : " (OpenAI anahtarı bekliyor)"}</label>
+      </div></fieldset>
+      <fieldset><legend>Paylaşılacak yerler</legend><div className="row" style={{ gap: 20 }}>{PLATFORMS.map((p) => <label className="check" key={p}><input type="checkbox" name="platforms" value={p} defaultChecked={c.platforms.includes(p)} />{PLATFORM[p]}</label>)}</div></fieldset>
+      <div className="cols">
+        <label>Senaryoyu yazan<select name="text_service" defaultValue={c.text_service}><option value={0}>Claude</option>{sv.filter((s) => s.kind === "metin").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label>Görselleri üreten<select name="image_service" defaultValue={c.image_service}><option value={0}>OpenAI</option>{sv.filter((s) => s.kind === "gorsel").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      </div>
+      <p className="soft small" style={{ margin: "-8px 0 0" }}>Başka servis seçseniz de konu seçimi, araştırma ve doğruluk kontrolü Claude'da kalır. Yeni servisi Bağlantılar sayfasından ekleyin.</p>
+      <div className="cols">
+        <label>Seslendirme<select name="voice_provider" defaultValue={c.voice_provider}><option value="yerel">Bu bilgisayarda (ücretsiz)</option><option value="elevenlabs" disabled={!eleven}>ElevenLabs{eleven ? "" : " (anahtar bekliyor)"}</option></select></label>
+        <label>Yerel ses<select name="voice_name" defaultValue={c.voice_name}>{[1, 2, 3, 4, 5].map((i) => <option key={i} value={`M${i}`}>Erkek {i}</option>)}{[1, 2, 3, 4, 5].map((i) => <option key={`f${i}`} value={`F${i}`}>Kadın {i}</option>)}</select></label>
+        <label>Müzik sesi (%)<input name="music_volume" inputMode="numeric" defaultValue={Math.round(c.music_volume * 100)} /></label>
+        <label>Vurgu rengi<input name="accent" type="color" defaultValue={c.accent} /></label>
+      </div>
+      <p className="soft small" style={{ margin: 0 }}>Müzik için kullanım hakkı sizde olan dosyaları data/muzik klasörüne koyun. Klasör boşsa videolar müziksiz olur.</p>
+      <div><Submit className="main">Ayarları kaydet</Submit></div>
+    </ActionForm>
+    {all.length > 1 && empty ? <ActionForm action={removeChannel} style={{ marginTop: 16 }}><input type="hidden" name="id" value={c.id} /><Submit confirm="Eminim, kanalı sil">Kanalı sil</Submit></ActionForm> : null}
+    <h2>Yeni kanal</h2>
+    <ActionForm action={addChannel} className="panel form" reset>
+      <label>Yeni kanalın adı<input name="name" /></label>
+      <label>Yeni kanalın promptu<textarea name="prompt" /></label>
+      <div><Submit>Kanal aç</Submit></div>
+    </ActionForm></>);
+}

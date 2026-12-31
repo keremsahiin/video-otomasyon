@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.venv/
+data/
+.env
+next-env.d.ts
+*.tsbuildinfo
+.test-veri/
+.next-test/
+.next-baslat/
+.DS_Store

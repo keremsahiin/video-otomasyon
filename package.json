@@ -1,0 +1,37 @@
+{
+  "name": "video-otomasyon",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "basla": "tsx src/cli/start.ts",
+    "video": "tsx src/cli/video.ts",
+    "panel": "next dev -p 4300 -H 127.0.0.1",
+    "isci": "tsx src/worker/index.ts",
+    "tipler": "tsc --noEmit",
+    "test": "OTOMASYON_VERI=.test-veri tsx --test tests/*.test.ts",
+    "e2e": "OTOMASYON_DIST=.next-test OTOMASYON_VERI=.test-veri next build > /dev/null && tsx --test tests/e2e/*.e2e.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.358",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.3",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@remotion/bundler": "^4.0.553",
+    "@remotion/renderer": "^4.0.553",
+    "@remotion/transitions": "^4.0.553",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.553",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
+  }
+}

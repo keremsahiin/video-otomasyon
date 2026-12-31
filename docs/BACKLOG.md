@@ -1,0 +1,14 @@
+# Backlog
+
+Sonraya bırakılan işler. Yapılınca işaretlenir.
+
+- [ ] **Telefondan erişim:** Aynı Wi-Fi'dayken panele telefondan girip video izleme ve onaylama. Ekranlar telefona uyuyor; ağa açma ve basit bir giriş şifresi gerekir.
+- [ ] **Tamamen yapay zeka videosu (D tarzı):** Video üreten bir servis bağlanınca eklenecek.
+- [ ] **TikTok'ta tam otomatik paylaşım:** Şimdilik elle. İleride onaylı bir aracı servis değerlendirilebilir.
+- [ ] **Ek kanal içerikleri:** Panelden yeni kanal açılabiliyor. Video kalitesi oturunca yeni kanalların konusu ve hesapları belirlenecek.
+- [ ] **ElevenLabs'i etkinleştirme:** Bağlantı hazır. Anahtar ve ses kimliği girilip Kanal ayarlarından seçilecek, gerçek anahtarla denenecek.
+- [x] **Git:** Repo açıldı, v1.0.0 gönderildi (31 Aralık 2026).
+- [ ] **Gerçek anahtarlı testler:** OpenAI görseli, Pexels, ElevenLabs, YouTube, Instagram ve X şimdilik taklit yanıtlarla test ediliyor. Anahtar ve hesap geldikçe her biri gerçek çağrıyla denenecek.
+- [ ] **Instagram anahtar süresi:** Erişim anahtarının süresi dolabilir. Hesap bağlanınca süreye bakılıp önceden uyarı veya otomatik yenileme eklenecek.
+- [ ] **TikTok ve elle paylaşılan Instagram istatistikleri:** Şu an alınamıyor; TikTok aracı servisiyle birlikte değerlendirilecek.
+- [ ] **Gerçek kullanımda bakılacaklar:** Oturum açılınca otomatik başlama ve günlerce kesintisiz çalışma.
