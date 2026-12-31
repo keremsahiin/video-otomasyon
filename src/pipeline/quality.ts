@@ -12,7 +12,7 @@ export async function checkVideo(file: string, ch: Channel, speech: { text: stri
   if (!v || v.width !== 1080 || v.height !== 1920) errors.push(`Görüntü boyutu beklenenden farklı: ${v?.width}x${v?.height}`);
   if (!a) errors.push("Videoda ses yok");
   if (fixedText) {
-    if (duration < ch.min_seconds * 0.92 || duration > ch.max_seconds * 1.08) warnings.push(`Verdiğiniz metin okununca ${duration.toFixed(0)} sn tuttu, istenen süre en çok ${ch.max_seconds} sn. Metin değiştirilmedi`);
+    if (Math.round(duration) < ch.min_seconds || Math.round(duration) > ch.max_seconds) warnings.push(`Verdiğiniz metin okununca ${duration.toFixed(0)} sn tuttu, istenen ${ch.min_seconds}-${ch.max_seconds} sn. Metin değiştirilmedi; süre için metni ${duration > ch.max_seconds ? "kısaltın" : "uzatın"}`);
   } else if (duration < ch.min_seconds * 0.75 || duration > ch.max_seconds * 1.2) errors.push(`Süre ${duration.toFixed(0)} sn; istenen ${ch.min_seconds}-${ch.max_seconds} sn`);
   else if (duration < ch.min_seconds * 0.92 || duration > ch.max_seconds * 1.08) warnings.push(`Süre ${duration.toFixed(0)} sn, istenen aralığın (${ch.min_seconds}-${ch.max_seconds} sn) biraz dışında`);
 

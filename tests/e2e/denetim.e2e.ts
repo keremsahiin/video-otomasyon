@@ -22,7 +22,7 @@ test("1. eksik bulunan video bir kez kendiliğinden düzeltilir, düzelmeyen eks
   db.prepare("UPDATE channels SET auto_publish = 1").run();
   await go(`/konu/${topicId}`); await ask("ROTA EKSİK olsun");
   const a = await until("plan", () => vids("topic LIKE '%EKSİK%'")[0], 20);
-  await until("düzeltme", () => { const v = vids(`id = ${a.id}`)[0]; return v.repaired === 1 && v.status === "onaylandi"; }, 110);
+  await until("düzeltme", () => { const v = vids(`id = ${a.id}`)[0]; return v.repaired === 1 && v.status === "onaylandi"; }, 200);
   assert.match(vids(`id = ${a.id}`)[0].script, /Düzeltilmiş cümle/);
   assert.equal(e.lines("cagrilar.jsonl").filter((l) => l.includes("DÜZELT: ikinci")).length, 1);
   await go(`/konu/${topicId}`); await ask("ROTA IMKANSIZ olsun");

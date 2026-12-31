@@ -19,3 +19,17 @@ Durum: sürüyor
 | 4 | Yüksek | Değişiklik isteğinde tek sahnenin yeni metni bütün videonun metni sayılabilirdi | `plan.ts`, `produce.ts` | İstek "yok, bir kısmı, tamamı" diye ayrılır | Giderildi, testi var |
 | 5 | Düşük | Tarayıcı satır sonlarını değiştiriyordu, istek yazıldığı gibi saklanmıyordu | `act.ts` | Kayıttan önce düzeltilir | Giderildi, testi var |
 | 6 | Orta | Son izleme, videoda olmayan ses efektini karşılanmış sayıyordu | `watch.ts` | Videodaki sesler ona bildirilir | Giderildi |
+
+## Tur 2
+
+| Test | Sonuç |
+|---|---|
+| Futbol promptu yeniden, düzeltilmiş kodla | Metin birebir ve doğru sırada, kusur yok, 33 sn |
+| E2e ve QA'nın tamamı | 52/54, 2 bulgu |
+
+| No | Önem | Bulgu | Yer | Triage kararı | Sonuç |
+|---|---|---|---|---|---|
+| 7 | Orta | Hazır metin en hızlı okunuşta bile istenen süreye sığmayınca onay ekranı susuyordu | `quality.ts` | Süre ve ne yapılacağı yazılır | Giderildi, testi var |
+| 8 | Düşük | Yedi test takımı aynı anda koşunca bilgisayar zorlanıyor, iki üretim bekleyen test süreye takılıyordu | `package.json`, `denetim.e2e.ts` | Aynı anda en çok 4 takım; o teste 200 sn | Giderildi |
+
+Futbol videosunda karşılanmayan 12 şart onay ekranında görünüyor: neon yeşil palet, 3D grafik, müzik, ses efektleri, FIFA kaynak yazısı ve sahne zamanları. Bunlar bu sürümün kapsamı dışında, backlogda.
