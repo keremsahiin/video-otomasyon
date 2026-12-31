@@ -67,7 +67,7 @@ export async function setup(name: string) {
   return {
     BASE, dir, data, db, one, page, context, errors, until, startWorker, startPanel, stop, env,
     serviceUrl: `http://127.0.0.1:${(service.address() as any).port}/v1`, serviceState: (on: boolean) => { serviceUp = on; },
-    stopPanel: () => stop(panel), stopWorker: (sig?: NodeJS.Signals) => stop(worker, sig),
+    stopPanel: () => stop(panel), workerPid: () => worker?.pid, stopWorker: (sig?: NodeJS.Signals) => stop(worker, sig),
     lines: (f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8").trim().split("\n").filter(Boolean) : []),
     toast: (text: string | RegExp) => page.locator(".toast", { hasText: text }).waitFor(),
     alert: (text: string | RegExp) => page.locator(".error", { hasText: text }).first().waitFor(),

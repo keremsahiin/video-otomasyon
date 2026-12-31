@@ -141,7 +141,7 @@ test("8. eklenen servis senaryoyu yazar, araştırma ve denetim Claude'da kalır
   await form.getByLabel("Servis adı").fill("Yerel model"); await form.getByLabel("Model").fill("m1"); await form.getByLabel("Adres").fill(e.serviceUrl); await form.getByLabel("API anahtarı").fill("sk-servis");
   await form.getByRole("button", { name: "Servis ekle" }).click();
   await toast("Yerel model eklendi");
-  await page.getByRole("button", { name: "Dene" }).click();
+  await page.getByRole("button", { name: "Dene", exact: true }).click();
   await toast("Yerel model çalışıyor");
   await go("/kanal");
   await page.getByLabel("Senaryoyu yazan").selectOption({ label: "Yerel model" });
@@ -164,7 +164,14 @@ test("9. işçi aniden kapanırsa üretim kaldığı yerden sürer, ikinci işç
   assert.equal(second.status, 1); assert.match(second.stderr, /zaten çalışıyor/);
   const writes = () => e.lines("cagrilar.jsonl").filter((l) => l.includes('"claude":"title')).length, asked = writes();
   const orphans = () => spawnSync("ps", ["-axo", "ppid=,command="], { encoding: "utf8", maxBuffer: 32e6 }).stdout.split("\n").filter((l) => /^\s*1\s/.test(l) && l.includes(`${ROOT}/node_modules/.remotion/`)).length;
-  await until("kurgu tarayıcısı", () => spawnSync("pgrep", ["-f", "node_modules/.remotion/"]).status === 0, 20);
+  // Yanda koşan takımların tarayıcısı sayılmasın: yalnız bu işçinin altındaki süreçlere bakılır.
+  const ownBrowser = () => {
+    const rows = spawnSync("ps", ["-axo", "pid=,ppid=,command="], { encoding: "utf8", maxBuffer: 32e6 }).stdout.split("\n").map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter((m) => m !== null);
+    const mine = new Set([String(e.workerPid())]);
+    for (let n = 0; n !== mine.size;) { n = mine.size; for (const [, pid, parent] of rows) if (mine.has(parent)) mine.add(pid); }
+    return rows.some(([, pid, , cmd]) => mine.has(pid) && cmd.includes(`${ROOT}/node_modules/.remotion/`));
+  };
+  await until("kurgu tarayıcısı", ownBrowser, 30);
   await e.stopWorker("SIGKILL"); await until("arkada kalan tarayıcı", () => orphans() > 0, 10);
   e.startWorker(); await until("temizlik", () => orphans() === 0, 15);
   await until("devam", () => last().status === "onay_bekliyor");

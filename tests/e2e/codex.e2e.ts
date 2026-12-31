@@ -56,12 +56,16 @@ test("katmanlı video: çizim yarıda kesilince biten görsel yeniden istenmez, 
   await until("ikinci tur çizim", () => drawn().length >= 4);
   await e.stopWorker("SIGKILL"); const before = drawn().length;
   const id = made()!.id, dir = path.join(e.data, "videolar", String(id));
+  const stamp = (f: string) => fs.statSync(path.join(dir, f)).mtimeMs, kept = fs.readdirSync(dir).filter((f) => /^gorsel-.*\.json$/.test(f)).map((f) => [f, stamp(f)] as const);
+  assert.ok(kept.length >= 1, "biten görsel hemen saklanır");
   flag("yavas", null); e.startWorker();
   await until("video", () => made()?.status === "onay_bekliyor");
   const v = made(), files = fs.readdirSync(dir), notes = JSON.parse(v.notes) as string[];
   const kinds = drawn().map((d) => d.match(/Picture: (.*)/)![1]);
-  // Tek seferde 4 arka plan ve 2 nesne; kesilen tur en çok bir kez baştan istenir.
-  assert.ok(new Set(kinds).size === 6 && kinds.length <= before + 6, kinds.join(" | "));
+  // 4 arka plan ve 2 nesne; kesilme anında bitmiş olanlar yeniden istenmez.
+  assert.equal(new Set(kinds).size, 6, kinds.join(" | "));
+  for (const [f, t] of kept) assert.equal(stamp(f), t, `${f} yeniden çizildi`);
+  assert.equal(kinds.length - before, 6 - kept.length, kinds.join(" | "));
   assert.equal(files.filter((f) => /^gorsel-.*\.png$/.test(f)).length, 1, files.join());
   assert.equal(files.filter((f) => /^gorsel-.*\.jpg$/.test(f)).length, 3);
   assert.ok(!files.some((f) => /ham|alfa/.test(f)), files.join());

@@ -6,7 +6,7 @@ import { videoDir } from "../core/paths";
 import { mediaDuration, speak } from "../providers/voice";
 import { MAP_CREDIT, MAP_SCREEN, drawMap, sameName } from "../providers/map";
 import { photos } from "../providers/photos";
-import { CODEX, codexBusy, codexDraw } from "../providers/codex";
+import { CODEX, codexBusy, codexDraw, type Drawing } from "../providers/codex";
 import { cutout } from "../providers/layers";
 import { aiImage, stockVideo } from "../providers/visuals";
 import { notify } from "../core/notify";
@@ -158,20 +158,19 @@ async function addDrawings(ch: Profile, dir: string, scenes: TimedScene[], notes
     return { i, s, front, back: path.join(dir, `gorsel-${hash("codex", s.image_prompt, front)}.jpg`), layer: front ? path.join(dir, `gorsel-${hash("katman", s.image_prompt, front)}.png`) : null };
   });
   const raw = (f: string) => `${f}.ham.png`;
-  const wanted = new Map<string, { prompt: string; file: string; transparent?: boolean }>();
+  const wanted = new Map<string, Drawing>();
   for (const j of jobs) {
     if (!readMeta(j.back)) wanted.set(j.back, { file: raw(j.back), prompt: j.front ? `${j.s.image_prompt}\nThis is an empty background plate. Do not show this subject anywhere, it is added later: ${j.front}` : j.s.image_prompt });
     if (j.layer && !readMeta(j.layer)) wanted.set(j.layer, { file: raw(j.layer), transparent: true, prompt: `${j.front}\nLighting and style must match this setting, but do not draw the setting: ${j.s.image_prompt}` });
   }
-  const result = await codexDraw([...wanted.values()]);
-  for (const [file, w] of wanted) {
-    if (result.get(w.file) !== null) continue;
+  const result = await codexDraw([...wanted.values()], async (w) => {
+    const file = w.file.slice(0, -raw("").length);
     let meta: object | null = { kind: "image", credit: null };
     if (w.transparent) meta = { cut: await cutout(w.file, file) };
     else await run("ffmpeg", ["-y", "-v", "error", "-i", w.file, "-frames:v", "1", "-q:v", "2", file]);
     fs.rmSync(w.file, { force: true });
     fs.writeFileSync(`${file}.json`, JSON.stringify(meta));
-  }
+  });
   for (const { i, s, back, layer } of jobs) {
     if (!readMeta(back)) { fallback(i, result.get(raw(back))?.message ?? "Codex görseli çizemedi"); continue; }
     const cut = layer ? readMeta(layer)?.cut : null;
