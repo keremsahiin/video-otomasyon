@@ -7,7 +7,7 @@ Her geliştirme beş aşamadan geçer: analiz → plan → build → review + tr
 | No | Geliştirme | Analiz | Plan | Build | Review + triage | QA + verify | Durum |
 |---|---|---|---|---|---|---|---|
 | [001](gelistirmeler/001-ilk-surum/) | İlk sürüm | Bitti | Bitti, onaylandı | Bitti | Bitti | Bitti | Tamamlandı, 31 Aralık 2026 |
-| [002](gelistirmeler/002-konular-ve-kalite/) | Konular, arayüz ve video kalitesi | Bitti | Onay bekliyor | Bekliyor | Bekliyor | Bekliyor | 2. aşamada, hedef v1.1.0 |
+| [002](gelistirmeler/002-konular-ve-kalite/) | Konular, arayüz ve video kalitesi | Bitti | Bitti, onaylandı | Bitti | Sürüyor | Bekliyor | 4. aşamada, hedef v1.1.0 |
 
 ## Klasör düzeni
 

@@ -7,7 +7,18 @@ import { setting } from "../core/db";
 import { DATA } from "../core/paths";
 import { TemporaryError, temporaryReason } from "../core/errors";
 
-export async function askClaude<T>(o: { schema: z.ZodType<T>; system: string; prompt: string; web?: boolean; effort?: "low" | "medium" | "high" }): Promise<T> {
+/** Metin veya bakılacak bir jpg dosyası. */
+export type Part = { text: string } | { image: string };
+
+async function* message(parts: Part[]) {
+  yield {
+    type: "user" as const, parent_tool_use_id: null, session_id: "",
+    message: { role: "user" as const, content: parts.map((p) => ("text" in p ? { type: "text" as const, text: p.text }
+      : { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: fs.readFileSync(p.image).toString("base64") } })) },
+  };
+}
+
+export async function askClaude<T>(o: { schema: z.ZodType<T>; system: string; prompt: string | Part[]; web?: boolean; effort?: "low" | "medium" | "high" }): Promise<T> {
   const token = secret("CLAUDE_CODE_OAUTH_TOKEN");
   const env: Record<string, string | undefined> = { ...process.env };
   // Ortamda API anahtarı varsa abonelik yerine ondan ücret kesilir; bilerek çıkarıyoruz.
@@ -22,7 +33,7 @@ export async function askClaude<T>(o: { schema: z.ZodType<T>; system: string; pr
   const tools = o.web ? ["WebSearch", "WebFetch"] : [];
   try {
     for await (const m of query({
-      prompt: o.prompt,
+      prompt: typeof o.prompt === "string" ? o.prompt : message(o.prompt),
       options: {
         abortController: ac, cwd, env, tools, allowedTools: tools,
         model: setting("claude_model") || "claude-opus-5-6",

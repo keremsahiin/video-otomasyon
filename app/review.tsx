@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { VIDEOS } from "@/src/core/paths";
-import { channels } from "@/src/core/db";
+import { allSeries, channels, tagCounts, topics } from "@/src/core/db";
 import type { Video } from "@/src/core/types";
+import { organizeVideo } from "./actions-topics";
 import { rejectVideo, restoreVideo, retryVideo, reviewVideo, reviseVideo } from "./actions";
 import { ActionForm, Submit } from "./client";
 import { label } from "./lib";
+import { Place } from "./parts";
 
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
@@ -22,17 +24,20 @@ export function Review({ v }: { v: Video }) {
     <article className="review">
       {v.file ? <video key={version(v)} controls playsInline preload="metadata" poster={`/api/dosya/${v.id}/kapak?s=${version(v)}`} src={`/api/dosya/${v.id}/video?s=${version(v)}`} /> : <div className="card"><div className="cover">Video henüz hazır değil</div></div>}
       <div className="stack">
-        <h2 style={{ margin: 0 }}>{label(v)}</h2>
+        <header><Place v={v} /><h2 style={{ margin: 0 }}>{label(v)}</h2></header>
         {all.length > 1 ? <p className="soft" style={{ margin: 0 }}>{all.find((c) => c.id === v.channel_id)?.name}</p> : null}
         {v.error ? <p className="bad" style={{ overflowWrap: "anywhere" }}>{v.error}</p> : null}
         {busy && v.revision ? <p className="soft">İstenen değişiklik: {v.revision}</p> : null}
+        {v.review?.requirements.length && !busy ? (
+          <section className="checks" aria-label="İstek denetimi"><h3>İstediğiniz şartlar</h3><ul>{v.review.requirements.map((r, i) => <li key={i} className={r.ok ? "yes" : "no"}><span className="sr">{r.ok ? "Karşılandı: " : "Karşılanmadı: "}</span>{r.requirement}{r.note ? <small>{r.note}</small> : null}</li>)}</ul></section>
+        ) : null}
         {v.notes.length ? <ul className={`notes ${serious ? "serious" : ""}`}>{v.notes.map((x, i) => <li key={i}>{x.replace(/^Üretim: (SORUN: )?/, "").replace(/^DOĞRULUK/, "Doğruluk sorunu")}</li>)}</ul> : null}
         {v.script && !busy ? (
           <ActionForm action={reviewVideo} className="form" key={`metin-${v.id}-${v.duration}`}>
             {hidden}
             <label>Başlık<input name="title" defaultValue={v.title} maxLength={100} /></label>
             <label>Açıklama<textarea name="description" defaultValue={v.description} /></label>
-            <label>Etiketler<input name="hashtags" defaultValue={v.hashtags.join(" ")} /></label>
+            <label>Yayın etiketleri (#)<input name="hashtags" defaultValue={v.hashtags.join(" ")} /></label>
             <label>X metni<textarea name="x_text" defaultValue={v.x_text} maxLength={270} /></label>
             <div className="row">
               {open ? <Submit className="wait" name="intent" value="onayla">Onayla ve planla</Submit> : null}
@@ -53,6 +58,7 @@ export function Review({ v }: { v: Video }) {
           {v.status === "sirada" && v.error ? <ActionForm action={retryVideo}>{hidden}<Submit>Şimdi dene</Submit></ActionForm> : null}
           {v.status === "reddedildi" ? <ActionForm action={restoreVideo}>{hidden}<Submit>Reddi geri al</Submit></ActionForm> : null}
         </div>
+        <Organize v={v} />
         {v.script?.sources.length ? (
           <details><summary>Bilgilerin kaynakları ({v.script.sources.length})</summary>
             <ul>{v.script.sources.map((s, i) => <li key={i}>{s.claim} {/^https?:\/\//.test(s.url) ? <a href={s.url} target="_blank" rel="noreferrer noopener">{host(s.url)}</a> : null}</li>)}</ul></details>
@@ -60,5 +66,24 @@ export function Review({ v }: { v: Video }) {
         {v.script ? <details><summary>Seslendirme metni</summary><ol>{v.script.scenes.map((s, i) => <li key={i}>{s.narration}</li>)}</ol></details> : null}
       </div>
     </article>
+  );
+}
+
+/** Videonun konusu, serisi ve panel etiketleri. */
+function Organize({ v }: { v: Video }) {
+  const mine = topics(v.channel_id), all = allSeries(), known = tagCounts().map((t) => t.tag);
+  return (
+    <details><summary>Konu, seri ve etiketler</summary>
+      <ActionForm key={`${v.topic_id}-${v.series_id}-${v.tags.join()}`} action={organizeVideo} className="form" style={{ marginTop: 12 }}>
+        <input type="hidden" name="id" value={v.id} />
+        <label>Yeri<select name="place" defaultValue={v.series_id ? `s:${v.series_id}` : `k:${v.topic_id}`}>
+          {mine.map((t) => <optgroup key={t.id} label={t.name}><option value={`k:${t.id}`}>{t.name}, tekil video</option>{all.filter((s) => s.topic_id === t.id).map((s) => <option key={s.id} value={`s:${s.id}`}>{t.name} / {s.name}</option>)}</optgroup>)}
+        </select></label>
+        <label>Etiketler<input name="tags" list={`etiketler-${v.id}`} defaultValue={v.tags.join(", ")} placeholder="osmanlı, kuşatmalar" /></label>
+        <datalist id={`etiketler-${v.id}`}>{known.map((t) => <option key={t} value={t} />)}</datalist>
+        <p className="hint">Virgülle ayırın. Bu etiketler yalnız panelde gruplamak içindir, yayına çıkmaz.</p>
+        <div><Submit>Yerini kaydet</Submit></div>
+      </ActionForm>
+    </details>
   );
 }

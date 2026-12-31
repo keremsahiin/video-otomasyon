@@ -1,6 +1,6 @@
 {
   "name": "video-otomasyon",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,11 +16,15 @@
     "@anthropic-ai/claude-agent-sdk": "^0.3.358",
     "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource-variable/bricolage-grotesque": "^6.0.3",
+    "@fontsource-variable/fraunces": "^6.0.3",
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@mapbox/vector-tile": "^3.0.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@remotion/bundler": "^4.0.553",
     "@remotion/renderer": "^4.0.553",
     "@remotion/transitions": "^4.0.553",
     "next": "^16.5.3",
+    "pbf": "^5.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "remotion": "^4.0.553",

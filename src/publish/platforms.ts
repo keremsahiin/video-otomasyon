@@ -32,7 +32,7 @@ const fileBody = (f: string) => fs.openAsBlob(f, { type: "video/mp4" });
 const AI_NOTE = "Seslendirme yapay zeka ile üretilmiştir.";
 const AI_NOTE_IMG = "Seslendirme ve görseller yapay zeka ile üretilmiştir.";
 export function caption(j: Pick<Job, "description" | "hashtags" | "credits" | "aiImages">) {
-  return [j.description, j.hashtags.map((h) => `#${h}`).join(" "), j.aiImages ? AI_NOTE_IMG : AI_NOTE, j.credits.length ? `Görüntüler: ${j.credits.join(", ")}` : ""].filter(Boolean).join("\n\n");
+  return [j.description, j.hashtags.map((h) => `#${h}`).join(" "), j.aiImages ? AI_NOTE_IMG : AI_NOTE, j.credits.length ? `Görüntüler:\n${j.credits.join("\n")}` : ""].filter(Boolean).join("\n\n");
 }
 
 const ytTokens = new Map<string, { token: string; until: number }>();

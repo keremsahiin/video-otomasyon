@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { channels, db, localDay, videos } from "@/src/core/db";
-import { newVideo, retryVideo, toggleChannel } from "./actions";
+import { allSeries, channels, db, localDay, topicStats, topics, videos } from "@/src/core/db";
+import { retryVideo, toggleChannel } from "./actions";
 import { ActionForm, Submit } from "./client";
-import { STEP, label, n, when } from "./lib";
+import { label, n, when } from "./lib";
+import { Dot, Place, PlanState, Progress, RequestBox } from "./parts";
 
 function dailyGain() {
   const rows = db().prepare("SELECT post_id, day, views FROM stat_history ORDER BY post_id, day").all() as { post_id: number; day: string; views: number }[];
@@ -18,13 +19,15 @@ function dailyGain() {
 }
 
 export default function Home() {
-  const active = videos(["uretiliyor", "sirada"]).reverse(), failed = videos("hata");
+  const active = videos(["uretiliyor", "sirada"]).reverse().sort((a, b) => Number(b.status === "uretiliyor") - Number(a.status === "uretiliyor")), failed = videos("hata");
+  const planning = allSeries().filter((s) => s.plan !== "hazir");
   const count = (sql: string, ...a: string[]) => (db().prepare(`SELECT count(*) n FROM ${sql}`).get(...a) as { n: number }).n;
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const failedPosts = count("posts WHERE status = 'hata'"), manual = count("posts WHERE status = 'elle'");
   const total = db().prepare("SELECT coalesce(sum(views), 0) views, coalesce(sum(likes), 0) likes, coalesce(sum(comments), 0) comments FROM posts").get() as { views: number; likes: number; comments: number };
   const days = dailyGain(), max = Math.max(1, ...days.map((d) => d.value));
   const logs = db().prepare("SELECT * FROM log ORDER BY id DESC LIMIT 12").all() as { id: number; at: string; level: string; video_id: number | null; message: string }[];
+  const chs = channels(), list = topics(), stats = topicStats();
   return (
     <>
       <h1>Bugün</h1>
@@ -32,44 +35,45 @@ export default function Home() {
         <Link href="/onay"><span className="big">{count("videos WHERE status = 'onay_bekliyor'")}</span>onay bekliyor</Link>
         <div><span className="big">{count("videos WHERE created_at >= ?", midnight.toISOString())}</span>bugünkü video</div>
         <Link href="/takvim"><span className="big">{manual}</span>elle paylaşılacak</Link>
-        <Link href="/takvim"><span className={`big ${failed.length + failedPosts ? "bad" : ""}`}>{failed.length + failedPosts}</span>hata</Link>
+        <Link href={failed.length ? "/videolar?durum=hata" : "/takvim"}><span className={`big ${failed.length + failedPosts ? "bad" : ""}`}>{failed.length + failedPosts}</span>hata</Link>
       </div>
 
-      {channels().map((c) => (
-        <section key={c.id}>
-          <h2>{c.name}</h2>
-          <div className="panel stack">
-            <div className="row">
-              {(["production_on", "auto_publish"] as const).map((f) => (
-                <ActionForm key={f} action={toggleChannel}>
-                  <input type="hidden" name="id" value={c.id} /><input type="hidden" name="field" value={f} /><input type="hidden" name="value" value={c[f] ? "0" : "1"} />
-                  <Submit className={c[f] ? "main" : ""} role="switch" aria-checked={c[f]}>{f === "production_on" ? "Günlük üretim" : "Otomatik paylaşım"}: {c[f] ? "açık" : "kapalı"}</Submit>
-                </ActionForm>
-              ))}
-              <span className="soft">{c.auto_publish ? "Kontrolden geçen videolar onay beklemeden planlanır." : "Her video onayınızı bekler."}</span>
-            </div>
-            <ActionForm action={newVideo} className="row" reset>
-              <input type="hidden" name="channel_id" value={c.id} />
-              <input name="topic" maxLength={500} aria-label="Video konusu" placeholder="Konu yazın veya boş bırakın, sistem seçsin" style={{ flex: "1 1 280px", width: "auto" }} />
-              <Submit>Video üret</Submit>
-            </ActionForm>
-          </div>
-        </section>
-      ))}
+      <div style={{ marginTop: 24 }}><RequestBox /></div>
 
-      {active.length ? (<><h2>Üretim</h2><div className="table"><table><tbody>
+      {active.length || planning.length ? (<><h2>Üretim</h2><div className="table"><table><tbody>
+        {planning.map((s) => <tr key={`s${s.id}`}><td><Link href={`/seri/${s.id}`}>{s.name}</Link></td><td><PlanState s={s} /></td></tr>)}
         {active.slice(0, 12).map((v) => (
-          <tr key={v.id}><td><Link href={`/videolar/${v.id}`}>{label(v)}</Link>{v.error ? <div className="small soft">{v.error}</div> : null}</td>
-            <td style={{ whiteSpace: "nowrap" }}>{v.status === "uretiliyor" ? (v.step ? STEP[v.step] : "Başlıyor") : "Sırada"}</td></tr>
+          <tr key={v.id}><td><Place v={v} /><Link href={`/videolar/${v.id}`}>{label(v)}</Link>{v.error ? <div className="small soft">{v.error}</div> : null}</td>
+            <td style={{ width: 260 }}><Progress v={v} /></td></tr>
         ))}
-      </tbody></table></div></>) : null}
+      </tbody></table></div>{active.length > 12 ? <p className="small soft" style={{ marginTop: 8 }}>Sırada {n(active.length - 12)} video daha var. <Link href="/videolar?durum=sirada">Hepsini gör</Link></p> : null}</>) : null}
 
       {failed.length ? (<><h2>Üretilemeyenler</h2><div className="table"><table><tbody>
         {failed.slice(0, 10).map((v) => (
           <tr key={v.id}><td><Link href={`/videolar/${v.id}`}>{label(v)}</Link><div className="small bad">{v.error}</div></td>
-            <td><ActionForm action={retryVideo}><input type="hidden" name="id" value={v.id} /><Submit>Tekrar dene</Submit></ActionForm></td></tr>
+            <td style={{ width: 160 }}><ActionForm action={retryVideo}><input type="hidden" name="id" value={v.id} /><Submit>Tekrar dene</Submit></ActionForm></td></tr>
         ))}
       </tbody></table></div></>) : null}
+
+      <h2>Konular</h2>
+      <div className="topicgrid">{list.map((t) => { const s = stats.get(t.id)!; return (
+        <Link key={t.id} href={`/konu/${t.id}`}><b><Dot t={t} />{t.name}</b><span className="soft small">{chs.length > 1 ? `${chs.find((c) => c.id === t.channel_id)?.name}. ` : ""}{s.videos ? `${n(s.videos)} video, ${n(s.views)} izlenme` : "Henüz video yok"}</span>{s.waiting ? <span className="badge onay_bekliyor">{s.waiting} onay bekliyor</span> : null}</Link>); })}
+        <Link className="new" href="/konu/yeni"><b>Yeni konu</b><span className="soft small">Kendi promptu, rengi ve tasarımıyla</span></Link></div>
+
+      <h2>Otomatik çalışma</h2>
+      <div className="panel">{chs.map((c) => { const daily = list.filter((t) => t.channel_id === c.id && t.daily); return (
+        <div key={c.id} className="post">
+          {chs.length > 1 ? <h3>{c.name}</h3> : null}
+          <div className="row">
+            {(["production_on", "auto_publish"] as const).map((f) => (
+              <ActionForm key={f} action={toggleChannel}>
+                <input type="hidden" name="id" value={c.id} /><input type="hidden" name="field" value={f} /><input type="hidden" name="value" value={c[f] ? "0" : "1"} />
+                <Submit className={c[f] ? "main" : ""} role="switch" aria-checked={c[f]}>{f === "production_on" ? "Günlük üretim" : "Otomatik paylaşım"}: {c[f] ? "açık" : "kapalı"}</Submit>
+              </ActionForm>
+            ))}
+          </div>
+          <p className="soft small" style={{ margin: "10px 0 0" }}>{daily.length ? `Günlük üretim günde ${c.daily_count} videoyu sırayla şu konulardan yapar: ${daily.map((t) => t.name).join(", ")}.` : <span className="bad">Günlük üretime katılan konu yok. Bir konunun ayarlarından açın.</span>} {c.auto_publish ? "Kontrolden geçen videolar onay beklemeden planlanır." : "Her video onayınızı bekler."}</p>
+        </div>); })}</div>
 
       <h2>İzlenme</h2>
       <div className="panel">

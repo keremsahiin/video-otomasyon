@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { channels, claimNextVideo, createVideo, db, localDay, log, setSetting, updateVideo, video } from "../core/db";
+import { channels, claimNextVideo, createVideo, db, localDay, log, setSetting, topics, updateVideo, video } from "../core/db";
 import { backup, cleanOldFiles, closeOrphanBrowsers } from "../core/maintenance";
 import { notify } from "../core/notify";
 import { DATA } from "../core/paths";
 import { TemporaryError } from "../core/errors";
+import { planNext } from "../pipeline/plan";
 import { produce } from "../pipeline/produce";
 import { publishDue, recoverPosts, refreshStats } from "../publish/run";
 
@@ -32,8 +33,14 @@ export function planDay() {
     const today = rows.filter((r) => localDay(new Date(r.created_at)) === localDay()).length;
     const waiting = rows.filter((r) => ["sirada", "uretiliyor", "onay_bekliyor"].includes(r.status)).length;
     const add = Math.min(ch.daily_count - today, ch.daily_count * 2 - waiting);
-    for (let i = 0; i < add; i++) createVideo(ch.id);
-    if (add > 0) log("bilgi", `${ch.name}: bugün için ${add} video sıraya alındı`);
+    if (add <= 0) continue;
+    const open = topics(ch.id).filter((t) => t.daily);
+    if (!open.length) continue;
+    // Sıra günler arasında da sürsün diye en uzun süredir video almayan konudan başlanır.
+    const last = db().prepare("SELECT coalesce(max(id), 0) n FROM videos WHERE topic_id = ?");
+    const order = open.map((t) => ({ id: t.id, n: (last.get(t.id) as { n: number }).n })).sort((a, b) => a.n - b.n || a.id - b.id);
+    for (let i = 0; i < add; i++) createVideo(order[i % order.length].id);
+    log("bilgi", `${ch.name}: bugün için ${add} video sıraya alındı`);
   }
 }
 
@@ -86,6 +93,7 @@ function main() {
   log("bilgi", "Otomasyon başladı");
   every(5, "Çalışma işareti", () => setSetting("isci_nabiz", new Date().toISOString()));
   every(30, "Günlük plan", planDay);
+  every(3, "İstek planı", planNext);
   every(4, "Üretim", produceNext);
   every(20, "Paylaşım", publishDue);
   every(300, "İstatistik", refreshStats);

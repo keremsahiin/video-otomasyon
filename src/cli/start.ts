@@ -3,7 +3,8 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { ROOT } from "../core/paths";
 
-const PANEL = "http://127.0.0.1:4300";
+// Kapı yalnız testte değişir; YouTube izni 4300 adresine döner.
+const PORT = process.env.OTOMASYON_KAPI ?? "4300", PANEL = `http://127.0.0.1:${PORT}`;
 // Çalışırken ikinci kez açılırsa derleme çalışan paneli bozar; onun yerine panele gidilir.
 const running = await fetch(PANEL, { signal: AbortSignal.timeout(3000) }).then((r) => r.text()).then((t) => t.includes("Video Otomasyon")).catch(() => false);
 if (running) {
@@ -33,7 +34,7 @@ const start = (cmd: string, args: string[]) => {
   k.on("exit", () => stop(1));
   kids.push(k);
 };
-start(bin("next"), ["start", "-p", "4300", "-H", "127.0.0.1"]);
+start(bin("next"), ["start", "-p", PORT, "-H", "127.0.0.1"]);
 start(process.execPath, ["--import", "tsx", path.join(ROOT, "src/worker/index.ts")]);
 // Otomasyon açıkken Mac boşta kalınca uyumasın (kapak kapatılırsa yine uyur).
 if (process.platform === "darwin") spawn("caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore" });

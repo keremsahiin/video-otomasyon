@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, useTransition } from "react";
-import type { Result } from "./actions";
+import type { Result } from "./act";
 
-export function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
+/** `also`: aynı başlığın altında sayılan başka adresler (konunun serileri). */
+export function NavLink({ href, also = [], children }: { href: string; also?: string[]; children: React.ReactNode }) {
   const p = usePathname();
-  const on = href === "/" ? p === "/" : p.startsWith(href);
+  const on = p === href || (href !== "/" && p.startsWith(`${href}/`)) || also.includes(p);
   return <Link href={href} aria-current={on ? "page" : undefined}>{children}</Link>;
 }
 /** Üretim ve paylaşım durumu sayfa yenilenmeden güncellenir. Panel kapalıyken yenileme denenirse tarayıcı
@@ -25,6 +26,16 @@ export function Live() {
   }, [r]);
   return off ? <div role="alert" className="offline">Panel kapalı. Baslat.command ile yeniden açın; bu sayfa kendiliğinden devam eder.</div> : null;
 }
+
+/** Dar ekranda menü kapalı başlar, sayfa değişince kapanır. */
+export function Menu({ children }: { children: React.ReactNode }) {
+  const p = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [p]);
+  return <><button type="button" className="burger" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>{open ? "Kapat" : "Menü"}</button><div id="menu" className={open ? "menu open" : "menu"}>{children}</div></>;
+}
+/** Seçim değişince süzgeç kendiliğinden uygulanır. */
+export const AutoSelect = (props: React.ComponentProps<"select">) => <select {...props} onChange={(e) => e.currentTarget.form?.requestSubmit()} />;
 
 const TOAST = "panel-mesaji";
 /** Onaylanan video listeden kalkınca formu da kalkar; mesaj bu yüzden sayfanın kendisinde durur. */
@@ -45,6 +56,7 @@ export function ActionForm({ action, children, reset, ...rest }: { action: (f: F
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLFormElement>(null);
+  const router = useRouter();
   return (
     <form ref={ref} {...rest} onSubmit={(e) => {
       e.preventDefault();
@@ -56,6 +68,7 @@ export function ActionForm({ action, children, reset, ...rest }: { action: (f: F
         setError(null);
         if (reset) ref.current?.reset();
         window.dispatchEvent(new CustomEvent(TOAST, { detail: r.ok }));
+        if (r.go) router.push(r.go);
       });
     }}>
       <Pending.Provider value={pending}>{children}</Pending.Provider>

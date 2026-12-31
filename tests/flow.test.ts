@@ -51,10 +51,10 @@ test("anahtarlar yalnız sahibine açık dosyada saklanır ve silinebilir", () =
   assert.equal(fs.statSync(path.join(tmp, ".env")).mode & 0o777, 0o600);
   assert.throws(() => setSecret("OPENAI_API_KEY", "a\nX_API_KEY=b"));
   assert.throws(() => setSecret("PATH" as any, "x"));
-  assert.deepEqual(usableStyles(D.channel(1)), ["grafik", "gorsel"]);
+  assert.deepEqual(usableStyles(D.channel(1)), ["grafik", "gorsel", "foto"]);
   setSecret("OPENAI_API_KEY", "");
   assert.equal(has("OPENAI_API_KEY"), false);
-  assert.deepEqual(usableStyles(D.channel(1)), ["grafik"]);
+  assert.deepEqual(usableStyles(D.channel(1)), ["grafik", "foto"]);
 });
 test("bağlı olmayan platformlar elle paylaşıma düşer, çift onay ikinci kayıt açmaz", () => {
   const id = ready();

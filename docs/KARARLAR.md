@@ -19,3 +19,10 @@
 | 31 Aralık 2026 | Bakım | Günlük yedek (14 gün), 30 günlük ara dosya temizliği, Mac bildirimi, isteğe bağlı otomatik başlama |
 | 31 Aralık 2026 | Testler | Dış servisler taklit edilir; gerçek denemeler anahtar geldikçe yapılır |
 | 31 Aralık 2026 | Süreç | 5 aşamalı geliştirme süreci (CLAUDE.md) |
+| 31 Aralık 2026 | Düzen | Konu > Seri > Bölüm; ayrıca etiketler. Konular sol menüde durur |
+| 31 Aralık 2026 | Çoklu istek | İstek bölümlere ayrılıp doğrudan üretilir; istenmeyen bölüm seri sayfasından çıkarılır |
+| 31 Aralık 2026 | Fotoğraf | Yalnız CC0, kamu malı ve CC BY; fotoğrafçı adı ekranda ve açıklamada yazar |
+| 31 Aralık 2026 | Wikimedia | İsteklere iletişim adresi olarak yalnız GitHub repo adresi eklenir (dakikada 10 yerine 200 istek); başka kaynağa gönderilmez |
+| 31 Aralık 2026 | Harita | OpenFreeMap verisi, Wikipedia ve Wikidata konumları, FOSSGIS yürüyüş yolu; konumu doğrulanamayan yer çizilmez |
+| 31 Aralık 2026 | Son izleme | Claude bitmiş videoya bakar, eksik varsa bir kez düzeltir; kalan eksik onay ekranında görünür ve video otomatik paylaşılmaz |
+| 31 Aralık 2026 | Sürüm ve repo | `ana.özellik.düzeltme`; her geliştirme GitHub'daki herkese açık repoya etiketle gönderilir |

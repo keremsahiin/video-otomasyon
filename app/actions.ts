@@ -1,39 +1,17 @@
 "use server";
-import { revalidatePath } from "next/cache";
 import {
-  channel, createChannel, createService, createVideo, db, deleteChannel, deleteService, log, post, posts, service, setSetting, updateChannel, updatePost, updateVideo, video,
+  channel, createChannel, createService, db, deleteChannel, deleteService, log, post, posts, service, setSetting, updateChannel, updatePost, updateVideo, video,
 } from "@/src/core/db";
 import { UserError } from "@/src/core/errors";
 import { backup, setAutostart } from "@/src/core/maintenance";
 import { ACCOUNT_KEYS, accountKey, isSecretKey, serviceKey, setSecret } from "@/src/core/secrets";
-import { PLATFORMS, type Platform, type Style } from "@/src/core/types";
+import { PLATFORMS, STYLES, type Platform, type Style } from "@/src/core/types";
 import { checkBaseUrl, testService } from "@/src/providers/custom";
 import { parseLink } from "@/src/publish/links";
 import { connected } from "@/src/publish/platforms";
 import { refreshVideoStatus } from "@/src/publish/run";
 import { approve, cancelPlan, reschedule } from "@/src/publish/schedule";
-
-/** Her işlem sonucunu söyler: `ok` ekranda kısa süre görünür, `error` formun altında kalır. */
-export type Result = { ok: string } | { error: string };
-
-const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-const id = (f: FormData) => Number(f.get("id"));
-const fail = (m: string): never => { throw new UserError(m); };
-async function act(job: () => string | Promise<string>): Promise<Result> {
-  try {
-    const ok = await job();
-    revalidatePath("/", "layout");
-    return { ok };
-  } catch (e) {
-    if (!(e instanceof UserError)) console.error(e);
-    return { error: (e as Error).message };
-  }
-}
-function whole(f: FormData, k: string, name: string, lo: number, hi: number) {
-  const n = Number(str(f, k));
-  if (!str(f, k) || !Number.isInteger(n) || n < lo || n > hi) fail(`${name} ${lo} ile ${hi} arasında tam sayı olmalı.`);
-  return n;
-}
+import { act, fail, formId as id, str, whole } from "./act";
 
 function saveTexts(f: FormData, vid: number) {
   const title = str(f, "title"), x = str(f, "x_text");
@@ -66,8 +44,10 @@ export const restoreVideo = async (f: FormData) => act(() => {
 export const reviseVideo = async (f: FormData) => act(() => {
   const wish = str(f, "revision");
   if (!wish) fail("Neyin değişmesini istediğinizi yazın.");
-  if (video(id(f))?.status !== "onay_bekliyor") fail("Bu video artık onay beklemiyor.");
-  updateVideo(id(f), { status: "sirada", revision: wish, attempts: 0, retry_at: null, error: null });
+  const v = video(id(f));
+  if (v?.status !== "onay_bekliyor") return fail("Bu video artık onay beklemiyor.");
+  // İstek, son izlemenin denetleyeceği şartlara da eklenir.
+  updateVideo(v.id, { status: "sirada", revision: wish, requirements: [...v.requirements, `Değişiklik isteği: ${wish}`].slice(-15), repaired: 0, attempts: 0, retry_at: null, error: null });
   log("bilgi", `Değişiklik istendi: ${wish.slice(0, 120)}`, id(f));
   return "Değişiklik alındı, video yeniden üretiliyor.";
 });
@@ -75,21 +55,14 @@ export const retryVideo = async (f: FormData) => act(() => {
   const n = db().prepare("UPDATE videos SET status = 'sirada', attempts = 0, retry_at = NULL, error = NULL WHERE id = ? AND status IN ('hata', 'sirada')").run(id(f)).changes;
   return n ? "Video yeniden sıraya alındı." : fail("Bu video şu an yeniden denenemez.");
 });
-export const newVideo = async (f: FormData) => act(() => {
-  const topic = str(f, "topic");
-  if (topic.length > 500) fail("Konu en çok 500 karakter olabilir.");
-  createVideo(channel(Number(f.get("channel_id"))).id, topic);
-  return topic ? "Video sıraya alındı." : "Video sıraya alındı, konuyu sistem seçecek.";
-});
-
 export const saveChannel = async (f: FormData) => act(() => {
   const c = channel(id(f));
   const name = str(f, "name"), prompt = str(f, "prompt");
   if (!name) fail("Kanal adı boş olamaz.");
-  if (!prompt) fail("İçerik promptu boş olamaz.");
+  if (!prompt) fail("Genel içerik promptu boş olamaz.");
   const min = whole(f, "min_seconds", "En kısa süre", 10, 170), max = whole(f, "max_seconds", "En uzun süre", 15, 180);
   if (max < min + 5) fail("En uzun süre, en kısa süreden en az 5 saniye fazla olmalı.");
-  const styles = (f.getAll("styles") as Style[]).filter((s) => ["grafik", "stok", "gorsel"].includes(s));
+  const styles = (f.getAll("styles") as Style[]).filter((s) => STYLES.includes(s));
   if (!styles.length) fail("En az bir video tarzı seçin.");
   const start = str(f, "publish_start"), end = str(f, "publish_end");
   if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || start >= end) fail("Yayın bitişi, başlangıcından sonra olmalı.");

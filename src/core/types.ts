@@ -1,4 +1,7 @@
-export type Style = "grafik" | "stok" | "gorsel";
+export const STYLES = ["grafik", "foto", "stok", "gorsel"] as const;
+export type Style = (typeof STYLES)[number];
+export const THEMES = ["enerjik", "arsiv", "sade"] as const;
+export type Theme = (typeof THEMES)[number];
 export type Platform = "youtube" | "instagram" | "x" | "tiktok";
 export const PLATFORMS: Platform[] = ["youtube", "instagram", "x", "tiktok"];
 
@@ -31,6 +34,36 @@ export interface Channel {
   image_service: number;
 }
 
+/** Kanalın altındaki konu (ör. Tarih). Boş bırakılan ayar kanaldan gelir. `videos.topic` ise tek videonun işlediği konudur. */
+export interface Topic {
+  id: number;
+  channel_id: number;
+  name: string;
+  prompt: string;
+  theme: Theme;
+  accent: string | null;
+  voice_name: string | null;
+  min_seconds: number | null;
+  max_seconds: number | null;
+  /** Günlük üretim bu konudan da video üretir. */
+  daily: boolean;
+}
+
+/** Tek bir istekten doğan bölümler. `plan` "bekliyor" iken Claude isteği bölümlere ayırır. */
+export interface Series {
+  id: number;
+  topic_id: number;
+  name: string;
+  request: string;
+  requirements: string[];
+  plan: "bekliyor" | "hazir" | "hata";
+  error: string | null;
+  created_at: string;
+}
+
+/** Kanal ayarlarının üstüne konunun ayarları yazılmış hâli; üretim hattı yalnız bunu görür. */
+export interface Profile extends Channel { theme: Theme; topic_name: string; topic_prompt: string }
+
 /** Panelden eklenen, OpenAI uyumlu servis. */
 export interface Service { id: number; name: string; kind: "metin" | "gorsel"; base_url: string; model: string }
 
@@ -39,15 +72,19 @@ export interface Word { text: string; start: number; end: number }
 /** Senaryodaki bir sahne. Görsel türü sahneye göre değişir; tarz videoda karışabilir. */
 export interface Scene {
   narration: string;
-  visual: "buyuk_sayi" | "liste" | "karsilastirma" | "cubuk_grafik" | "vurgu" | "stok" | "gorsel";
+  visual: "buyuk_sayi" | "liste" | "karsilastirma" | "cubuk_grafik" | "zaman" | "harita" | "vurgu" | "foto" | "stok" | "gorsel";
   headline: string;
   number_value: number | null;
   number_prefix: string;
   number_suffix: string;
   items: { label: string; value: number | null; display: string }[];
   search_query: string;
+  alt_query?: string;
   image_prompt: string;
+  places?: Place[];
+  route?: "yuruyus" | "cizgi" | "yok";
 }
+export interface Place { name: string; lat: number; lon: number }
 
 export interface Script {
   title: string;
@@ -57,11 +94,22 @@ export interface Script {
   hashtags: string[];
   x_text: string;
   sources: { claim: string; url: string }[];
+  tags?: string[];
 }
 
 export interface Video {
   id: number;
   channel_id: number;
+  topic_id: number;
+  series_id: number | null;
+  part: number;
+  /** Paneldeki gruplama etiketleri; yayın etiketleri `hashtags` alanındadır. */
+  tags: string[];
+  /** Kullanıcının bu videodan istediği, bitince denetlenen şartlar. */
+  requirements: string[];
+  review: Review | null;
+  /** Son izlemenin otomatik düzeltmesi en çok bir kez yapılır. */
+  repaired: number;
   status: VideoStatus;
   step: Step | null;
   topic: string;
@@ -81,6 +129,8 @@ export interface Video {
   created_at: string;
   scheduled_at: string | null;
 }
+
+export interface Review { requirements: { requirement: string; ok: boolean; note: string }[]; defects: string[] }
 
 export interface Post {
   id: number;
@@ -108,6 +158,18 @@ export interface TimedScene extends Scene {
   words: Word[];
   asset: string | null;
   asset_kind: "video" | "image" | null;
+  /** Fotoğrafın kırpılırken görünür kalacak noktası (yüzde). */
+  focus?: [number, number];
+  map?: MapData | null;
   asset_seconds: number | null;
   credit: string | null;
+  screen_credit?: string | null;
+  /** Yatay veya küçük fotoğraf büyütülüp bozulmasın diye çerçeve içinde gösterilir. */
+  framed?: boolean;
+}
+
+export interface MapData {
+  pins: { no?: number; name: string; x: number; y: number; at: number; label: { x: number; y: number; w: number; align: "left" | "right" } }[];
+  route: string | null;
+  km: number | null;
 }

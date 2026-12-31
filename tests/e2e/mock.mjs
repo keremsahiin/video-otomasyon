@@ -6,17 +6,39 @@ import { execFileSync } from "node:child_process";
 
 const dir = process.env.E2E_DIR;
 const record = (o) => fs.appendFileSync(path.join(dir, "cagrilar.jsonl"), JSON.stringify(o) + "\n");
-globalThis.__claude = (prompt, schema) => {
+globalThis.__claude = (prompt, schema, images) => {
   const keys = Object.keys(schema.properties);
-  record({ claude: keys.join(","), prompt: prompt.slice(0, 3000), anahtar: process.env.ANTHROPIC_API_KEY ?? null });
+  record({ claude: keys.join(","), resim: images, prompt: prompt.slice(0, 6000), anahtar: process.env.ANTHROPIC_API_KEY ?? null });
   const topic = prompt.match(/^Konu: .*/m)?.[0] ?? "";
   if (/BOZUK/.test(topic)) return { hata: "deneme hatası" };
   if (/KOTA/.test(topic)) return { hata: "usage limit reached" };
+  if (keys.includes("parts")) {
+    const wish = prompt.match(/<istek>\n([\s\S]*)\n<\/istek>/)[1];
+    if (/PLANSIZ/.test(wish)) return { hata: "plan yapılamadı" };
+    const part = (topic) => ({ topic, angle: "Merak", requirements: /ROTA/.test(wish) ? ["Sonda harita olsun"] : [] });
+    return { name: /ROTA/.test(wish) ? "Deneme rotaları" : wish.slice(0, 40), parts: /iki ayrı/.test(wish) ? [part(`${wish} birinci yaka`), part(`${wish} ikinci yaka`)] : [part(wish)], requirements: /ROTA/.test(wish) ? ["Gerçek fotoğraf kullanılsın"] : [], tags: ["#Deneme", "deniz"] };
+  }
+  if (keys.includes("picks")) return { picks: [...prompt.matchAll(/^SAHNE (\d+)/gm)].map((m) => ({ scene: Number(m[1]), photo: 1, focus_x: 30, focus_y: 60 })) };
+  if (keys.includes("defects")) {
+    const wanted = [...prompt.split("İstenen şartlar:")[1].matchAll(/^(\d+)\. (.*)$/gm)], fixed = /Düzeltilmiş cümle/.test(prompt);
+    // "EKSİK" istenince ilk izlemede harita yok sayılır; düzeltmeden sonra kabul edilir.
+    return { requirements: wanted.map((m) => { const ok = !/IMKANSIZ/.test(prompt) && (fixed || !/EKSİK/.test(prompt)); return { no: Number(m[1]), ok, note: ok ? "" : "Karelerde görünmüyor" }; }), defects: [], fix: /IMKANSIZ|EKSİK/.test(prompt) && !fixed ? "DÜZELT: ikinci sahneyi değiştir" : "" };
+  }
+  if (keys.includes("topic") && /Deneme rotaları/.test(prompt)) return { topic: "ROTA seçilen", angle: "Merak" };
   if (keys.includes("topic")) return { topic: `Seçilen konu ${Date.now()}`, angle: "Merak" };
   if (keys.includes("problems")) return { problems: [] };
   if (keys.includes("facts")) return { facts: [1, 2, 3].map((i) => ({ claim: `Bilgi ${i}`, url: "https://kaynak.example/a" })) };
   const s = (narration, visual, o = {}) => ({ narration, visual, headline: "", number_value: null, number_prefix: "", number_suffix: "", items: [], search_query: "", image_prompt: "", ...o });
-  const changed = /<istek>/.test(prompt);
+  const changed = /<istek>/.test(prompt), repair = /DÜZELT:/.test(prompt);
+  if (/ROTA/.test(topic)) return {
+    title: `Rota ${/ikinci/.test(topic) ? "iki" : "bir"}`, hook: "Yürüyerek gezin", tags: ["yedek"],
+    scenes: [
+      s(`Bu saray suyun hemen kıyısında duruyor${/IMKANSIZ/.test(topic) ? ", IMKANSIZ" : ""}.`, "foto", { search_query: "Test Palace", headline: "Saray" }),
+      s(repair ? "Düzeltilmiş cümle burada okunuyor ve bitiyor." : `Buradan çarşıya on dakikada yürünüyor${/EKSİK/.test(topic) ? ", EKSİK" : ""}.`, "zaman", { headline: "Tarihi", items: [{ display: "1861", label: "Yapıldı", value: null }, { display: "1984", label: "Müze oldu", value: null }] }),
+      s("Haritada gördüğünüz bu iki durak birbirine çok yakın duruyor.", "harita", { headline: "Rota", route: "yuruyus", places: [{ name: "Birinci Durak", lat: 41.03, lon: 29.01 }, { name: "İkinci Durak", lat: 41.036, lon: 29.02 }] }),
+    ],
+    description: "Rota açıklaması.", hashtags: ["rota"], x_text: "X", sources: [{ claim: "Yer", url: "https://kaynak.example/a" }],
+  };
   return {
     title: changed ? "Değişen başlık" : "Deneme başlığı", hook: "Açılış yazısı",
     scenes: [
@@ -34,7 +56,9 @@ registerHooks({
     source: `export async function* query({ prompt, options }) {
       if (options.env.ANTHROPIC_API_KEY) throw new Error("API anahtarı sızdı");
       if (options.tools.some((t) => !["WebSearch", "WebFetch"].includes(t))) throw new Error("Fazla araç açık");
-      const r = globalThis.__claude(prompt, options.outputFormat.schema);
+      let text = prompt, images = 0;
+      if (typeof prompt !== "string") { text = ""; for await (const m of prompt) for (const c of m.message.content) c.type === "text" ? (text += c.text + "\\n") : images++; }
+      const r = globalThis.__claude(text, options.outputFormat.schema, images);
       yield r.hata ? { type: "result", subtype: "error_during_execution", is_error: true, errors: [r.hata] } : { type: "result", subtype: "success", is_error: false, structured_output: r };
     }` } : next(url, ctx)),
 });
@@ -47,12 +71,29 @@ if (!fs.existsSync(mp4)) {
 const real = globalThis.fetch;
 const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), { status, headers });
 let views = 100;
+// Tek bir su alanı ve yolu olan küçük harita parçası (Mapbox Vector Tile).
+const { PbfWriter } = await import("pbf");
+const layer = (name, type, geometry, value) => (_, w) => {
+  w.writeVarintField(15, 2); w.writeStringField(1, name); w.writeStringField(3, "class"); w.writeMessage(4, (_, v) => v.writeStringField(1, value)); w.writeVarintField(5, 4096);
+  w.writeMessage(2, (_, f) => { f.writePackedVarint(2, [0, 0]); f.writeVarintField(3, type); f.writePackedVarint(4, geometry); });
+};
+const zz = (n) => (n << 1) ^ (n >> 31), tile = new PbfWriter();
+tile.writeMessage(3, layer("water", 3, [9, zz(0), zz(0), 26, zz(2000), zz(0), zz(0), zz(4096), zz(-2000), zz(0), 15], "ocean"));
+tile.writeMessage(3, layer("transportation", 2, [9, zz(0), zz(2048), 10, zz(4096), zz(300)], "primary"));
+const tileBytes = tile.finish();
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url), h = new URL(u).hostname;
   if (h === "127.0.0.1" || h === "localhost") return real(url, init);
   record({ url: u, method: init.method ?? "GET", auth: new Headers(init.headers).get("authorization")?.slice(0, 40), body: typeof init.body === "string" ? init.body.slice(0, 2000) : undefined });
   if (h === "api.openai.com") return json({ data: [{ b64_json: fs.readFileSync(jpg).toString("base64") }] });
   if (h === "api.pexels.com") return json({ videos: [{ id: 1, duration: 2, user: { name: "Ada" }, video_files: [{ link: "https://dosya.example/s.mp4", width: 1080, height: 1920, file_type: "video/mp4" }] }] });
+  if (h === "commons.wikimedia.org") return fs.existsSync(path.join(dir, "foto-yok")) ? json({ error: { code: "yogun" } }) : json({ query: { pages: Object.fromEntries([["1", "cc-by-sa-4.0", ""], ["2", "cc-by-4.0", ""], ["3", "cc0", "personality"], ["4", "cc0", ""]].map(([id, lic, rest]) => [id, { pageid: Number(id), index: Number(id), title: `File:Foto ${id}.jpg`, imageinfo: [{ width: 1024, height: 1536, mime: "image/jpeg", thumburl: `https://foto.example/${id}.jpg?utm=1`, extmetadata: { License: { value: lic }, Artist: { value: '<a href="x">Ayşe &amp; Can</a>' }, Restrictions: { value: rest } } }] }])) } });
+  if (h === "api.openverse.org") return json({ results: [] });
+  if (h === "foto.example") return new Response(fs.readFileSync(jpg));
+  if (h.endsWith("wikipedia.org") || h === "www.wikidata.org") { const q = new URL(u).searchParams.get("gsrsearch"); return json({ query: { pages: { 1: { index: 1, title: q, coordinates: [/Birinci/.test(q) ? { lat: 41.0301, lon: 29.0101 } : { lat: 41.0361, lon: 29.0201 }] } } } }); }
+  if (u === "https://tiles.openfreemap.org/planet") return json({ tiles: ["https://tiles.openfreemap.org/p/{z}/{x}/{y}.pbf"] });
+  if (h === "tiles.openfreemap.org") return new Response(tileBytes);
+  if (h === "routing.openstreetmap.de") { const [a, b] = u.match(/\/foot\/([^?]+)\?/)[1].split(";").map((x) => x.split(",").map(Number)); return json({ routes: [{ distance: 1200, geometry: { coordinates: [a, [(a[0] + b[0]) / 2, a[1]], b] } }] }); }
   if (h === "dosya.example") return new Response(fs.readFileSync(mp4));
   if (h === "oauth2.googleapis.com" && String(init.body).includes("authorization_code")) return String(init.body).includes("code=gecerli") ? json({ refresh_token: "yeni-izin" }) : json({ error_description: "Kod geçersiz" }, 400);
   if (h === "oauth2.googleapis.com") return json({ access_token: "at", expires_in: 3600 });

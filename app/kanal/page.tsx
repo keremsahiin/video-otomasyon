@@ -18,8 +18,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
     <ActionForm key={c.id} action={saveChannel} className="panel form">
       <input type="hidden" name="id" value={c.id} />
       <label>Kanal adı<input name="name" defaultValue={c.name} /></label>
-      <label>İçerik promptu<textarea name="prompt" defaultValue={c.prompt} style={{ minHeight: 150 }} /></label>
-      <p className="soft small" style={{ margin: "-10px 0 0" }}>Konu, anlatım tarzı, kaçınılacak şeyler. Değişiklik sıradaki videodan itibaren geçerli olur.</p>
+      <label>Genel içerik promptu<textarea name="prompt" defaultValue={c.prompt} style={{ minHeight: 150 }} /></label>
+      <p className="soft small" style={{ margin: "-10px 0 0" }}>Kanaldaki bütün konulara uygulanır. Konuya özel istekleri o konunun ayarlarına yazın.</p>
       <div className="cols">
         <label>En kısa süre (sn)<input name="min_seconds" inputMode="numeric" defaultValue={c.min_seconds} /></label>
         <label>En uzun süre (sn)<input name="max_seconds" inputMode="numeric" defaultValue={c.max_seconds} /></label>
@@ -28,7 +28,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
         <label>Yayın bitişi<input name="publish_end" type="time" defaultValue={c.publish_end} /></label>
       </div>
       <fieldset><legend>Video tarzı</legend><div className="row" style={{ gap: 20 }}>
-        <label className="check"><input type="checkbox" name="styles" value="grafik" defaultChecked={c.styles.includes("grafik")} />Hareketli yazı ve grafik</label>
+        <label className="check"><input type="checkbox" name="styles" value="grafik" defaultChecked={c.styles.includes("grafik")} />Hareketli yazı, grafik ve harita</label>
+        <label className="check"><input type="checkbox" name="styles" value="foto" defaultChecked={c.styles.includes("foto")} />Telifsiz arşiv fotoğrafı</label>
         <label className="check"><input type="checkbox" name="styles" value="stok" defaultChecked={c.styles.includes("stok")} />Stok görüntü{has("PEXELS_API_KEY") ? "" : " (Pexels anahtarı bekliyor)"}</label>
         <label className="check"><input type="checkbox" name="styles" value="gorsel" defaultChecked={c.styles.includes("gorsel")} />Yapay zeka görseli{has("OPENAI_API_KEY") || c.image_service ? "" : " (OpenAI anahtarı bekliyor)"}</label>
       </div></fieldset>
