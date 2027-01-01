@@ -1,6 +1,6 @@
 # 3. Build
 
-**Durum:** sürüyor
+**Durum:** bitti
 
 ## Yapılanlar
 

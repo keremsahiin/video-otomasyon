@@ -9,7 +9,8 @@ Numara `ana.özellik.düzeltme` biçimindedir. Her geliştirme tamamlanınca art
 - **Denetim:** Süre, kare hızı, kesmeler, müzik ve renk ölçülür. Kanıtı olmayan şart artık karşılandı sayılmaz. Eksik varsa en çok 3 tur düzeltilir, en iyi hâl saklanır.
 - **Yapılamayacak istekler:** Telifli maç görüntüsü veya 4K gibi istekler üretim bitmeden nedeniyle gösterilir.
 - **Ses:** Her videoya özgün müzik, whoosh ve bass efektleri; konuşurken müzik kısılır. Cümle aralarındaki uzun boşluklar kalktı.
-- **Görünüm:** 3D sütun grafik, ekrandaki sayılarda sayaç, karartılmış görüntü üstünde okunur yazı.
+- **Görünüm:** 3D sütun grafik, ekrandaki sayılarda sayaç, karartılmış görüntü üstünde okunur yazı. Uzun listeler altyazıya taşmaz.
+- **Türkçe harf:** Arşiv tasarımında "ş" harfinin çengelinin yandaki harfe kayması düzeldi.
 
 Ayrıntı: [005](docs/gelistirmeler/005-sartlar-ve-gercek-goruntu/).
 
