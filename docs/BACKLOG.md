@@ -24,3 +24,4 @@ Sonraya bırakılan işler. Yapılınca işaretlenir.
 - [ ] **Pexels anahtarı:** Pexels 1 Ocak 2027'de yeni anahtar vermiyordu. Açılınca kullanıcı girecek, gerçek arama ve indirme denenecek. Pixabay anahtarı girildi (006).
 - [ ] **Openverse üyeliği:** Üyeliksiz günlük arama hakkı az ve çabuk doluyor. Ücretsiz kayıt anahtarı eklenirse arşiv fotoğrafı araması sürer. Pexels ve Pixabay girilince önemi azalır.
 - [ ] **Tarih çizgisini aşan harita (007 denemesinde görüldü):** Samoa ile Sidney gibi 180. boylamın iki yanındaki yerler haritanın iki ucuna düşüyor. Harita Pasifik'i ortalayarak çizilmeli.
+- [ ] **Kalıcı agent talimatı:** Bir agent'ın her videoda uyacağı kural (ör. kurgucuya "geçişler hep sert olsun"). Kullanıcı 008'de seçmedi.
