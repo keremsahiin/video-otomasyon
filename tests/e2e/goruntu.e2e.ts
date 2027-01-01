@@ -28,7 +28,7 @@ db.prepare("UPDATE channels SET styles = '[\"grafik\",\"stok\",\"foto\"]'").run(
 
 test("1. Pexels ve Pixabay anahtarları panelden girilir ve geri gösterilmez", async () => {
   await page.goto(`${BASE}/kanal`); await page.getByText("Pexels veya Pixabay anahtarı girilene kadar az bulunur").waitFor();
-  await page.goto(`${BASE}/baglantilar`);
+  await page.goto(`${BASE}/baglantilar`); await page.getByText("Pixabay tek başına yeter").waitFor();
   for (const [label, key] of [["Pexels API anahtarı", "px-deneme"], ["Pixabay API anahtarı", "pb-deneme"]]) {
     const form = page.locator("form", { has: page.getByLabel(label) });
     await form.locator("input:not([type=hidden])").first().fill(key); await form.getByRole("button").first().click(); await toast(/kaydedildi/i);

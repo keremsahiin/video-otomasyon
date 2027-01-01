@@ -14,3 +14,7 @@ export function shrink(room: number, height: (k: number) => number): number {
   while (k > 0.55 && height(k) > room) k -= 0.05;
   return Math.max(0.55, Math.round(k * 100) / 100);
 }
+/** Son sahnede altyazının hemen üstünde duran veri kaynağı. */
+export const SOURCE = { bottom: 604, size: 31, line: 1.2, width: 870 };
+/** Ekran yazısının inebileceği en alt çizgi. Kaynak yazısı varsa yazı onun üstünde biter. */
+export const footFor = (source: string) => (source.trim() ? Math.round(SOURCE.bottom + textHeight(source, SOURCE.size, SOURCE.width, SOURCE.line) + 30) : 640);

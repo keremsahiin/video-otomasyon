@@ -9,14 +9,14 @@ import test from "node:test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "otomasyon-goruntu-birim-"));
 process.env.OTOMASYON_KOK = tmp; process.env.OTOMASYON_VERI = path.join(tmp, "data"); process.env.OTOMASYON_GIZLI = path.join(tmp, ".env");
 const { FPS, MAX_PACE, paceFor, schedule, shotCount, splitShots } = await import("../src/core/timing");
-const { shrink, textHeight } = await import("../src/core/wrap");
+const { footFor, shrink, textHeight } = await import("../src/core/wrap");
 const { countUp, numberWords } = await import("../src/core/count");
 const { arrange } = await import("../src/pipeline/footage");
 const { checkVideo } = await import("../src/pipeline/quality");
 const { timesOf } = await import("../src/pipeline/produce");
 const { scriptProblems, wordRange } = await import("../src/pipeline/script");
 const { contrast, surface } = await import("../remotion/look");
-const { commonsVideos, pexelsPhotos, pexelsVideos, pixabayVideos } = await import("../src/providers/stock");
+const { commonsVideos, pexelsPhotos, pexelsVideos, pixabayPhotos, pixabayVideos } = await import("../src/providers/stock");
 const { setSecret } = await import("../src/core/secrets");
 test.after(() => fs.rmSync(tmp, { recursive: true }));
 
@@ -94,6 +94,17 @@ test("stok kaynaklarından yalnız yeterince büyük ve açık lisanslı görün
   } finally { globalThis.fetch = real; }
 });
 
+test("Pixabay'de yapay zeka görseli elenir, yatay videonun net ama aşırı büyük olmayan kopyası seçilir", async () => {
+  const before = globalThis.fetch, size = (w: number, h: number, mb: number) => ({ url: `${h}`, width: w, height: h, size: mb * 1e6, thumbnail: "t" });
+  const hit = (id: number, o = {}) => ({ id, tags: "a", duration: 9, user: "U", pageURL: "p", imageWidth: 2000, imageHeight: 3000, videos: { large: size(3840, 2160, 90), medium: size(2560, 1440, 20), small: size(1920, 1080, 9) }, ...o });
+  setSecret("PIXABAY_API_KEY", "pb-gizli");
+  globalThis.fetch = (async () => new Response(JSON.stringify({ hits: [hit(1, { isLowQuality: true }), hit(2, { isAiGenerated: true }), hit(3), hit(4, { videos: { large: size(3840, 2160, 200), medium: size(2560, 1440, 80), small: size(1920, 1080, 40) } })] }))) as any;
+  try {
+    assert.deepEqual((await pixabayVideos("soccer")).map((c) => [c.id, c.url]), [["pb:v1", "1440"], ["pb:v3", "1440"], ["pb:v4", "1080"]]);
+    assert.deepEqual((await pixabayPhotos("soccer")).map((c) => c.id), ["pb:p1", "pb:p3", "pb:p4"]);
+  } finally { globalThis.fetch = before; }
+});
+
 test("tam süreye uymayan video: serbest metinde hata, hazır metinde değiştirmeden uyarı", async () => {
   const file = path.join(tmp, "sure.mp4"), ch = { min_seconds: 3, max_seconds: 5 } as any;
   execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=1080x1920:r=30", "-f", "lavfi", "-i", "sine", "-t", "2", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", file]);
@@ -109,6 +120,11 @@ test("uzun maddeler ayrılan yere sığana kadar küçülür, kısa maddeler kü
   const long = rows(["Dallas Stadyumu", "MetLife Stadyumu", "Azteca Stadyumu", "Atlanta Stadyumu"]), k = shrink(700, long);
   assert.ok(k < 1 && k >= 0.55 && long(k) <= 700, `oran ${k}`);
   assert.equal(Math.round(textHeight("kısa", 100, 800)), 110); assert.equal(Math.round(textHeight("iki kelime daha var burada", 100, 400)), 550);
+});
+
+test("kaynak yazısı varken ekran yazısı onun üstünde biter", () => {
+  assert.equal(footFor(""), 640); assert.ok(footFor("Kaynak: FIFA") >= 604 + 37);
+  assert.ok(footFor("UEFA 2025/26 Season Statistics, Highlight Communications AG Q2 2026 Report") >= 604 + 74 + 20, "iki satırlık kaynak");
 });
 
 test("arşiv yazı tipinde ş, s ile ayrı çengelden kurulmaz", () => {
