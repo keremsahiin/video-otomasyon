@@ -23,3 +23,4 @@ Sonraya bırakılan işler. Yapılınca işaretlenir.
 - [ ] **Codex yedek yazar:** Claude sınırı dolunca senaryoyu Codex'in yazması. Kullanıcı 004'te seçmedi.
 - [ ] **Pexels ve Pixabay gerçek denemesi:** Kullanıcı ücretsiz anahtarları sonra girecek (005). Girilince gerçek arama, seçim ve indirme denenecek.
 - [ ] **Openverse üyeliği:** Üyeliksiz günlük arama hakkı az ve çabuk doluyor. Ücretsiz kayıt anahtarı eklenirse arşiv fotoğrafı araması sürer. Pexels ve Pixabay girilince önemi azalır.
+- [ ] **Tarih çizgisini aşan harita (007 denemesinde görüldü):** Samoa ile Sidney gibi 180. boylamın iki yanındaki yerler haritanın iki ucuna düşüyor. Harita Pasifik'i ortalayarak çizilmeli.

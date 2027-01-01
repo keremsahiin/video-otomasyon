@@ -30,7 +30,7 @@ const crewAnswer = (keys, prompt, images) => {
   if (has("voice", "scenes")) return { voice: again ? "M5" : "M2", scenes: ask.map((scene) => { const text = prompt.match(new RegExp(`^${scene}\\. (.*?)(?: \\(şimdiki okunuş.*)?$`, "m"))[1]; return { scene, text: scene === 1 ? text.replace(/\.$/, "...") : scene === 2 ? `${text} Fazladan kelime.` : text, speed: again ? 0.95 : 1.05, respell: [] }; }) };
   if (has("music", "effects", "scenes")) return { music: "epik", effects: true, scenes: ask.map((scene) => ({ scene, enter: again ? "perde" : "solma", pace: "normal", chart: null })) };
   if (has("changes")) return { changes: [{ scene: 2, shot: 1, search: "octopus closeup", show: "an octopus" }] };
-  if (has("notes") && /istediği değişiklik:/.test(prompt)) return { notes: [{ to: "ses", scene: 2, issue: "Daha yavaş okunsun", fix: "Hızı düşür" }] };
+  if (has("notes") && /istediği değişiklik:/.test(prompt)) return { notes: /neon yeşil/.test(prompt) ? [] : [{ to: "ses", scene: 2, issue: "Daha yavaş okunsun", fix: "Hızı düşür" }] };
   if (has("notes")) return { notes: [note("metin", 2, "İkinci cümle sönük", true), note("kurgu", 0, "Geçişler aynı")] };
   if (has("score", "notes") && !images) return { score: 6, notes: [note("video", 2, "Görüntü uzak")] };
   const tries = Number(prompt.match(/Düzeltilmiş (\d)/)?.[1] ?? 0);

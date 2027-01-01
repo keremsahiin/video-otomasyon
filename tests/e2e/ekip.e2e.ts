@@ -12,6 +12,8 @@ let first = 0;
 
 test("1. video üç taslaktan geçer, her yorum sahibine gider, ses ve geçişler ekibin kararıdır", async () => {
   first = await order("Ahtapot kalpleri");
+  await go("/"); await page.getByText("Ekip toplantısı").or(page.getByText(/1\. taslak: /)).first().waitFor({ timeout: 30_000 });
+  await page.getByText(/^2\. taslak: /).first().waitFor({ timeout: 90_000 }); await page.locator(".steps[aria-label$='/ 8']").first().waitFor();
   await ready(first);
   const v = get(first), t = v.team;
   assert.equal(calls("view,proposals,risks").length, 8); assert.equal(calls("summary,tasks").length, 1);
@@ -52,6 +54,13 @@ test("3. değişiklik isteği yalnız işin sahibine gider; metin, görüntü ve
   assert.deepEqual(v.team.drafts.map((d: any) => d.kind), ["istek", "kurgu"]); assert.equal(v.team.drafts[0].notes[0].by, "siz"); assert.equal(v.team.drafts[0].notes[0].done, true); assert.equal(v.repaired, 0); assert.equal(v.team.changing, false);
   assert.equal(calls("summary,tasks").length, meetings); assert.equal(calls("notes").length, paper + 1, "kağıt üstü inceleme yinelenmez"); assert.equal(writes(), written);
   assert.deepEqual(v.script.scenes.map((s: any) => s.narration), before.script.scenes.map((s: any) => s.narration)); assert.ok(v.script.scenes[1].say.take >= 1); assert.deepEqual(v.script.scenes[0], before.script.scenes[0]);
+});
+test("3b. yalnız renk isteyen değişiklik kimseye iş çıkarmaz, renk uygulanır", async () => {
+  const before = get(first);
+  await go(`/onay?v=${first}`); await page.getByLabel("Şunu değiştir").fill("Renkler neon yeşil olsun"); await btn("Değiştir ve yeniden üret").click(); await toast("Değişiklik alındı");
+  await until("başladı", () => one("SELECT status FROM videos WHERE id = ?", first).status !== "onay_bekliyor", 20); await ready(first);
+  const v = get(first); assert.match(v.palette, /39FF14/); assert.deepEqual(v.team.drafts.map((d: any) => [d.kind, d.notes.length]), [["istek", 0], ["kurgu", 1]]); assert.deepEqual(v.script, before.script);
+  await go(`/onay?v=${first}`); await page.getByText("Ekip çalışması (1 taslak, 1 yorum)").waitFor();
 });
 test("4. ekip ayardan kapatılınca kısa yol çalışır", async () => {
   await go("/kanal"); assert.ok(await page.getByLabel("Tam ekip çalışsın").isChecked()); await page.getByLabel("Tam ekip çalışsın").uncheck(); await btn("Ayarları kaydet").click(); await toast("Ayarlar kaydedildi");
