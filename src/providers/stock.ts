@@ -24,18 +24,22 @@ export const pexelsPhotos = remembered<Candidate>("px-p", async (q) => {
 const words = (url: string) => decodeURIComponent(String(url ?? "").split("/").filter(Boolean).at(-1) ?? "").replace(/-?\d+$/, "").replace(/-/g, " ");
 
 const pixabay = (p: string, q: string, o: Record<string, string>) => openJson(`https://pixabay.com/api/${p}?${new URLSearchParams({ key: secret("PIXABAY_API_KEY")!, q: q.slice(0, 100), safesearch: "true", per_page: "20", ...o })}`, 2);
+/** Yapay zeka ürünü olanlar gerçek görüntü sayılmaz; sitenin düşük kaliteli dediği sona kalır. */
+const real = (hits: any[]) => hits.filter((x) => !x.isAiGenerated).sort((a, b) => Number(Boolean(a.isLowQuality)) - Number(Boolean(b.isLowQuality)));
 export const pixabayVideos = remembered<Candidate>("pb-v", async (q) => {
   if (!secret("PIXABAY_API_KEY")) return [];
   const r = await pixabay("videos/", q, {});
-  return (r.hits as any[]).flatMap((v) => {
-    const f = [v.videos.small, v.videos.medium, v.videos.large].find((x) => x?.url && sharp(x.width, x.height));
+  return real(r.hits).flatMap((v) => {
+    const files = [v.videos.small, v.videos.medium, v.videos.large].filter((x) => x?.url && sharp(x.width, x.height));
+    // Yatay kayıt dikey ekrana büyütülerek kırpılır; 1080 satırlık kopya bulanık kalır.
+    const f = files.find((x) => x.height >= 1440 && x.size < 60e6) ?? files[0];
     return f ? [{ kind: "video" as const, seconds: v.duration, id: `pb:v${v.id}`, title: v.tags, url: f.url, preview: f.thumbnail, width: f.width, height: f.height, author: v.user, license: "Pixabay lisansı", page: v.pageURL, source: "Pixabay" }] : [];
   });
 });
 export const pixabayPhotos = remembered<Candidate>("pb-p", async (q) => {
   if (!secret("PIXABAY_API_KEY")) return [];
   const r = await pixabay("", q, { image_type: "photo", orientation: "vertical" });
-  return (r.hits as any[]).filter((p) => sharp(p.imageWidth, p.imageHeight)).map((p) => ({ kind: "image" as const, id: `pb:p${p.id}`, title: p.tags, url: p.largeImageURL, preview: p.webformatURL, width: p.imageWidth, height: p.imageHeight, author: p.user, license: "Pixabay lisansı", page: p.pageURL, source: "Pixabay" }));
+  return real(r.hits).filter((p) => sharp(p.imageWidth, p.imageHeight)).map((p) => ({ kind: "image" as const, id: `pb:p${p.id}`, title: p.tags, url: p.largeImageURL, preview: p.webformatURL, width: p.imageWidth, height: p.imageHeight, author: p.user, license: "Pixabay lisansı", page: p.pageURL, source: "Pixabay" }));
 });
 
 const MOST_BYTES = 120e6;

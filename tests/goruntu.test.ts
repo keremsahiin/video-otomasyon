@@ -16,7 +16,7 @@ const { checkVideo } = await import("../src/pipeline/quality");
 const { timesOf } = await import("../src/pipeline/produce");
 const { scriptProblems, wordRange } = await import("../src/pipeline/script");
 const { contrast, surface } = await import("../remotion/look");
-const { commonsVideos, pexelsPhotos, pexelsVideos, pixabayVideos } = await import("../src/providers/stock");
+const { commonsVideos, pexelsPhotos, pexelsVideos, pixabayPhotos, pixabayVideos } = await import("../src/providers/stock");
 const { setSecret } = await import("../src/core/secrets");
 test.after(() => fs.rmSync(tmp, { recursive: true }));
 
@@ -92,6 +92,17 @@ test("stok kaynaklarından yalnız yeterince büyük ve açık lisanslı görün
     const wm = await commonsVideos("sea"); assert.deepEqual(wm.map((c) => [c.id, c.url, c.author]), [["wm:1", "1080.webm", "Can"]]);
     assert.ok(!JSON.stringify([px, wm]).includes("gizli")); assert.ok(!fs.readdirSync(path.join(tmp, "data/onbellek")).some((f) => fs.readFileSync(path.join(tmp, "data/onbellek", f), "utf8").includes("gizli")));
   } finally { globalThis.fetch = real; }
+});
+
+test("Pixabay'de yapay zeka görseli elenir, yatay videonun net ama aşırı büyük olmayan kopyası seçilir", async () => {
+  const before = globalThis.fetch, size = (w: number, h: number, mb: number) => ({ url: `${h}`, width: w, height: h, size: mb * 1e6, thumbnail: "t" });
+  const hit = (id: number, o = {}) => ({ id, tags: "a", duration: 9, user: "U", pageURL: "p", imageWidth: 2000, imageHeight: 3000, videos: { large: size(3840, 2160, 90), medium: size(2560, 1440, 20), small: size(1920, 1080, 9) }, ...o });
+  setSecret("PIXABAY_API_KEY", "pb-gizli");
+  globalThis.fetch = (async () => new Response(JSON.stringify({ hits: [hit(1, { isLowQuality: true }), hit(2, { isAiGenerated: true }), hit(3), hit(4, { videos: { large: size(3840, 2160, 200), medium: size(2560, 1440, 80), small: size(1920, 1080, 40) } })] }))) as any;
+  try {
+    assert.deepEqual((await pixabayVideos("soccer")).map((c) => [c.id, c.url]), [["pb:v3", "1440"], ["pb:v4", "1080"], ["pb:v1", "1440"]]);
+    assert.deepEqual((await pixabayPhotos("soccer")).map((c) => c.id), ["pb:p3", "pb:p4", "pb:p1"]);
+  } finally { globalThis.fetch = before; }
 });
 
 test("tam süreye uymayan video: serbest metinde hata, hazır metinde değiştirmeden uyarı", async () => {
