@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { inspect } from "./gorunum";
 import { setup } from "./setup";
 
 /** Tam ekip testlerinin ortak yardımcıları: gerçek panel, işçi, ses ve kurgu; taklit Claude ve stok siteleri. */
@@ -21,5 +22,16 @@ export async function ekip(name: string) {
   db.prepare("UPDATE channels SET min_seconds = 10, max_seconds = 20, styles = '[\"grafik\",\"stok\"]'").run();
   fs.writeFileSync(path.join(e.dir, ".env"), "PEXELS_API_KEY=pexels-test\n");
   e.startWorker();
-  return { ...e, go, btn, calls, writes, get, order, ready, cuts };
+  const look = async (name: string) => {
+    for (const [scheme, width] of [["light", 1280], ["dark", 1280], ["light", 390], ["dark", 390]] as const) {
+      await page.emulateMedia({ colorScheme: scheme }); await page.setViewportSize({ width, height: 1000 }); await page.waitForTimeout(150);
+      if (process.env.E2E_RESIM) await page.screenshot({ path: path.join(process.env.E2E_RESIM, `${name}-${scheme}-${width}.png`), fullPage: true });
+      assert.deepEqual(await inspect(page), [], `${name} ${scheme} ${width}`);
+    }
+    await page.emulateMedia({ colorScheme: "light" }); await page.setViewportSize({ width: 1280, height: 1000 });
+  };
+  /** Geçmişte adı tam uyan taslağın başlığını açar. */
+  const turn = async (title: string) => { const t = page.locator(".turn", { has: page.getByRole("heading", { name: title, exact: true }) }); if (await t.getAttribute("open") === null) await t.locator("summary").first().click(); return t; };
+  const runs = (id: number) => db.prepare("SELECT * FROM agent_runs WHERE video_id = ? ORDER BY id").all(id) as any[], status = (id: number) => one("SELECT status FROM videos WHERE id = ?", id).status;
+  return { ...e, go, btn, calls, writes, get, order, ready, cuts, look, turn, runs, status };
 }

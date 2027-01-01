@@ -1,4 +1,4 @@
-import { atomic, db, log, now, updateVideo, video } from "./db";
+import { atomic, channel, db, log, now, updateVideo, video } from "./db";
 import { UserError } from "./errors";
 import { type Agent, type AgentNote, CRITICS, type Role, type Run, type TeamNote, type Video, WORKERS, type Worker, draftNo } from "./types";
 
@@ -45,10 +45,11 @@ export const noteAgent = (videoId: number, agent: Role, scene: number, text: str
   const v = video(videoId);
   if (!v) throw new UserError("Video bulunamadı.");
   if (!OPEN.includes(v.status)) throw new UserError("Bu videoda ekip artık çalışmıyor.");
+  if (!channel(v.channel_id).team) throw new UserError("Tam ekip kapalı, not verilecek agent yok. Kanal ayarlarından açabilirsiniz.");
   const ready = v.status === "onay_bekliyor";
   if (ready && !isWorker(agent)) throw new UserError("Denetçiler ve izleyici yalnız yeni taslak çıkınca izler. Önce işi yapan agent'lardan birine not yazın.");
   const most = v.script?.scenes.length ?? 0;
-  if (scene && (!most || scene > most)) throw new UserError(most ? `Videoda ${most} sahne var.` : "Sahneler henüz yazılmadı, notu bütün videoya yazın.");
+  if (scene && (!most || !Number.isInteger(scene) || scene < 0 || scene > most)) throw new UserError(most ? `Videoda ${most} sahne var.` : "Sahneler henüz yazılmadı, notu bütün videoya yazın.");
   const said = text || DIFFERENT;
   db().prepare("INSERT INTO agent_notes (video_id, agent, scene, text, at) VALUES (?, ?, ?, ?, ?)").run(videoId, agent, scene, said, now());
   // Denetçiler notun uygulandığına da baksın. Yalnız "beğenmedim" denince bakılacak bir şart yoktur.

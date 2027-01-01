@@ -70,6 +70,11 @@ test("not: üretimde bekler, hazır videoda yeni tur açar, kapalı videoda ve d
   C.noteAgent(b, "ses", 0, "", true); const v = D.video(b)!; assert.equal(v.status, "sirada"); assert.deepEqual(v.requirements, [], "sözsüz yeniden yaptırma şart eklemez"); assert.equal(C.runs(b)[0].round, 1); assert.match(C.runs(b)[0].task, /işi yeniden yaptırdınız/);
   D.updateVideo(b, { status: "yayinda" }); assert.throws(() => C.noteAgent(b, "ses", 0, "x"), /artık çalışmıyor/);
 });
+test("durdurma isteği başka bir hatayla aynı ana denk gelse de duyulur; ekip kapalıyken not alınmaz", async () => {
+  const id = make(); await assert.rejects(producing(id, async () => { C.stopVideo(id); throw new Error("internet koptu"); }), (e: any) => e instanceof Halt && e.status === "durduruldu");
+  const b = make(); for (const s of [-1, 1.5]) assert.throws(() => C.noteAgent(b, "ses", s, "x"), /2 sahne var/);
+  D.db().exec("UPDATE channels SET team = 0"); try { assert.throws(() => C.noteAgent(b, "ses", 0, "x"), /Tam ekip kapalı/); } finally { D.db().exec("UPDATE channels SET team = 1"); }
+});
 test("plan düzeltilip onaylanır veya toplantı yinelenir", () => {
   const roles = ["fotograf", "video", "metin", "ses", "kurgu", "denetci1", "denetci2", "izleyici"], tasks = Object.fromEntries(roles.map((r) => [r, "iş"])) as any, plan = { summary: "özet", tasks, views: [] };
   const id = make("plan_bekliyor", { team: { plan, drafts: [], todo: [], from: 0, changing: false, best: null } });

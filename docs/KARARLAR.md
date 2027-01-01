@@ -40,3 +40,8 @@
 | 1 Ocak 2027 | Agent ekibi | Her videoda 8 agent: fotoğrafçı, videocu, metin yazarı, seslendirme yönetmeni, kurgucu, 2 denetçi, izleyici. Görevler sabit, model aynı; Kanal ayarlarından kapatılabilir |
 | 1 Ocak 2027 | Taslaklar | 3 zorunlu (kağıt üstü, ilk kurgu, ikinci kurgu), eksik kalırsa 4. taslak; en iyi taslak onaya gelir. Ekip kapalıyken önceki 3 turluk düzeltme geçerlidir |
 | 1 Ocak 2027 | Okuyan ses | Ekip açıkken her videoda sesi seslendirme yönetmeni seçer; kapalıyken kanal veya konu ayarı |
+| 1 Ocak 2027 | Ekip takibi | Her agent işi kendi videosunun geçmişine yazılır, geçmişler karışmaz. Özet veritabanında kalır, tam metin video klasöründe durur ve 30 günde silinir |
+| 1 Ocak 2027 | Agent kontrolü | Durdur ve sürdür, yeniden yaptır, agent'a not, plan onayı (kapalı başlar). Kalıcı talimat seçilmedi |
+| 1 Ocak 2027 | Docker | Sistem `video-otomasyon` projesinde iki servisle çalışır (`panel`, `isci`, tek imaj). Terminal penceresi açık durmaz. Panel yalnız bu bilgisayardan açılır |
+| 1 Ocak 2027 | Veritabanı yeri | Docker diski; Mac klasöründe iki konteyner birlikte yazınca SQLite hata veriyor. Anahtarlar `data/gizli/.env` |
+| 1 Ocak 2027 | Mac yardımcısı | Bildirim, uyanık tutma ve oturum açılınca başlatma penceresiz bir betikte |

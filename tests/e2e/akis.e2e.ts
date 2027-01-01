@@ -91,7 +91,7 @@ test("5. paylaşım: YouTube ve Instagram yayınlanır, X hatası kullanıcıya 
   await until("paylaşım", () => one("SELECT count(*) n FROM posts WHERE video_id = ? AND status IN ('yayinda', 'hata')", id).n === 3);
   const st = Object.fromEntries((db.prepare("SELECT platform, status FROM posts WHERE video_id = ?").all(id) as any[]).map((p) => [p.platform, p.status]));
   assert.deepEqual(st, { youtube: "yayinda", instagram: "yayinda", x: "hata", tiktok: "elle" });
-  assert.ok(e.lines("bildirim.txt").some((l) => l.startsWith("Paylaşım yapılamadı|x:")));
+  await until("bildirim", () => e.lines("bildirim.txt").some((l) => l.startsWith("Paylaşım yapılamadı|x:")), 10);
   const tweets = () => e.lines("cagrilar.jsonl").filter((l) => l.includes("api.x.com/2/tweets")).length;
   assert.equal(tweets(), 1);
   await page.waitForTimeout(1500);

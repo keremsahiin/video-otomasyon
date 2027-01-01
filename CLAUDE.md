@@ -28,5 +28,7 @@ Sürüm `ana.özellik.düzeltme` biçimindedir ve her tamamlanan geliştirmede a
 
 ## Komutlar
 
-`pnpm basla` sistemi açar, `pnpm test` testleri, `pnpm tipler` tip kontrolünü çalıştırır, `pnpm video "konu"` tek video üretir.
+Sistem Docker'da çalışır (`compose.yaml`, proje adı `video-otomasyon`): `docker compose up -d --build` derler ve açar, `docker compose logs -f isci` kayıtları gösterir, `docker compose exec isci pnpm video "konu"` tek video üretir. Docker denemeleri ayrı proje adı, kapı ve veri klasörüyle yapılır (`pnpm docker-testi`).
+`pnpm basla` sistemi geliştirirken Docker'sız açar, `pnpm test` testleri, `pnpm tipler` tip kontrolünü çalıştırır.
+Veritabanı Docker diskinde, anahtarlar `data/gizli/.env` içindedir.
 Testler gerçek `data/` klasörüne ve `.env` dosyasına dokunmaz (`OTOMASYON_KOK`, `OTOMASYON_VERI`).

@@ -21,7 +21,11 @@ export async function producing<T>(id: number, job: () => Promise<T>): Promise<T
     } catch { /* Veritabanı meşgulse bir sonraki bakışta duyulur. */ }
   };
   const t = setInterval(listen, 700);
-  try { return await store.run(c, job); } catch (e) { throw c.stop.signal.aborted ? new Halt("durduruldu") : e; } finally { clearInterval(t); }
+  try { return await store.run(c, job); } catch (e) {
+    // Başka bir hata, son bakıştan sonra gelen durdurma isteğini silmesin.
+    listen();
+    throw c.stop.signal.aborted ? new Halt("durduruldu") : e;
+  } finally { clearInterval(t); }
 }
 export const stopSignal = () => store.getStore()?.stop.signal;
 /** Hatayı yakalayıp yoluna devam eden adımlar durdurma isteğini de yutmasın diye her adımın başında sorulur. */

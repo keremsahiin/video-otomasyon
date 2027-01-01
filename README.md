@@ -4,9 +4,16 @@ Bir prompttan Türkçe dikey videolar üretir, onayınıza sunar, YouTube, Insta
 
 ## Başlatma
 
-`Baslat.command` dosyasına çift tıklayın. Panel http://127.0.0.1:4300 adresinde açılır. Durdurmak için açılan Terminal penceresini kapatın.
+[Docker Desktop](https://www.docker.com/products/docker-desktop) kurulu olmalı. `Baslat.command` dosyasına çift tıklayın: Docker'ı açar, sistemi derler, başlatır ve paneli (http://127.0.0.1:4300) açar. İlk seferde 5-10 dakika sürebilir. Pencere iş bitince kapanır.
 
-Terminalden: `pnpm basla`
+Bu dosya yalnız ilk kurulumda ve yeni sürümde gerekir. Sonrasında sistem Docker Desktop'taki `video-otomasyon` grubunda durur, oradan durdurulur ve başlatılır:
+
+| Servis | İş |
+|---|---|
+| `panel` | Ekranlar |
+| `isci` | Video üretimi, paylaşım, istatistik |
+
+Docker'ın yapamadığı üç işi penceresiz bir Mac yardımcısı yapar: bildirim gösterir, üretim sürerken Mac'i uyanık tutar, isterseniz oturum açılınca Docker'ı başlatır. Sistem sayfasından yönetilir, `mac/kur.sh kaldir` ile silinir.
 
 ## İlk kurulum
 
@@ -22,15 +29,17 @@ Terminalden: `pnpm basla`
 |---|---|
 | Ana sayfa | Yeni istek, üretimin hangi adımda olduğu, konu özetleri, günlük üretim ve otomatik paylaşım anahtarları, izlenme grafiği |
 | Onay | Solda bekleyenler, sağda video. İsteğinizdeki şartların listesi, ekibin taslakları ve yorumları, metin düzenleme, onaylama, reddetme, "şunu değiştir" |
+| Ekip | Hangi agent ne yapıyor, son işler. Videoyu durdurma, agent'a not yazma, işi kesip yeniden yaptırma |
+| Videonun ekip sayfası | Yalnız o videonun agent geçmişi: taslak taslak kim ne yaptı, kaç saniye sürdü, agent'a giden ve ondan gelen tam metin |
 | Konu | Konunun serileri, bölümleri ve ayarları |
 | Seri | İstek, şartlar, bölümler, devam bölümü üretme, sıradaki bölümü çıkarma |
 | Tüm videolar | Arama; konu, durum ve etiket süzgeci |
 | Takvim | Planlanan paylaşımlar, saat değiştirme, iptal, TikTok için indirme ve metin kopyalama |
 | Paylaşımlar | Yayınlanan gönderiler, linkler, platform toplamları |
 | Yorumlar | Bağlı hesaplardan gelen yorumlar |
-| Kanal ayarları | Tam ekip, prompt, süre, tarz, ses, günlük sayı, yayın saatleri, yeni kanal |
+| Kanal ayarları | Tam ekip, plan onayı, prompt, süre, tarz, ses, günlük sayı, yayın saatleri, yeni kanal |
 | Bağlantılar | Codex durumu ve kalan hak, anahtarlar, sosyal medya hesapları, başka yapay zeka servisleri |
-| Sistem | Bildirim, Mac açılınca başlama, temizlik, yedek, modeller |
+| Sistem | Mac yardımcısı, bildirim, uyanık tutma, Mac açılınca başlama, temizlik, yedek, modeller |
 
 ## İşleyiş
 
@@ -44,6 +53,8 @@ istek → bölümlere ayırma → ekip toplantısı → araştırma ve senaryo �
 - Her videoda sekiz agent çalışır: fotoğrafçı, videocu, metin yazarı, seslendirme yönetmeni, kurgucu, iki denetçi ve bir izleyici. Önce isteğinizi birlikte okur, ortak plan yaparlar.
 - Video size gelmeden en az 3 taslaktan geçer: kağıt üstünde, ilk kurgu, ikinci kurgu. Denetçiler ve izleyici her taslağı inceler, yorum işin sahibine gider. Eksik kalırsa 4. taslak yapılır, en iyi taslak saklanır; kalan eksik nedeniyle onay ekranında görünür.
 - Seslendirme yönetmeni okuyan sesi, hızı ve duraklamaları seçer. Her cümle üç kez okunur, en canlı ve doğru okuma kalır. Agent'lar sesi duyamaz, ölçüme bakar.
+- Üretilen video durdurulup kaldığı yerden sürdürülebilir. Bir agent'a not yazılınca not işin sahibine gider; video hazırsa yalnız o agent'la yeni bir taslak başlar.
+- Plan onayı Kanal ayarlarından açılırsa üretim ekip toplantısından sonra durur, planı okuyup düzeltir ve onaylarsınız.
 - Tam ekip Kanal ayarlarından kapatılabilir. O zaman tek denetçi videoyu izler ve eksik varsa en çok 3 kez düzeltir; daha hızlıdır ve daha az Claude hakkı harcar.
 - Yapay zeka sahnelerini Codex çizer, ChatGPT üyeliğinizin Codex hakkından düşer. Arka plan ve öndeki nesne ayrı çizilir; hareket bu bilgisayarda kurulur.
 - Codex hakkının %80'i dolunca (Bağlantılar'dan değişir) videolar Codex'siz üretilir. Ücretli bir servise kendiliğinden geçilmez.
@@ -58,20 +69,35 @@ istek → bölümlere ayırma → ekip toplantısı → araştırma ve senaryo �
 
 | Komut | İş |
 |---|---|
-| `pnpm video "konu"` | Tek video üretir (boşsa konuyu sistem seçer) |
+| `docker compose up -d --build` | Derler ve başlatır (`Baslat.command` bunu yapar) |
+| `docker compose stop` | Durdurur |
+| `docker compose logs -f isci` | Üretim kayıtlarını canlı gösterir |
+| `docker compose exec isci pnpm video "konu"` | Tek video üretir (boşsa konuyu sistem seçer) |
+| `pnpm basla` | Geliştirirken Docker'sız başlatır; Docker'daki sistem durdurulmuş olmalı |
 | `pnpm test` | Birim ve akış testleri |
 | `pnpm e2e` | Uçtan uca testler ve QA (yaklaşık 17 dakika, Chrome gerekir) |
+| `pnpm docker-testi` | İmajı ayrı bir test projesinde derler ve dener |
 | `pnpm tipler` | Tip kontrolü |
 
 ## Klasörler
 
 - `src/pipeline` üretim adımları, `src/providers` yapay zeka servisleri, `src/publish` platformlar, `src/worker` zamanlama
 - `remotion` video tasarımı, `python` yerel ses ve müzik, `app` panel
-- `data` veritabanı, videolar, modeller, müzik, günlük yedekler
+- `Dockerfile`, `compose.yaml`, `docker` servisler; `mac` Mac yardımcısı
+- `data` videolar, modeller, müzik, günlük yedekler, anahtarlar (`data/gizli/.env`)
+- Veritabanı Docker diskinde durur (`video-otomasyon_veritabani`); Mac klasöründeki dosyaya iki konteyner birlikte yazamıyor
 
 ## Yedekten dönmek
 
-Yedekler `data/yedek` klasöründedir. Otomasyonu kapatın, `data` içindeki `otomasyon.db`, `otomasyon.db-wal` ve `otomasyon.db-shm` dosyalarını başka bir yere taşıyın, seçtiğiniz yedeği `data/otomasyon.db` adıyla kopyalayın ve yeniden başlatın. Videolar ve anahtarlar yedeğe girmez.
+Yedekler her gün `data/yedek` klasörüne alınır. Veritabanı diski silinirse sistem açılırken en yeni yedeğe kendiliğinden döner. Belirli bir yedeğe dönmek için `YYYY-AA-GG` yerine yedeğin tarihini yazın:
+
+```
+docker compose stop
+docker compose run --rm panel sh -c 'mkdir -p /db/eski && mv /db/otomasyon.db* /db/eski/ && cp /veri/yedek/otomasyon-YYYY-AA-GG.db /db/otomasyon.db'
+docker compose up -d
+```
+
+Videolar ve anahtarlar yedeğe girmez.
 
 ## Yeni servis eklemek
 

@@ -2,6 +2,19 @@
 
 Numara `ana.özellik.düzeltme` biçimindedir. Her geliştirme tamamlanınca artar ve git etiketi alır.
 
+## 1.5.0 (1 Ocak 2027)
+
+- **Ekip sayfası:** Hangi agent'ın ne yaptığı canlı görünür: uğraştığı iş, yaptığı web araması, geçen süre.
+- **Her videonun ayrı geçmişi:** Taslak taslak kim ne yaptı, ne kadar sürdü, sonucu ne oldu. Agent'a giden ve ondan gelen tam metin açılıp okunur.
+- **Kontrol:** Video durdurulup kaldığı yerden sürdürülür. Çalışan iş kesilip yeniden yaptırılır. Tek bir agent'a not yazılır; video hazırsa yalnız o agent çalışır.
+- **Plan onayı:** Kanal ayarlarından açılırsa üretim toplantıdan sonra durur, planı düzeltip onaylarsınız.
+- **Docker:** Sistem Docker Desktop'taki `video-otomasyon` grubunda çalışır, Terminal penceresi açık kalmaz. Çökerse kendiliğinden kalkar. Üretim yaklaşık beşte bir yavaşlar.
+- **Mac yardımcısı:** Bildirimleri gösterir, üretim sürerken Mac'i uyanık tutar, istenirse oturum açılınca Docker'ı başlatır. Penceresizdir.
+- **Codex girişi:** Panelde verilen kodla yapılır.
+- **Taşınan veriler:** Veritabanı Docker diskine, anahtarlar `data/gizli` klasörüne. Taşımayı `Baslat.command` yapar, eski veritabanı `data/yedek/docker-oncesi` klasöründe kalır.
+
+Ayrıntı: [008](docs/gelistirmeler/008-ekip-takibi-docker/).
+
 ## 1.4.0 (1 Ocak 2027)
 
 - **Agent ekibi:** Her videoda sekiz agent çalışır: fotoğrafçı, videocu, metin yazarı, seslendirme yönetmeni, kurgucu, iki denetçi ve bir izleyici. Önce isteğinizi birlikte okuyup ortak plan yaparlar.
