@@ -8,13 +8,13 @@ import test from "node:test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "otomasyon-uzun-birim-"));
 process.env.OTOMASYON_KOK = tmp; process.env.OTOMASYON_VERI = path.join(tmp, "data");
 const D = await import("../src/core/db");
-const { addPart, secondsWindow, seriesContext, strayTexts } = await import("../src/pipeline/plan");
+const { addPart, exactSeconds, secondsWindow, seriesContext, strayTexts } = await import("../src/pipeline/plan");
 const { givenProblems, pin, screenTexts } = await import("../src/pipeline/given");
 const { scriptProblems } = await import("../src/pipeline/script");
 test.after(() => fs.rmSync(tmp, { recursive: true }));
 
 const usual = { min_seconds: 30, max_seconds: 60 };
-const sc = (narration: string, visual: string, o = {}) => ({ narration, visual, headline: "", number_value: null, number_prefix: "", number_suffix: "", items: [], search_query: "x", image_prompt: "x", ...o }) as any;
+const sc = (narration: string, visual: string, o = {}) => ({ narration, visual, headline: "", number_value: null, number_prefix: "", number_suffix: "", items: [], search_query: "x", image_prompt: "x", shots: [{ search: "sea", show: "sea" }], ...o }) as any;
 const script = (scenes: any[], hook = "Açılış") => ({ title: "t", hook, scenes, description: "", hashtags: [], x_text: "", sources: [{ claim: "a", url: "b" }] }) as any;
 
 test("istekteki süre aralığa çevrilir, söylenmeyen ayardan gelir", () => {
@@ -24,6 +24,7 @@ test("istekteki süre aralığa çevrilir, söylenmeyen ayardan gelir", () => {
   assert.deepEqual(secondsWindow({ min_seconds: 90, max_seconds: null }, usual), { min_seconds: 90, max_seconds: 117 });
   assert.deepEqual(secondsWindow({ min_seconds: 600, max_seconds: 600 }, usual), { min_seconds: 180, max_seconds: 180 });
   assert.deepEqual(secondsWindow({ min_seconds: null, max_seconds: null }, usual), { min_seconds: null, max_seconds: null });
+  assert.deepEqual([[30, 30], [20, 40], [null, 30], [600, 600]].map(([min_seconds, max_seconds]) => exactSeconds({ min_seconds, max_seconds })), [30, null, null, null]);
   const id = D.createVideo(1, "x", { min_seconds: 27, max_seconds: 32 }), plain = D.createVideo(1, "y");
   assert.equal(D.profile(D.video(id)!).max_seconds, 32); assert.equal(D.profile(D.video(plain)!).max_seconds, 60);
 });

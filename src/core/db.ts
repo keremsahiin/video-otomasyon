@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { BACKUPS, DATA } from "./paths";
 import { STYLES } from "./types";
-import type { Channel, Given, Platform, Post, Profile, Script, Series, Service, Step, Topic, Video, VideoStatus } from "./types";
+import type { Channel, Given, Limit, Palette, Platform, Post, Profile, Script, Series, Service, Step, Topic, Video, VideoStatus } from "./types";
 
 let _db: DatabaseSync | null = null;
 
@@ -122,6 +122,9 @@ function prepare(d: DatabaseSync) {
   addColumn("videos", "given", "TEXT NOT NULL DEFAULT '[]'");
   addColumn("videos", "min_seconds", "INTEGER");
   addColumn("videos", "max_seconds", "INTEGER");
+  addColumn("videos", "target_seconds", "INTEGER");
+  addColumn("videos", "palette", "TEXT");
+  addColumn("videos", "limits", "TEXT NOT NULL DEFAULT '[]'");
   // Tek komut: iki süreç birden boş veritabanı görse de kanal bir kez eklenir.
   d.prepare("INSERT INTO channels (name, prompt) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM channels)").run(
     "İlk kanal",
@@ -154,7 +157,7 @@ const toChannel = (r: Row): Channel => ({
 const toVideo = (r: Row): Video => ({
   ...(r as any), hashtags: JSON.parse(r.hashtags), notes: JSON.parse(r.notes),
   script: r.script ? (JSON.parse(r.script) as Script) : null,
-  tags: JSON.parse(r.tags), requirements: JSON.parse(r.requirements), given: JSON.parse(r.given), review: r.review ? JSON.parse(r.review) : null,
+  tags: JSON.parse(r.tags), requirements: JSON.parse(r.requirements), given: JSON.parse(r.given), limits: JSON.parse(r.limits), palette: r.palette ? JSON.parse(r.palette) : null, review: r.review ? JSON.parse(r.review) : null,
 });
 const toTopic = (r: Row): Topic => ({ ...(r as any), daily: Boolean(r.daily) });
 const toSeries = (r: Row): Series => ({ ...(r as any), requirements: JSON.parse(r.requirements) });
@@ -270,12 +273,12 @@ export function videos(status?: VideoStatus | VideoStatus[], limit = 200, offset
   return (db().prepare(`SELECT * FROM videos ${where} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...s, limit, offset) as Row[]).map(toVideo);
 }
 export const updateVideo = (id: number, p: Partial<Video> & { retry_at?: string | null }) => update("videos", id, p);
-export function createVideo(topicId: number, subject = "", o: { angle?: string; series?: number; requirements?: string[]; tags?: string[]; wish?: string; given?: Given[]; min_seconds?: number | null; max_seconds?: number | null } = {}): number {
+export function createVideo(topicId: number, subject = "", o: { angle?: string; series?: number; requirements?: string[]; tags?: string[]; wish?: string; given?: Given[]; min_seconds?: number | null; max_seconds?: number | null; target_seconds?: number | null; palette?: Palette | null; limits?: Limit[] } = {}): number {
   const t = topic(topicId);
   if (!t) throw new Error("Konu bulunamadı");
   const part = o.series ? parts(o.series).length + 1 : 1;
-  return Number(db().prepare("INSERT INTO videos (channel_id, topic_id, topic, angle, series_id, part, requirements, tags, wish, given, min_seconds, max_seconds, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .run(t.channel_id, topicId, subject, o.angle ?? "", o.series ?? null, part, JSON.stringify(o.requirements ?? []), JSON.stringify(o.tags ?? []), o.wish ?? "", JSON.stringify(o.given ?? []), o.min_seconds ?? null, o.max_seconds ?? null, now()).lastInsertRowid);
+  return Number(db().prepare("INSERT INTO videos (channel_id, topic_id, topic, angle, series_id, part, requirements, tags, wish, given, min_seconds, max_seconds, target_seconds, palette, limits, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(t.channel_id, topicId, subject, o.angle ?? "", o.series ?? null, part, JSON.stringify(o.requirements ?? []), JSON.stringify(o.tags ?? []), o.wish ?? "", JSON.stringify(o.given ?? []), o.min_seconds ?? null, o.max_seconds ?? null, o.target_seconds ?? null, o.palette ? JSON.stringify(o.palette) : null, JSON.stringify(o.limits ?? []), now()).lastInsertRowid);
 }
 /** Sıradaki videoyu tek işlemde sahiplenir; iki işçi açılsa bile aynı video iki kez üretilmez. */
 export function claimNextVideo(): Video | null {

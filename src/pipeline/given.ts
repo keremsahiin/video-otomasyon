@@ -42,7 +42,7 @@ export function givenProblems(script: Script, given: Given[]): string[] {
 
 export const allSpoken = (given: Given[]) => given.length > 0 && given.every((g) => g.narration);
 export const givenPrompt = (given: Given[]) => !given.length ? "" :
-  `\nKanal sahibi sahneleri hazır yazdı:\n<hazir_sahneler>\n${JSON.stringify(given.map((g, i) => ({ sahne: i + 1, seslendirme: g.narration, ekran_yazilari: g.texts, goruntu: g.visual })))}\n</hazir_sahneler>
+  `\nKanal sahibi sahneleri hazır yazdı:\n<hazir_sahneler>\n${JSON.stringify(given.map((g, i) => ({ sahne: i + 1, seslendirme: g.narration, ekran_yazilari: g.texts, goruntu: g.visual, ...(g.start != null && g.end != null ? { saniye: `${g.start}-${g.end}` } : {}) })))}\n</hazir_sahneler>
 - Tam ${given.length} sahne yaz, aynı sırayla. seslendirme alanını narration'a, ekran yazılarını ekrana kelimesi kelimesine koy; ekleme, çıkarma, düzeltme yapma. Boş olanı sen yaz.
 - Ekran yazısı nereye: ilk sahne foto, stok, gorsel, harita veya vurgu ise yalnız hook görünür. Öteki sahnelerde bu türlerde yalnız headline görünür. Birden çok yazı veya büyük bir sayı varsa liste, buyuk_sayi, karsilastirma ya da cubuk_grafik kullan ve yazıları headline, label, display ve sayı alanlarına böl (ör. "6,81 MİLYON SEYİRCİ": display "6,81 MİLYON", label "SEYİRCİ"). buyuk_sayi ekranda önce sayıyı, altında birimi, onun altında headline'ı gösterir; yazı sayıyla başlamıyorsa (ör. "YAKLAŞIK 6 MİLYAR KİŞİ") vurgu kullanıp tamamını headline'a yaz. Grafik için uydurma sayı ekleme.
 - İstenen görüntüyü elindeki sahne türleriyle olabildiğince karşıla.

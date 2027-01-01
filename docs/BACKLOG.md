@@ -16,8 +16,10 @@ Sonraya bırakılan işler. Yapılınca işaretlenir.
 - [ ] **YouTube oynatma listesi:** Her serinin YouTube'da kendi listesine eklenmesi.
 - [ ] **Fotoğrafı bulunamayan yerler:** Açık lisanslı fotoğrafı olmayan yer şimdilik yazılı sahneyle anlatılıyor. Pexels anahtarı girilince veya kullanıcı kendi fotoğrafını yükleyebilince azalır.
 - [ ] **Openverse günlük sınırı:** Üyeliksiz arama hakkı günde 8-10 fotoğraflı videoya yetmeyebilir. Gerçek kullanımda bakılacak, gerekirse ücretsiz üyelik anahtarı eklenecek.
-- [ ] **Ses efektleri:** Geçişlerde whoosh, büyük sayılarda bass vuruşu (kullanıcının Futbol promptunda isteniyor).
-- [ ] **İstekteki renkler:** "Neon yeşil, siyah, beyaz" gibi istekler şimdilik yalnız Konu ayarlarındaki renkten geliyor.
-- [ ] **Ekranda veri kaynağı:** Video sonunda "Kaynak: FIFA" gibi küçük yazı.
-- [ ] **3D sahne:** Dönen dünya küresi, 3D grafik gibi sahneler. Bilgisayarda ücretsiz kurulabilir.
+- [x] **Ses efektleri (005, v1.3.0):** Geçişlerde whoosh, büyük sayılarda bass vuruşu (kullanıcının Futbol promptunda isteniyor).
+- [x] **İstekteki renkler (005, v1.3.0):** "Neon yeşil, siyah, beyaz" gibi istekler şimdilik yalnız Konu ayarlarındaki renkten geliyor.
+- [x] **Ekranda veri kaynağı (005, v1.3.0):** Video sonunda "Kaynak: FIFA" gibi küçük yazı.
+- [ ] **3D sahne:** Dönen dünya küresi gibi sahneler (3D sütun grafik 005 ile geldi). Bilgisayarda ücretsiz kurulabilir.
 - [ ] **Codex yedek yazar:** Claude sınırı dolunca senaryoyu Codex'in yazması. Kullanıcı 004'te seçmedi.
+- [ ] **Pexels ve Pixabay gerçek denemesi:** Kullanıcı ücretsiz anahtarları sonra girecek (005). Girilince gerçek arama, seçim ve indirme denenecek.
+- [ ] **Openverse üyeliği:** Üyeliksiz günlük arama hakkı az ve çabuk doluyor. Ücretsiz kayıt anahtarı eklenirse arşiv fotoğrafı araması sürer. Pexels ve Pixabay girilince önemi azalır.

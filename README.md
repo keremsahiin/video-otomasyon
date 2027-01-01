@@ -10,7 +10,7 @@ Terminalden: `pnpm basla`
 
 ## İlk kurulum
 
-1. **Bağlantılar:** Claude setup token'ı girin ve Codex'in bağlı olduğuna bakın; değilse "Codex'e gir" ile ChatGPT hesabınızla girin. Stok görüntü için ücretsiz Pexels anahtarı ekleyin.
+1. **Bağlantılar:** Claude setup token'ı girin ve Codex'in bağlı olduğuna bakın; değilse "Codex'e gir" ile ChatGPT hesabınızla girin. Gerçek video ve fotoğraflar için ücretsiz [Pexels](https://www.pexels.com/api/) ve [Pixabay](https://pixabay.com/api/docs/) anahtarlarını ekleyin; en çok farkı bunlar yaratır.
 2. **Kanal ayarları:** Promptu, süreyi, günlük sayıyı ve sesi belirleyin.
 3. **Konular:** Soldaki "Yeni konu" ile bir konu açın (ör. Tarih). Kendi promptu, rengi, tasarımı ve sesi olabilir.
 4. **Konu sayfası:** "Ne üretelim?" kutusuna isteğinizi yazın. Kaliteyi beğenince "Günlük üretim"i açın.
@@ -34,14 +34,17 @@ Terminalden: `pnpm basla`
 
 ## İşleyiş
 
-istek → bölümlere ayırma → araştırma ve senaryo → doğruluk kontrolü → ses → fotoğraf, harita ve görseller → kurgu → son izleme → onay → paylaşım → istatistik
+istek → bölümlere ayırma → araştırma ve senaryo → doğruluk kontrolü → ses ve zaman planı → gerçek görüntü, harita ve çizimler → müzik, efekt ve kurgu → son izleme → onay → paylaşım → istatistik
 
 - Bir istek birden çok video istiyorsa bölümlere ayrılır ve hepsi aynı seride durur. Devam bölümü öncekileri bilir, tekrar etmez.
 - Günlük üretim, bu ayarı açık olan konular arasında sırayla döner.
-- Claude bitmiş videonun karelerine bakar, isteğinizle karşılaştırır. Eksik bulursa bir kez düzeltir; kalanı onay ekranında gösterir.
+- Her sahnenin arkasında gerçek video veya fotoğraf akar ve 2-3 saniyede bir değişir. Sıra: Pexels, Pixabay, Wikimedia, Openverse; hiçbiri uymazsa Codex çizer. Kullanılan görüntülerin sahipleri açıklamaya yazılır.
+- İstekteki süre, sahne saniyeleri ve renkler aynen uygulanır. Yapılamayacak istekler (telifli maç görüntüsü gibi) üretim bitmeden nedeniyle gösterilir.
+- Müzik ve ses efektleri bu bilgisayarda üretilir, telif doğurmaz. `data/muzik` klasörüne dosya koyarsanız onlar çalar.
+- Claude bitmiş videonun karelerine ve ölçümlere bakar, isteğinizle karşılaştırır. Eksik bulursa en çok 3 kez düzeltir ve en iyi hâli saklar; kalanı nedeniyle onay ekranında gösterir.
 - Yapay zeka sahnelerini Codex çizer, ChatGPT üyeliğinizin Codex hakkından düşer. Arka plan ve öndeki nesne ayrı çizilir; hareket bu bilgisayarda kurulur.
 - Codex hakkının %80'i dolunca (Bağlantılar'dan değişir) videolar Codex'siz üretilir. Ücretli bir servise kendiliğinden geçilmez.
-- Arşiv fotoğrafları ve haritalar anahtar istemez. Anahtarı girilmemiş görsel tarzı kullanılmaz.
+- Arşiv görüntüleri ve haritalar anahtar istemez, ama futbol gibi konularda az sonuç verir.
 - Üretim yarıda kalırsa kaldığı yerden sürer. "Şunu değiştir" yalnızca değişen sahnelerin sesini ve görselini yeniler.
 - Otomatik paylaşım açıkken bile kontrolde sorun çıkan video onay bekler.
 - Claude sınırı dolar veya internet kesilirse video beklemeye alınır, 30 dakika sonra yeniden denenir.
@@ -54,13 +57,13 @@ istek → bölümlere ayırma → araştırma ve senaryo → doğruluk kontrolü
 |---|---|
 | `pnpm video "konu"` | Tek video üretir (boşsa konuyu sistem seçer) |
 | `pnpm test` | Birim ve akış testleri |
-| `pnpm e2e` | Uçtan uca testler ve QA (yaklaşık 6 dakika, Chrome gerekir) |
+| `pnpm e2e` | Uçtan uca testler ve QA (yaklaşık 12 dakika, Chrome gerekir) |
 | `pnpm tipler` | Tip kontrolü |
 
 ## Klasörler
 
 - `src/pipeline` üretim adımları, `src/providers` yapay zeka servisleri, `src/publish` platformlar, `src/worker` zamanlama
-- `remotion` video tasarımı, `python/ses.py` yerel ses, `app` panel
+- `remotion` video tasarımı, `python` yerel ses ve müzik, `app` panel
 - `data` veritabanı, videolar, modeller, müzik, günlük yedekler
 
 ## Yedekten dönmek

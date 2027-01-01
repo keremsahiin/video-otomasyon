@@ -44,8 +44,9 @@ test("2. tek istek iki bölümlü seri açar; fotoğraf, harita, künye ve denet
   assert.deepEqual(JSON.parse(v.review).requirements.map((r: any) => r.ok), [true, true]);
   const calls = e.lines("cagrilar.jsonl").map((l) => JSON.parse(l));
   assert.ok(calls.some((c) => c.claude?.startsWith("title") && c.prompt.includes("KONUPROMPTU") && c.prompt.includes("- Sonda harita olsun")), "konu promptu ve şartlar senariste gider");
-  assert.ok(calls.some((c) => c.claude === "picks" && c.resim === 2), "adaylara gerçekten bakılır");
-  assert.ok(calls.some((c) => c.claude?.includes("defects") && c.resim === 4), "ilk kare ve üç sahne izlenir");
+  const looked = (k: string) => calls.filter((c) => c.claude?.includes(k)).map((c) => c.resim);
+  assert.ok(looked("picks").length && looked("picks").every((n) => n >= 2), `adaylara gerçekten bakılır: ${looked("picks")}`);
+  assert.ok(looked("defects").every((n) => n >= 4), `ilk kare ve her sahne izlenir: ${looked("defects")}`);
   await ready(b.id);
   assert.ok(e.lines("cagrilar.jsonl").map((l) => JSON.parse(l)).some((c) => c.claude?.startsWith("title") && c.prompt.includes("2. bölümü") && c.prompt.includes("Buradan çarşıya on dakikada")), "ikinci bölüm birinciyi bilir");
 });

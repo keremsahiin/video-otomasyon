@@ -4,7 +4,7 @@ import { parts, series, topic, topics, viewsOf } from "@/src/core/db";
 import { dropPart, nextPart, removeSeries, replan, saveSeries } from "../../actions-topics";
 import { ActionForm, Submit } from "../../client";
 import { label, n } from "../../lib";
-import { Badge, Crumbs, Long, PlanState, Progress, Tags } from "../../parts";
+import { Limits, Badge, Crumbs, Long, PlanState, Progress, Tags } from "../../parts";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -15,6 +15,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (<>
     <header className="head"><Crumbs items={[{ href: `/konu/${t.id}`, text: t.name }, { text: "Seri" }]} /><h1>{s.name}</h1><PlanState s={s} />
       {s.plan === "hazir" ? null : <ActionForm action={replan} className="row">{hidden}{s.error ? <Submit>Şimdi dene</Submit> : null}</ActionForm>}</header>
+    <Limits list={ps.flatMap((v) => v.limits)} />
     {ps.length ? <ol className="parts">{ps.map((v) => (
       <li key={v.id}>
         <Link className="mini" href={`/videolar/${v.id}`} aria-hidden tabIndex={-1} style={v.thumb ? { backgroundImage: `url(/api/dosya/${v.id}/kapak?s=${v.duration ?? 0})` } : undefined} />
