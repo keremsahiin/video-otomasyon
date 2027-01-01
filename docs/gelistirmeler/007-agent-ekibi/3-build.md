@@ -1,6 +1,6 @@
 # 007 Agent ekibi: Build
 
-Durum: sürüyor
+Durum: bitti (1 Ocak 2027)
 
 ## Yapılanlar
 | Plan maddesi | Sonuç | Dosyalar |
@@ -15,6 +15,7 @@ Durum: sürüyor
 | 8. Ayar | Kanal ayarlarında "Tam ekip çalışsın" | `app/kanal/page.tsx`, `app/actions.ts` |
 | 9. Panel | Taslak numarası ve "Ekip çalışması" bölümü | `app/parts.tsx`, `app/review.tsx` |
 | 10. Veritabanı | `videos.team`, `channels.team` | `src/core/db.ts` |
+| 12. Gerçek deneme | İki video üretildi; sonuçlar 4. aşama dosyasında | - |
 | 11. Testler | `ekip.test.ts`, `ekip.e2e.ts`, `ekip-tur.e2e.ts`; öteki e2e testleri kısa yolu sınar | `tests/` |
 
 ## Plandan sapmalar

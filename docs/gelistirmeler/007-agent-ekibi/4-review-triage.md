@@ -42,3 +42,18 @@ Ayrı veri kopyasında, gerçek Claude, Codex, Pixabay ve Wikimedia ile iki vide
 | Okuyan ses | M2, istekteki "tok erkek sesi"; ölçülen 85-97 Hz | M4 |
 
 Kalan eksikler onay ekranında nedeniyle görünür: 1. videoda Real Madrid sahnesindeki bayrak ve skorbord yazısı, 2. videoda kenardan kesilen ada çizimi. Ses dinlenerek değil, ölçümle denetlendi.
+
+## Tur 2
+### Çalıştırılan testler
+| Test | Sonuç |
+|---|---|
+| Birim testleri (`pnpm test`) | Geçti |
+| e2e, dört dosya aynı anda (`pnpm e2e`) | Kısa yolun bütün dosyaları geçti; `ekip-tur` 1, 2, 3 ve `ekip` 1, 2, 3, 3b kaldı |
+| Gerçek deneme verisiyle onay ve kanal ekranı | Taşma ve soluk yazı yok |
+
+### Bulgular
+| No | Önem | Bulgu | Yer | Triage kararı | Sonuç |
+|---|---|---|---|---|---|
+| 12 | Orta | "Ekip çalışması" gerçek videoda 38 yorumla çok uzun | `parts.tsx` | Düzelt | Her taslak tek satır, yorumlar tıklayınca açılır |
+| 13 | Düşük | Geri alınan taslaktan sonra kayıtta yanlış taslak numarası | `produce.ts` | Düzelt | İzlenen taslağın numarası ve geri dönüş yazılır |
+| 14 | Düşük | Dört taslaklı video, dört test birden koşarken testin 5 dakikasına sığmıyor; taklit toplantı çok kısa sürdüğü için ekranda yakalanamıyor | `ekip*.ts` | Düzelt | Testin bekleme süresi uzatıldı, 2. taslak yazısı denetleniyor |

@@ -10,7 +10,7 @@ Terminalden: `pnpm basla`
 
 ## İlk kurulum
 
-1. **Bağlantılar:** Claude setup token'ı girin ve Codex'in bağlı olduğuna bakın; değilse "Codex'e gir" ile ChatGPT hesabınızla girin. Gerçek video ve fotoğraflar için ücretsiz [Pexels](https://www.pexels.com/api/) ve [Pixabay](https://pixabay.com/api/docs/) anahtarlarını ekleyin; en çok farkı bunlar yaratır.
+1. **Bağlantılar:** Claude setup token'ı girin ve Codex'in bağlı olduğuna bakın; değilse "Codex'e gir" ile ChatGPT hesabınızla girin. Gerçek video ve fotoğraflar için ücretsiz [Pexels](https://www.pexels.com/api/) ve [Pixabay](https://pixabay.com/api/docs/) anahtarlarını ekleyin; en çok farkı bunlar yaratır. Pixabay tek başına yeter (Pexels 1 Ocak 2027'de yeni anahtar vermiyordu).
 2. **Kanal ayarları:** Promptu, süreyi, günlük sayıyı ve sesi belirleyin.
 3. **Konular:** Soldaki "Yeni konu" ile bir konu açın (ör. Tarih). Kendi promptu, rengi, tasarımı ve sesi olabilir.
 4. **Konu sayfası:** "Ne üretelim?" kutusuna isteğinizi yazın. Kaliteyi beğenince "Günlük üretim"i açın.

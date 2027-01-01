@@ -14,6 +14,17 @@ Numara `ana.özellik.düzeltme` biçimindedir. Her geliştirme tamamlanınca art
 
 Ayrıntı: [007](docs/gelistirmeler/007-agent-ekibi/).
 
+## 1.3.1 (1 Ocak 2027)
+
+- **Daha çok gerçek görüntü:** Genel sahnelerde 4 yerine 14 adaya bakılır. Gerçek Pixabay denemesinde boş kalan futbol sahneleri doldu.
+- **Gerçek çekim önce:** Pixabay'deki yapay zeka görselleri elenir; gerçek çekim varsa çizim ve 3D canlandırma seçilmez.
+- **Netlik:** Yatay videoların 1440 satırlık kopyası indirilir (60 MB altındaysa).
+- **Futbol araması:** Amerikan futbolu görüntüleri gelmesin diye "soccer" aranır.
+- **Son sahne:** Veri kaynağı yazısı artık alttaki başlığın üstüne binmez.
+- **Bağlantılar:** Pixabay'in tek başına yettiği, Pexels'in şu an yeni anahtar vermediği yazar.
+
+Ayrıntı: [006](docs/gelistirmeler/006-pixabay-gercek/).
+
 ## 1.3.0 (1 Ocak 2027)
 
 - **Gerçek görüntü:** Sayı, liste ve grafik sahnelerinin arkasında da telifsiz video veya fotoğraf akar, 2-3 saniyede bir değişir. Kaynaklar Pexels, Pixabay, Wikimedia ve Openverse; uygun kare yoksa Codex çizer.

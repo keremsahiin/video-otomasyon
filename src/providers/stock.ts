@@ -24,8 +24,8 @@ export const pexelsPhotos = remembered<Candidate>("px-p", async (q) => {
 const words = (url: string) => decodeURIComponent(String(url ?? "").split("/").filter(Boolean).at(-1) ?? "").replace(/-?\d+$/, "").replace(/-/g, " ");
 
 const pixabay = (p: string, q: string, o: Record<string, string>) => openJson(`https://pixabay.com/api/${p}?${new URLSearchParams({ key: secret("PIXABAY_API_KEY")!, q: q.slice(0, 100), safesearch: "true", per_page: "20", ...o })}`, 2);
-/** Yapay zeka ürünü olanlar gerçek görüntü sayılmaz; sitenin düşük kaliteli dediği sona kalır. */
-const real = (hits: any[]) => hits.filter((x) => !x.isAiGenerated).sort((a, b) => Number(Boolean(a.isLowQuality)) - Number(Boolean(b.isLowQuality)));
+/** Yapay zeka ürünü olanlar gerçek görüntü sayılmaz. `isLowQuality` işaretine bakılmaz: iyi kayıtların çoğunda da var, kareyi Claude değerlendirir. */
+const real = (hits: any[]) => hits.filter((x) => !x.isAiGenerated);
 export const pixabayVideos = remembered<Candidate>("pb-v", async (q) => {
   if (!secret("PIXABAY_API_KEY")) return [];
   const r = await pixabay("videos/", q, {});

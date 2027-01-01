@@ -9,7 +9,7 @@ import test from "node:test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "otomasyon-goruntu-birim-"));
 process.env.OTOMASYON_KOK = tmp; process.env.OTOMASYON_VERI = path.join(tmp, "data"); process.env.OTOMASYON_GIZLI = path.join(tmp, ".env");
 const { FPS, MAX_PACE, paceFor, schedule, shotCount, splitShots } = await import("../src/core/timing");
-const { shrink, textHeight } = await import("../src/core/wrap");
+const { footFor, shrink, textHeight } = await import("../src/core/wrap");
 const { countUp, numberWords } = await import("../src/core/count");
 const { arrange } = await import("../src/pipeline/footage");
 const { checkVideo } = await import("../src/pipeline/quality");
@@ -100,8 +100,8 @@ test("Pixabay'de yapay zeka görseli elenir, yatay videonun net ama aşırı bü
   setSecret("PIXABAY_API_KEY", "pb-gizli");
   globalThis.fetch = (async () => new Response(JSON.stringify({ hits: [hit(1, { isLowQuality: true }), hit(2, { isAiGenerated: true }), hit(3), hit(4, { videos: { large: size(3840, 2160, 200), medium: size(2560, 1440, 80), small: size(1920, 1080, 40) } })] }))) as any;
   try {
-    assert.deepEqual((await pixabayVideos("soccer")).map((c) => [c.id, c.url]), [["pb:v3", "1440"], ["pb:v4", "1080"], ["pb:v1", "1440"]]);
-    assert.deepEqual((await pixabayPhotos("soccer")).map((c) => c.id), ["pb:p3", "pb:p4", "pb:p1"]);
+    assert.deepEqual((await pixabayVideos("soccer")).map((c) => [c.id, c.url]), [["pb:v1", "1440"], ["pb:v3", "1440"], ["pb:v4", "1080"]]);
+    assert.deepEqual((await pixabayPhotos("soccer")).map((c) => c.id), ["pb:p1", "pb:p3", "pb:p4"]);
   } finally { globalThis.fetch = before; }
 });
 
@@ -120,6 +120,11 @@ test("uzun maddeler ayrılan yere sığana kadar küçülür, kısa maddeler kü
   const long = rows(["Dallas Stadyumu", "MetLife Stadyumu", "Azteca Stadyumu", "Atlanta Stadyumu"]), k = shrink(700, long);
   assert.ok(k < 1 && k >= 0.55 && long(k) <= 700, `oran ${k}`);
   assert.equal(Math.round(textHeight("kısa", 100, 800)), 110); assert.equal(Math.round(textHeight("iki kelime daha var burada", 100, 400)), 550);
+});
+
+test("kaynak yazısı varken ekran yazısı onun üstünde biter", () => {
+  assert.equal(footFor(""), 640); assert.ok(footFor("Kaynak: FIFA") >= 604 + 37);
+  assert.ok(footFor("UEFA 2025/26 Season Statistics, Highlight Communications AG Q2 2026 Report") >= 604 + 74 + 20, "iki satırlık kaynak");
 });
 
 test("arşiv yazı tipinde ş, s ile ayrı çengelden kurulmaz", () => {

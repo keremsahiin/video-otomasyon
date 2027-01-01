@@ -7,7 +7,7 @@ import {
 } from "remotion";
 import { countUp, numberWords } from "../src/core/count";
 import { FPS, chartOf } from "../src/core/timing";
-import { shrink, textHeight } from "../src/core/wrap";
+import { SOURCE, footFor, shrink, textHeight } from "../src/core/wrap";
 import type { Clip, Palette, Theme, TimedScene } from "../src/core/types";
 import { Living } from "./Living";
 import { LOOKS, lum, mix, readable, surface, textOn, type Look, type Surface } from "./look";
@@ -22,8 +22,8 @@ const out = { ...clamp, easing: Easing.out(Easing.cubic) };
 /** Platform düğmeleri sağda ve altta yer kaplar; yazılar bu alanın dışında kalır. */
 const SAFE = { left: 80, right: 130 };
 /** `over`: yazı gerçek görüntünün üstünde duruyor. */
-type FullLook = Look & { theme: Theme; mute: boolean; over?: boolean; /** İstekte sayılar için söylenen renk; bütün rakamlar bu renkte olur. */ num?: string };
-const LookContext = React.createContext<FullLook>({ ...LOOKS.enerjik, theme: "enerjik", mute: false });
+type FullLook = Look & { theme: Theme; mute: boolean; over?: boolean; /** Ekran yazısının en alt çizgisi; altında altyazı ve kaynak durur. */ foot: number; /** İstekte sayılar için söylenen renk; bütün rakamlar bu renkte olur. */ num?: string };
+const LookContext = React.createContext<FullLook>({ ...LOOKS.enerjik, theme: "enerjik", mute: false, foot: 640 });
 const useLook = () => React.useContext(LookContext);
 
 const usePop = (delay = 0, damping = 15) => {
@@ -105,11 +105,12 @@ const Count: React.FC<{ text: string; delay?: number }> = ({ text, delay = 0 }) 
   return <span style={{ fontVariantNumeric: "tabular-nums" }}>{countUp(text, p)}</span>;
 };
 /** Yazı alanının yüksekliği; altı altyazıya aittir. */
-const ROOM = 1010;
+const ROOM = 1010, TOP = 260;
+const useRoom = () => Math.min(ROOM, 1920 - TOP - useLook().foot);
 /** Başlık ve satırların arkasındaki levha düşünce maddelere kalan yer. */
-const roomUnder = (title: string, size: number) => ROOM - 48 - 68 - (title ? textHeight(title, fit(title, size, 870), 870, 1.05) : 0);
+const roomUnder = (room: number, title: string, size: number) => room - 48 - 68 - (title ? textHeight(title, fit(title, size, 870), 870, 1.05) : 0);
 const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div style={{ textShadow: useLook().over ? "0 4px 26px rgba(0,0,0,.75)" : undefined, position: "absolute", left: SAFE.left, right: SAFE.right, top: 260, height: ROOM, display: "flex", flexDirection: "column", justifyContent: "center", gap: 48, fontFamily: useLook().font }}>{children}</div>
+  <div style={{ textShadow: useLook().over ? "0 4px 26px rgba(0,0,0,.75)" : undefined, position: "absolute", left: SAFE.left, right: SAFE.right, top: TOP, height: useRoom(), display: "flex", flexDirection: "column", justifyContent: "center", gap: 48, fontFamily: useLook().font }}>{children}</div>
 );
 /** İstekte sayı rengi söylendiyse yazının içindeki rakamlar o renkte olur. */
 const Tinted: React.FC<{ text: string }> = ({ text }) => {
@@ -157,7 +158,7 @@ const usePlate = (): React.CSSProperties => { const look = useLook(), p = usePop
 const List: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
   const reveal = useReveal(s.items.length, s), plate = usePlate(), side = (it: TimedScene["items"][number]) => Boolean(it.display && it.display !== it.label);
   const size = (it: TimedScene["items"][number], k: number) => fit(it.label, 84 * k, side(it) ? 520 : 870);
-  const k = shrink(roomUnder(s.headline, 116), (x) => s.items.reduce((n, it) => n + 30 * x + textHeight(it.label, size(it, x), side(it) ? 500 : 860), 34 * x * (s.items.length - 1)));
+  const k = shrink(roomUnder(useRoom(), s.headline, 116), (x) => s.items.reduce((n, it) => n + 30 * x + textHeight(it.label, size(it, x), side(it) ? 500 : 860), 34 * x * (s.items.length - 1)));
   return (
     <Stage>
       <Heading text={s.headline} color={mark} size={116} />
@@ -276,7 +277,7 @@ const Timeline: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, i
   const plate = usePlate();
   const grow = interpolate(f, [4, Math.max(20, s.duration * FPS * 0.62)], [0, 1], clamp);
   const dense = s.items.length > 3, [big, small, gap] = dense ? [72, 48, 30] : [96, 60, 48];
-  const k = shrink(roomUnder(s.headline, dense ? 84 : 100), (x) => s.items.reduce((n, it) => n + textHeight(it.display, fit(it.display, big * x, 780), 780, 1) + 8 + textHeight(it.label, fit(it.label, small * x, 780), 780, 1.15), gap * x * (s.items.length - 1)));
+  const k = shrink(roomUnder(useRoom(), s.headline, dense ? 84 : 100), (x) => s.items.reduce((n, it) => n + textHeight(it.display, fit(it.display, big * x, 780), 780, 1) + 8 + textHeight(it.label, fit(it.label, small * x, 780), 780, 1.15), gap * x * (s.items.length - 1)));
   return (
     <Stage>
       <Heading text={s.headline} color={ink} size={dense ? 84 : 100} />
@@ -398,7 +399,7 @@ const Clips: React.FC<{ s: TimedScene; index: number; frames: number; dim: boole
 const Title: React.FC<{ s: TimedScene }> = ({ s }) => {
   const look = useLook(), head = usePop(4), framed = Boolean(s.clips?.[0]?.framed);
   return s.headline ? (
-    <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, ...(framed ? { top: 200, height: 220, display: "flex", alignItems: "flex-end" } : s.title_low ? { bottom: 640 } : { top: 270 }), fontFamily: look.font, fontWeight: look.weight - 20, fontSize: fit(s.headline, framed ? 84 : 96, 860), lineHeight: 1.05, letterSpacing: look.spacing, color: "#fff", textShadow: "0 4px 30px rgba(0,0,0,.55)", opacity: head, transform: `translateY(${(1 - head) * 30}px)` }}><Count text={s.headline} /></div>
+    <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, ...(framed ? { top: 200, height: 220, display: "flex", alignItems: "flex-end" } : s.title_low ? { bottom: look.foot } : { top: 270 }), fontFamily: look.font, fontWeight: look.weight - 20, fontSize: fit(s.headline, framed ? 84 : 96, 860), lineHeight: 1.05, letterSpacing: look.spacing, color: "#fff", textShadow: "0 4px 30px rgba(0,0,0,.55)", opacity: head, transform: `translateY(${(1 - head) * 30}px)` }}><Count text={s.headline} /></div>
   ) : null;
 };
 const Drawn: React.FC<{ s: TimedScene; index: number; frames: number }> = ({ s, index, frames }) => {
@@ -414,15 +415,15 @@ const Drawn: React.FC<{ s: TimedScene; index: number; frames: number }> = ({ s, 
 /** İlk karede okunur: izleyici kaydırmadan önce videonun ne dediğini görür. */
 const Hook: React.FC<{ text: string; accent: string; low?: boolean }> = ({ text, accent, low }) => {
   const f = useCurrentFrame();
-  const scale = interpolate(f, [0, 8], [1.08, 1], out);
-  return <AbsoluteFill style={{ transform: `scale(${scale})`, transformOrigin: low ? "80px 1280px" : "80px 300px" }}><Strip text={text} accent={accent} size={fit(text, low ? 112 : 128, 800)} {...(low ? { bottom: 640 } : { top: 300 })} /></AbsoluteFill>;
+  const scale = interpolate(f, [0, 8], [1.08, 1], out), { foot } = useLook();
+  return <AbsoluteFill style={{ transform: `scale(${scale})`, transformOrigin: low ? "80px 1280px" : "80px 300px" }}><Strip text={text} accent={accent} size={fit(text, low ? 112 : 128, 800)} {...(low ? { bottom: foot } : { top: 300 })} /></AbsoluteFill>;
 };
 
 const IMAGES: TimedScene["visual"][] = ["foto", "stok", "gorsel", "harita"];
 const GRAPHICS = { buyuk_sayi: BigNumber, liste: List, karsilastirma: Versus, cubuk_grafik: Bars, zaman: Timeline, vurgu: Emphasis, harita: Emphasis, foto: Emphasis, stok: Emphasis, gorsel: Emphasis };
 const SceneView: React.FC<{ s: TimedScene; index: number; frames: number; accent: string; palette: Palette | null; hook: string; seed: number; source: string }> = ({ s, index, frames, accent, palette, hook, seed, source }) => {
   const f = useCurrentFrame();
-  const look = useLook();
+  const look = { ...useLook(), foot: footFor(source) };
   const sf = surface(look.theme, accent, index, palette), clips = Boolean(s.clips?.length);
   const picture = IMAGES.includes(s.visual);
   const showHook = Boolean(index === 0 && hook && (picture || s.visual === "vurgu"));
@@ -437,13 +438,13 @@ const SceneView: React.FC<{ s: TimedScene; index: number; frames: number; accent
     solma: { opacity: e },
   }[kind];
   return (
-    <AbsoluteFill style={move}>
+    <LookContext.Provider value={look}><AbsoluteFill style={move}>
       {s.map ? <RouteMap s={s} frames={frames} accent={accent} hook={showHook} /> : s.visual === "gorsel" && s.asset ? <Drawn s={s} index={index} frames={frames} />
         : clips ? <Clips s={s} index={index} frames={frames} dim={!picture} /> : <Backdrop s={sf} accent={accent} index={index} />}
       {s.map || showHook ? null : picture ? <Title s={s} /> : <LookContext.Provider value={{ ...look, over: clips, num: palette?.number ? mark : undefined }}>{React.createElement(GRAPHICS[s.visual], { s, ink, mark })}</LookContext.Provider>}
       {showHook ? <Hook text={hook} accent={accent} low={s.title_low} /> : null}
-      {source ? <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, bottom: 604, textAlign: "center", lineHeight: 1.2, textWrap: "balance", fontFamily: "'Instrument Sans Variable', sans-serif", fontWeight: 600, fontSize: 31, color: clips || picture ? "#fff" : sf.ink, textShadow: clips || picture ? "0 2px 12px #000" : undefined, opacity: interpolate(f, [8, 18], [0, 1], clamp) }}>{source}</div> : null}
-    </AbsoluteFill>
+      {source ? <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, bottom: SOURCE.bottom, textAlign: "center", lineHeight: SOURCE.line, textWrap: "balance", fontFamily: "'Instrument Sans Variable', sans-serif", fontWeight: 600, fontSize: SOURCE.size, color: clips || picture ? "#fff" : sf.ink, textShadow: clips || picture ? "0 2px 12px #000" : undefined, opacity: interpolate(f, [8, 18], [0, 1], clamp) }}>{source}</div> : null}
+    </AbsoluteFill></LookContext.Provider>
   );
 };
 
@@ -451,7 +452,7 @@ export const Short: React.FC<ShortProps> = ({ scenes, hook, accent: own, theme, 
   const { durationInFrames } = useVideoConfig();
   const f = useCurrentFrame();
   const accent = palette?.accent ?? palette?.number ?? own, ground = palette?.background;
-  const look = React.useMemo(() => ({ ...LOOKS[theme], theme, mute: Boolean(palette?.mute), ...(ground && lum(ground) < 0.06 ? { dark: ground } : {}) }), [theme, palette?.mute, ground]);
+  const look = React.useMemo(() => ({ ...LOOKS[theme], theme, foot: 640, mute: Boolean(palette?.mute), ...(ground && lum(ground) < 0.06 ? { dark: ground } : {}) }), [theme, palette?.mute, ground]);
   return (
     <LookContext.Provider value={look}>
       <AbsoluteFill style={{ background: look.dark }}>
