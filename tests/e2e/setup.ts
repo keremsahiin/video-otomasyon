@@ -20,7 +20,7 @@ export async function setup(name: string, o: { team?: boolean } = {}) {
   fs.mkdirSync(path.join(dir, "codex")); fs.writeFileSync(path.join(dir, "codex/auth.json"), "{}");
   const env = {
     ...process.env, OTOMASYON_KOK: ROOT, OTOMASYON_VERI: data, OTOMASYON_GIZLI: path.join(dir, ".env"), OTOMASYON_DIST: ".next-test",
-    OTOMASYON_LAUNCHAGENTS: path.join(dir, "agents"), OTOMASYON_OSASCRIPT: path.join(dir, "osa.sh"), E2E_DIR: dir, CODEX_HOME: path.join(dir, "codex"), OTOMASYON_CODEX: path.join(ROOT, "tests/e2e/codex.mjs"), ANTHROPIC_API_KEY: "sk-kullanilmamali",
+    E2E_DIR: dir, CODEX_HOME: path.join(dir, "codex"), OTOMASYON_CODEX: path.join(ROOT, "tests/e2e/codex.mjs"), ANTHROPIC_API_KEY: "sk-kullanilmamali",
   };
   // Panel önceden derlenir (`pnpm e2e`); test dosyaları aynı anda, ayrı kapılarda koşar.
   const PORT = await new Promise<number>((r) => { const s = http.createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => r(p)); }); });
@@ -32,6 +32,10 @@ export async function setup(name: string, o: { team?: boolean } = {}) {
   const stop = (p: ChildProcess | null, sig: NodeJS.Signals = "SIGTERM") => new Promise<void>((r) => { if (!p || p.exitCode !== null || p.signalCode) return r(); p.once("exit", () => r()); p.kill(sig); setTimeout(() => p.kill("SIGKILL"), 1500).unref(); });
   const startWorker = () => { worker = spawn(process.execPath, ["--import", "tsx", "--import", path.join(ROOT, "tests/e2e/mock.mjs"), path.join(ROOT, "src/worker/index.ts")], { cwd: ROOT, env, stdio: ["ignore", log, log] }); return worker; };
   await startPanel();
+  // Bildirimleri gerçek Mac yardımcısı panelden alır; yalnız Mac komutları taklittir.
+  fs.copyFileSync(path.join(ROOT, "mac/yardimci.sh"), path.join(dir, "yardimci.sh"));
+  const tool = (name: string, rest: string) => { const f = path.join(dir, `${name}.sh`); fs.writeFileSync(f, `#!/bin/sh\necho "$*" >> "${dir}/${name}.txt"\n${rest}\n`, { mode: 0o755 }); return f; };
+  const helper = spawn("/bin/zsh", ["-f", path.join(dir, "yardimci.sh")], { stdio: "ignore", env: { ...process.env, OTOMASYON_PANEL: BASE, OTOMASYON_ARA: "1", OTOMASYON_OSASCRIPT: path.join(dir, "osa.sh"), OTOMASYON_CAFFEINATE: tool("uyanik", "exec sleep 600"), OTOMASYON_OPEN: tool("ac", "") } });
   const db = new DatabaseSync(path.join(data, "otomasyon.db"));
   db.exec("PRAGMA busy_timeout = 5000");
   // Tam ekip kendi testinde (ekip) sınanır; ötekiler kısa yolu sınar.
@@ -73,6 +77,6 @@ export async function setup(name: string, o: { team?: boolean } = {}) {
     lines: (f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8").trim().split("\n").filter(Boolean) : []),
     toast: (text: string | RegExp) => page.locator(".toast", { hasText: text }).waitFor(),
     alert: (text: string | RegExp) => page.locator(".error", { hasText: text }).first().waitFor(),
-    async close() { await browser.close(); await stop(worker); await stop(panel); service.close(); db.close(); if (!process.env.E2E_SAKLA) fs.rmSync(dir, { recursive: true }); },
+    async close() { await browser.close(); await stop(helper); await stop(worker); await stop(panel); service.close(); db.close(); if (!process.env.E2E_SAKLA) fs.rmSync(dir, { recursive: true }); },
   };
 }

@@ -5,7 +5,9 @@ import { allSeries, channels, tagCounts, topics } from "@/src/core/db";
 import type { Video } from "@/src/core/types";
 import { organizeVideo } from "./actions-topics";
 import { rejectVideo, restoreVideo, retryVideo, reviewVideo, reviseVideo } from "./actions";
+import Link from "next/link";
 import { ActionForm, Submit } from "./client";
+import { Hold, runCount } from "./crew";
 import { label } from "./lib";
 import { Checks, Crew, Limits, Long, Place } from "./parts";
 
@@ -17,7 +19,7 @@ const version = (v: Video) => { try { return Math.round(fs.statSync(path.join(VI
 export function Review({ v }: { v: Video }) {
   const all = channels();
   const open = v.status === "onay_bekliyor";
-  const busy = v.status === "uretiliyor" || v.status === "sirada";
+  const busy = ["uretiliyor", "sirada", "plan_bekliyor", "durduruldu"].includes(v.status);
   const serious = v.notes.some((x) => x.startsWith("DOĞRULUK") || x.includes("SORUN:"));
   const hidden = <input type="hidden" name="id" value={v.id} />;
   return (
@@ -53,11 +55,13 @@ export function Review({ v }: { v: Video }) {
           </ActionForm>
         ) : null}
         <div className="row">
-          {open || v.status === "hata" || v.status === "sirada" ? <ActionForm action={rejectVideo}>{hidden}<Submit confirm="Eminim, reddet">Reddet</Submit></ActionForm> : null}
+          <Hold v={v} />
+          {open || ["hata", "sirada", "durduruldu", "plan_bekliyor"].includes(v.status) ? <ActionForm action={rejectVideo}>{hidden}<Submit confirm="Eminim, reddet">Reddet</Submit></ActionForm> : null}
           {v.status === "hata" ? <ActionForm action={retryVideo}>{hidden}<Submit className="main">Tekrar dene</Submit></ActionForm> : null}
           {v.status === "sirada" && v.error ? <ActionForm action={retryVideo}>{hidden}<Submit>Şimdi dene</Submit></ActionForm> : null}
           {v.status === "reddedildi" ? <ActionForm action={restoreVideo}>{hidden}<Submit>Reddi geri al</Submit></ActionForm> : null}
         </div>
+        <p style={{ margin: 0 }}><Link href={`/videolar/${v.id}/ekip`}>{v.status === "plan_bekliyor" ? "Ekibin planını oku ve onayla" : busy ? "Ekibi izle" : `Ekip geçmişi${runCount(v.id) ? ` (${runCount(v.id)} iş)` : ""}`}</Link></p>
         <Crew v={v} />
         <Organize v={v} />
         {v.script?.sources.length ? (

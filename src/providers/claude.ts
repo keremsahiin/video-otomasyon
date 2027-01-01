@@ -6,6 +6,7 @@ import { secret } from "../core/secrets";
 import { setting } from "../core/db";
 import { DATA } from "../core/paths";
 import { TemporaryError, temporaryReason } from "../core/errors";
+import { type Job, type Work, checkpoint, work } from "../core/trace";
 
 /** Metin veya bakılacak bir jpg dosyası. */
 export type Part = { text: string } | { image: string };
@@ -22,13 +23,23 @@ async function* message(parts: Part[]) {
 export const AT_ONCE = 4;
 let busy = 0;
 const line: (() => void)[] = [];
-interface Ask<T> { schema: z.ZodType<T>; system: string; prompt: string | Part[]; web?: boolean; effort?: "low" | "medium" | "high" }
+interface Ask<T> extends Omit<Job<T>, "claude"> { schema: z.ZodType<T>; system: string; prompt: string | Part[]; web?: boolean; effort?: "low" | "medium" | "high" }
 export async function askClaude<T>(o: Ask<T>): Promise<T> {
-  if (busy >= AT_ONCE) await new Promise<void>((r) => line.push(r)); else busy++;
-  // Sıradaki varsa yer ona geçer, sayı değişmez.
-  try { return await session(o); } finally { const next = line.shift(); if (next) next(); else busy--; }
+  return work({ ...o, claude: true }, async (w) => {
+    if (busy >= AT_ONCE) await new Promise<void>((r) => line.push(r)); else busy++;
+    // Sıradaki varsa yer ona geçer, sayı değişmez.
+    try { checkpoint(); w.start(); return await session(o, w); } finally { const next = line.shift(); if (next) next(); else busy--; }
+  });
 }
-async function session<T>(o: Ask<T>): Promise<T> {
+/** Agent'ın o an ne yaptığı, oturumdan gelen iletilerden okunur. */
+function doing(b: { type: string; name?: string; input?: any }): string | null {
+  if (b.type === "thinking") return "Düşünüyor";
+  if (b.type !== "tool_use") return null;
+  if (b.name === "WebSearch") return `Web'de arıyor: ${b.input?.query ?? ""}`;
+  if (b.name !== "WebFetch") return "Yanıtını yazıyor";
+  try { return `Okuyor: ${new URL(b.input.url).hostname.replace(/^www\./, "")}`; } catch { return "Sayfa okuyor"; }
+}
+async function session<T>(o: Ask<T>, w: Work): Promise<T> {
   const token = secret("CLAUDE_CODE_OAUTH_TOKEN");
   const env: Record<string, string | undefined> = { ...process.env };
   // Ortamda API anahtarı varsa abonelik yerine ondan ücret kesilir; bilerek çıkarıyoruz.
@@ -38,7 +49,11 @@ async function session<T>(o: Ask<T>): Promise<T> {
   const cwd = path.join(DATA, "claude");
   fs.mkdirSync(cwd, { recursive: true });
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 12 * 60_000);
+  const timer = setTimeout(() => ac.abort(), 12 * 60_000), cut = () => ac.abort();
+  if (w.signal?.aborted) cut(); else w.signal?.addEventListener("abort", cut, { once: true });
+  const system = o.system + (w.again ? `\n\nKanal sahibi bu işi yarıda kesip yeniden yaptırıyor. Sözü önceliklidir: ${w.again}` : "");
+  const steps: string[] = [], kept = { system, prompt: typeof o.prompt === "string" ? o.prompt : o.prompt.map((p) => ("text" in p ? p.text : "[kare]")).join("\n"), steps };
+  w.keep(kept);
   // Yalnızca web araçları açık: internetten okunan bir metin dosyalara veya komutlara erişemez.
   const tools = o.web ? ["WebSearch", "WebFetch"] : [];
   try {
@@ -48,13 +63,18 @@ async function session<T>(o: Ask<T>): Promise<T> {
         abortController: ac, cwd, env, tools, allowedTools: tools,
         model: setting("claude_model") || "claude-opus-5-6",
         effort: o.effort ?? "medium",
-        systemPrompt: o.system, settingSources: [], strictMcpConfig: true, persistSession: false,
+        systemPrompt: system, settingSources: [], strictMcpConfig: true, persistSession: false,
         permissionMode: "dontAsk", maxTurns: o.web ? 40 : 6,
         outputFormat: { type: "json_schema", schema: z.toJSONSchema(o.schema, { target: "draft-7" }) as Record<string, unknown> },
       },
     })) {
+      if (m.type === "assistant") for (const b of m.message.content) { const text = doing(b); if (text) { w.act(text); if (b.type === "tool_use" && /^Web|^Ok/.test(text)) steps.push(text); } }
       if (m.type !== "result") continue;
-      if (m.subtype === "success" && !m.is_error && m.structured_output) return o.schema.parse(m.structured_output);
+      if (m.subtype === "success" && !m.is_error && m.structured_output) {
+        const answer = o.schema.parse(m.structured_output);
+        w.keep({ ...kept, output: JSON.stringify(answer, null, 2) });
+        return answer;
+      }
       const detail = m.subtype === "success" ? m.result : `${m.subtype} ${m.errors?.join(" ") ?? ""}`;
       throw new Error(`Claude yanıtı alınamadı: ${detail.slice(0, 300)}`);
     }
@@ -67,5 +87,6 @@ async function session<T>(o: Ask<T>): Promise<T> {
     throw e;
   } finally {
     clearTimeout(timer);
+    w.signal?.removeEventListener("abort", cut);
   }
 }

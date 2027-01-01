@@ -19,7 +19,7 @@ function dailyGain() {
 }
 
 export default function Home() {
-  const active = videos(["uretiliyor", "sirada"]).reverse().sort((a, b) => Number(b.status === "uretiliyor") - Number(a.status === "uretiliyor")), failed = videos("hata");
+  const active = videos(["uretiliyor", "sirada", "plan_bekliyor", "durduruldu"]).reverse().sort((a, b) => Number(b.status === "uretiliyor") - Number(a.status === "uretiliyor")), failed = videos("hata");
   const planning = allSeries().filter((s) => s.plan !== "hazir");
   const count = (sql: string, ...a: string[]) => (db().prepare(`SELECT count(*) n FROM ${sql}`).get(...a) as { n: number }).n;
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
@@ -43,7 +43,7 @@ export default function Home() {
       {active.length || planning.length ? (<><h2>Üretim</h2><div className="table"><table><tbody>
         {planning.map((s) => <tr key={`s${s.id}`}><td><Link href={`/seri/${s.id}`}>{s.name}</Link></td><td><PlanState s={s} /></td></tr>)}
         {active.slice(0, 12).map((v) => (
-          <tr key={v.id}><td><Place v={v} /><Link href={`/videolar/${v.id}`}>{label(v)}</Link>{v.error ? <div className="small soft">{v.error}</div> : null}</td>
+          <tr key={v.id}><td><Place v={v} /><Link href={`/videolar/${v.id}`}>{label(v)}</Link>{v.error ? <div className="small soft">{v.error}</div> : null}{v.status === "sirada" ? null : <div className="small"><Link href={`/videolar/${v.id}/ekip`}>{v.status === "plan_bekliyor" ? "Planı oku" : "Ekibi izle"}</Link></div>}</td>
             <td style={{ width: 260 }}><Progress v={v} /></td></tr>
         ))}
       </tbody></table></div>{active.length > 12 ? <p className="small soft" style={{ marginTop: 8 }}>Sırada {n(active.length - 12)} video daha var. <Link href="/videolar?durum=sirada">Hepsini gör</Link></p> : null}</>) : null}

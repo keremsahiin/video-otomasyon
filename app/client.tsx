@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, useTransition } from "react";
 import type { Result } from "./act";
+import { length } from "./lib";
 
 /** `also`: aynı başlığın altında sayılan başka adresler (konunun serileri). */
 export function NavLink({ href, also = [], children }: { href: string; also?: string[]; children: React.ReactNode }) {
@@ -24,7 +25,7 @@ export function Live() {
     }, 5000);
     return () => clearInterval(t);
   }, [r]);
-  return off ? <div role="alert" className="offline">Panel kapalı. Baslat.command ile yeniden açın; bu sayfa kendiliğinden devam eder.</div> : null;
+  return off ? <div role="alert" className="offline">Panel kapalı. Docker'da video-otomasyon grubunu başlatın veya Baslat.command dosyasını açın; bu sayfa kendiliğinden devam eder.</div> : null;
 }
 
 /** Dar ekranda menü kapalı başlar, sayfa değişince kapanır. */
@@ -36,6 +37,22 @@ export function Menu({ children }: { children: React.ReactNode }) {
 }
 /** Seçim değişince süzgeç kendiliğinden uygulanır. */
 export const AutoSelect = (props: React.ComponentProps<"select">) => <select {...props} onChange={(e) => e.currentTarget.form?.requestSubmit()} />;
+
+/** Süren işin kaç saniyedir sürdüğü. Sunucuyla tarayıcının saati ayrı okunur; ilk çizimde boş bırakılır. */
+export function Since({ at }: { at: string }) {
+  const [t, setT] = useState<number | null>(null);
+  useEffect(() => { const go = () => setT(Date.now()); go(); const i = setInterval(go, 1000); return () => clearInterval(i); }, []);
+  return <span>{t ? length((t - new Date(at).getTime()) / 1000) : ""}</span>;
+}
+/** Agent'a giden ve ondan gelen tam metin; uzun olduğu için yalnız açılınca istenir. */
+export function FullText({ run, done }: { run: number; done: boolean }) {
+  const [d, setD] = useState<{ system?: string; prompt?: string; output?: string; steps?: string[] } | "yok" | null>(null);
+  const load = () => void fetch(`/api/is/${run}`).then(async (r) => setD(r.ok ? await r.json() : "yok"), () => setD("yok"));
+  const part = (title: string, text?: string) => (text ? <><b>{title}</b><pre className="raw" tabIndex={0}>{text}</pre></> : null);
+  return <details className="ask" onToggle={(e) => { if (e.currentTarget.open && (d === null || !done)) load(); }}><summary>Tam metni göster</summary>
+    {d === null ? <p className="soft">Yükleniyor…</p> : d === "yok" ? <p className="soft">Tam metin saklanmamış. Eski dosyalar 30 gün sonra silinir.</p>
+      : <div style={{ marginTop: 8 }}>{part("Baktığı yerler", d.steps?.join("\n"))}{part("Görevi", d.system)}{part("Ona verilen", d.prompt)}{part("Yanıtı", d.output)}</div>}</details>;
+}
 
 const TOAST = "panel-mesaji";
 /** Onaylanan video listeden kalkınca formu da kalkar; mesaj bu yüzden sayfanın kendisinde durur. */

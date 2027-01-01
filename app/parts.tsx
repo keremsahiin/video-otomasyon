@@ -21,6 +21,7 @@ export function Place({ v }: { v: Video }) {
 }
 
 export function Progress({ v }: { v: Video }) {
+  if (v.status === "durduruldu" || v.status === "plan_bekliyor") return <Badge v={v} />;
   if (v.status !== "uretiliyor") return <span className="soft">{v.error ? "Bekliyor" : "Sırada"}</span>;
   const team = channel(v.channel_id).team, steps: readonly Step[] = team ? STEPS : STEPS.filter((s) => s !== "toplanti" && s !== "inceleme"), at = v.step ? steps.indexOf(v.step) : -1;
   // Ekip yorumları işledikçe aynı adımlardan yeniden geçilir; kaçıncı taslak olduğu adımın önünde yazar.

@@ -21,7 +21,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <Link className="mini" href={`/videolar/${v.id}`} aria-hidden tabIndex={-1} style={v.thumb ? { backgroundImage: `url(/api/dosya/${v.id}/kapak?s=${v.duration ?? 0})` } : undefined} />
         <div className="grow"><span className="soft small">Bölüm {v.part}</span><h3><Link href={`/videolar/${v.id}`}>{label(v)}</Link></h3><span className="row tight"><Badge v={v} />{views.get(v.id) ? <span className="small soft">{n(views.get(v.id)!)} izlenme</span> : null}<Tags list={v.tags} /></span>
           {v.status === "uretiliyor" ? <Progress v={v} /> : v.error ? <p className="small bad" style={{ margin: "4px 0 0" }}>{v.error}</p> : null}</div>
-        {(v.status === "sirada" || v.status === "hata") && !v.file ? <ActionForm action={dropPart}><input type="hidden" name="id" value={v.id} /><Submit confirm="Eminim, çıkar">Çıkar</Submit></ActionForm> : null}
+        {["sirada", "hata", "durduruldu", "plan_bekliyor"].includes(v.status) && !v.file ? <ActionForm action={dropPart}><input type="hidden" name="id" value={v.id} /><Submit confirm="Eminim, çıkar">Çıkar</Submit></ActionForm> : null}
       </li>))}</ol> : null}
     {s.plan === "hazir" ? <ActionForm action={nextPart} className="panel form" id="devam" reset>{hidden}
       <label>Devam bölümü<textarea name="wish" placeholder="Bu bölümde ne anlatılsın? Boş bırakırsanız serinin doğal devamını sistem seçer." /></label>

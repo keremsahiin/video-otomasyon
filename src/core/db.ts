@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
-import { BACKUPS, DATA } from "./paths";
+import { BACKUPS, DB_DIR } from "./paths";
 import { STYLES } from "./types";
 import type { Channel, Given, Limit, Palette, Platform, Post, Profile, Script, Series, Service, Step, Topic, Video, VideoStatus } from "./types";
 
@@ -52,7 +52,7 @@ function toTopics(d: DatabaseSync) {
 export function db(): DatabaseSync {
   const until = Date.now() + 20_000;
   while (!_db) {
-    const d = new DatabaseSync(path.join(DATA, "otomasyon.db"), { timeout: 5000 });
+    const d = new DatabaseSync(path.join(DB_DIR, "otomasyon.db"), { timeout: 5000 });
     try { prepare(d); _db = d; } catch (e) {
       d.close();
       if (((e as { errcode?: number }).errcode ?? 0) % 256 !== 5 || Date.now() > until) throw e;
@@ -105,6 +105,17 @@ function prepare(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS log (
       id INTEGER PRIMARY KEY, at TEXT NOT NULL, level TEXT NOT NULL, video_id INTEGER, message TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS agent_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, video_id INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE, round INTEGER NOT NULL DEFAULT 0, draft INTEGER NOT NULL DEFAULT 1,
+      agent TEXT NOT NULL, task TEXT NOT NULL, status TEXT NOT NULL, activity TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT '',
+      claude INTEGER NOT NULL DEFAULT 0, again INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL, started_at TEXT, ended_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS agent_runs_video ON agent_runs(video_id, id);
+    CREATE TABLE IF NOT EXISTS agent_notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, video_id INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE, agent TEXT NOT NULL,
+      scene INTEGER NOT NULL DEFAULT 0, text TEXT NOT NULL, at TEXT NOT NULL, used_at TEXT, run_id INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS notices (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS services (
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL, base_url TEXT NOT NULL, model TEXT NOT NULL
@@ -127,6 +138,8 @@ function prepare(d: DatabaseSync) {
   addColumn("videos", "limits", "TEXT NOT NULL DEFAULT '[]'");
   addColumn("videos", "team", "TEXT");
   addColumn("channels", "team", "INTEGER NOT NULL DEFAULT 1");
+  addColumn("channels", "plan_approval", "INTEGER NOT NULL DEFAULT 0");
+  addColumn("videos", "hold", "TEXT");
   // Tek komut: iki süreç birden boş veritabanı görse de kanal bir kez eklenir.
   d.prepare("INSERT INTO channels (name, prompt) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM channels)").run(
     "İlk kanal",
@@ -154,7 +167,7 @@ type SqlValue = string | number | null;
 
 const toChannel = (r: Row): Channel => ({
   ...(r as any), styles: JSON.parse(r.styles), platforms: JSON.parse(r.platforms),
-  production_on: Boolean(r.production_on), auto_publish: Boolean(r.auto_publish), team: Boolean(r.team),
+  production_on: Boolean(r.production_on), auto_publish: Boolean(r.auto_publish), team: Boolean(r.team), plan_approval: Boolean(r.plan_approval),
 });
 const toVideo = (r: Row): Video => ({
   ...(r as any), hashtags: JSON.parse(r.hashtags), notes: JSON.parse(r.notes),
@@ -236,7 +249,7 @@ export const moveSeries = (id: number, topicId: number) => atomic(() => {
 /** Yalnız hiç üretilmemiş, sırada bekleyen bölüm çıkarılır. */
 export const removePart = (id: number) => atomic(() => {
   const v = video(id);
-  if (!v || !db().prepare("DELETE FROM videos WHERE id = ? AND status IN ('sirada', 'hata') AND file IS NULL").run(id).changes) return false;
+  if (!v || !db().prepare("DELETE FROM videos WHERE id = ? AND status IN ('sirada', 'hata', 'durduruldu', 'plan_bekliyor') AND file IS NULL").run(id).changes) return false;
   if (v.series_id) renumber(v.series_id);
   return true;
 });
@@ -285,7 +298,7 @@ export function createVideo(topicId: number, subject = "", o: { angle?: string; 
 /** Sıradaki videoyu tek işlemde sahiplenir; iki işçi açılsa bile aynı video iki kez üretilmez. */
 export function claimNextVideo(): Video | null {
   const r = db().prepare(
-    `UPDATE videos SET status = 'uretiliyor', attempts = attempts + 1, error = NULL
+    `UPDATE videos SET status = 'uretiliyor', attempts = attempts + 1, error = NULL, hold = NULL
      WHERE id = (SELECT id FROM videos WHERE status = 'sirada' AND (retry_at IS NULL OR retry_at <= ?) ORDER BY id LIMIT 1)
      RETURNING *`).get(now()) as Row | undefined;
   return r ? toVideo(r) : null;

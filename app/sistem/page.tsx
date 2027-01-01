@@ -1,5 +1,6 @@
 import { setting } from "@/src/core/db";
-import { autostartOn, backups } from "@/src/core/maintenance";
+import { autostartOn, helperAlive } from "@/src/core/mac";
+import { backups } from "@/src/core/maintenance";
 import { backupNow, saveModels, saveSystem } from "../actions";
 import { ActionForm, Submit } from "../client";
 
@@ -12,10 +13,13 @@ const Toggle = ({ field, on, title, text }: { field: string; on: boolean; title:
 );
 export default function Page() {
   const last = backups().at(-1)?.slice(10, 20);
+  const helper = helperAlive();
   return (<><h1>Sistem</h1>
+    <p className={helper ? "soft" : "bad"}>{helper ? "Mac yardımcısı çalışıyor." : "Mac yardımcısı çalışmıyor: bildirim gelmez, Mac uyuyunca üretim durur. Baslat.command dosyasını açınca kurulur."}</p>
     <div className="panel">
       <Toggle field="bildirim" on={setting("bildirim") !== "0"} title="Mac bildirimleri" text="Video onayını beklerken, üretim veya paylaşım başarısız olunca haber verir." />
-      <Toggle field="baslangic" on={autostartOn()} title="Mac açılınca başla" text="Oturum açıldığında otomasyon Terminal penceresinde kendiliğinden başlar." />
+      <Toggle field="uyanik" on={setting("uyanik") !== "0"} title="Üretim sürerken Mac'i uyanık tut" text="Video üretilirken, sırada video varken veya yarım saat içinde paylaşım varken Mac boşta kalınca uyumaz. Kapağı kapatırsanız yine uyur." />
+      <Toggle field="baslangic" on={autostartOn()} title="Mac açılınca başla" text="Oturum açıldığında Docker kendiliğinden açılır ve otomasyon kaldığı yerden sürer." />
       <Toggle field="temizlik" on={setting("temizlik") !== "0"} title="Eski ara dosyaları sil" text="Yayınlanan veya reddedilen videoların ara sesi ve görselleri 30 gün sonra silinir. Biten videolar durur." />
     </div>
     <h2>Yedek</h2>

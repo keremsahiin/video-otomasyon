@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { setting } from "../core/db";
-import { DATA, ROOT } from "../core/paths";
+import { DB_DIR, ROOT } from "../core/paths";
+import { type Work, work } from "../core/trace";
 
 /** `image_service` alanında Codex'i gösteren değer. */
 export const CODEX = -1;
@@ -32,7 +33,7 @@ function overrides(): string[] {
 
 type Msg = { id?: number; method?: string; params?: any; result?: any; error?: { message: string } };
 
-/** `codex app-server` ile konuşan tek süreç. Giriş bilgisayardaki Codex'inkidir; çalışma kayıtları data/codex altında kalır. */
+/** `codex app-server` ile konuşan tek süreç. Giriş bilgisayardaki Codex'inkidir; çalışma kayıtları veritabanının yanında kalır. */
 class Client {
   private p: ChildProcess;
   private n = 0;
@@ -41,7 +42,7 @@ class Client {
   private dead: Error | null = null;
 
   constructor() {
-    const state = path.join(DATA, "codex");
+    const state = path.join(DB_DIR, "codex");
     fs.mkdirSync(state, { recursive: true });
     const own = process.env.OTOMASYON_CODEX;
     const [cmd, first] = own ? [own, []] : [process.execPath, [path.join(ROOT, "node_modules/@openai/codex/bin/codex.js")]];
@@ -141,10 +142,15 @@ const NEVER = "Absolutely no text, letters, numbers, captions, logos, brand mark
  * `keep` her görsel biter bitmez çağrılır; üretim yarıda kesilirse biten görsel için hak bir daha harcanmaz.
  */
 export async function codexDraw(jobs: Drawing[], keep: (j: Drawing) => Promise<void> = async () => {}): Promise<Map<string, Error | null>> {
+  if (!jobs.length) return new Map();
+  return work({ agent: "cizer", task: `${jobs.length} görsel çiziyor`, tell: (out) => jobs.map((j) => `${out.get(j.file) ? `Çizilemedi (${out.get(j.file)!.message})` : "Çizildi"}: ${j.prompt.split("\n")[0]}`).join("\n") }, (w) => draw(jobs, keep, w));
+}
+async function draw(jobs: Drawing[], keep: (j: Drawing) => Promise<void>, w: Work): Promise<Map<string, Error | null>> {
   const out = new Map<string, Error | null>();
-  if (!jobs.length) return out;
+  w.keep({ prompt: jobs.map((j) => j.prompt).join("\n\n") });
   try {
     await session(async (c) => {
+      w.signal?.addEventListener("abort", () => c.close(), { once: true });
       const s = await statusOf(c);
       if (!s.signedIn) throw new CodexLimit("Codex girişi yok, Bağlantılar sayfasından girin");
       let stop = overLimit(s);
@@ -155,6 +161,8 @@ export async function codexDraw(jobs: Drawing[], keep: (j: Drawing) => Promise<v
       const work = async () => {
         for (let j = queue.shift(); j; j = queue.shift()) {
           if (stop) { out.set(j.file, new CodexLimit(stop)); continue; }
+          if (w.signal?.aborted) return;
+          w.act(`Çiziyor: ${j.prompt.split("\n")[0]}`);
           // Kopan bağlantı gibi geçici hatada sahne kaybolmasın diye bir kez daha denenir.
           for (let left = 1; ; left--) {
             try { await drawOne(c, j); } catch (e) {
@@ -220,21 +228,29 @@ async function drawOne(c: Client, j: Drawing) {
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
 }
 
-let pending: { c: Client; timer: NodeJS.Timeout } | null = null;
-const endLogin = () => { if (pending) { clearTimeout(pending.timer); pending.c.close(); pending = null; } };
-/** Tarayıcıda açılacak giriş adresi. Codex, kullanıcı onaylayana kadar (en çok 10 dakika) yanıtı bu bilgisayarda bekler. */
-export async function codexLogin(): Promise<string> {
+interface Login { c: Client; timer: NodeJS.Timeout; url: string; code: string; error?: string }
+// Düğme ve sayfa ayrı derlenir; süren giriş ikisinde de görünsün diye süreç genelinde tutulur.
+const shared = globalThis as { __codexLogin?: Login };
+const endLogin = () => { const p = shared.__codexLogin; if (p) { clearTimeout(p.timer); p.c.close(); delete shared.__codexLogin; } };
+/** Süren girişin kodu ve kodun yazılacağı adres. */
+export const codexPending = (): Pick<Login, "url" | "code" | "error"> | null => { const p = shared.__codexLogin; return p ? { url: p.url, code: p.code, error: p.error } : null; };
+/** Kodla giriş başlatır. Codex, kullanıcı onaylayana kadar (en çok 15 dakika) bekler ve girişi kendi klasörüne kaydeder. */
+export async function codexLogin(): Promise<void> {
   endLogin();
   const c = new Client();
   try {
     await c.open();
-    const r = await c.call("account/login/start", { type: "chatgpt" });
-    const url = new URL(r.authUrl);
+    const r = await c.call("account/login/start", { type: "chatgptDeviceCode" });
+    const url = new URL(r.verificationUrl);
     if (url.protocol !== "https:" || !/(^|\.)(openai|chatgpt)\.com$/.test(url.hostname)) throw new Error("Codex beklenmeyen bir giriş adresi verdi");
-    const timer = setTimeout(endLogin, 10 * 60_000);
+    const timer = setTimeout(endLogin, 15 * 60_000);
     timer.unref();
-    pending = { c, timer };
-    c.on((m) => { if ((m.method === "account/login/completed" || m.method === "kapandi") && pending?.c === c) setTimeout(endLogin, 1500).unref(); });
-    return r.authUrl;
+    shared.__codexLogin = { c, timer, url: url.href, code: String(r.userCode) };
+    c.on((m) => {
+      const p = shared.__codexLogin;
+      if (p?.c !== c) return;
+      if (m.method === "kapandi" || (m.method === "account/login/completed" && m.params?.success === false)) p.error = `Giriş tamamlanmadı${m.params?.error ? `: ${m.params.error}` : ""}. Yeni kod alın.`;
+      else if (m.method === "account/login/completed") setTimeout(endLogin, 1500).unref();
+    });
   } catch (e) { c.close(); throw new Error(explain((e as Error).message)); }
 }

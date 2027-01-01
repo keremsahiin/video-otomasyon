@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { channel, log, profile, series, setStep, updateVideo, video } from "../core/db";
+import { channel, log, profile, series, updateVideo, video } from "../core/db";
+import { usedNotes, waitingNotes } from "../core/crew";
+import { Halt, checkpoint, step, work } from "../core/trace";
 import { ROOT, videoDir } from "../core/paths";
 import { MAX_STRETCH, VOICES, speak, squeeze, type Spoken } from "../providers/voice";
 import { CODEX, codexBusy } from "../providers/codex";
@@ -32,7 +34,7 @@ export async function produce(id: number): Promise<void> {
   const dir = videoDir(id);
 
   if (!v.topic || !v.angle) {
-    setStep(id, "fikir");
+    step(id, "fikir");
     if (v.topic) {
       const r = await readOne(ch, v.wish || v.topic);
       updateVideo(id, { wish: v.wish || v.topic, topic: r.topic || v.topic, angle: r.angle || "Konunun en şaşırtıcı yanı", given: r.given, min_seconds: r.min_seconds, max_seconds: r.max_seconds, target_seconds: r.target_seconds, palette: r.palette, limits: r.limits,
@@ -48,7 +50,7 @@ export async function produce(id: number): Promise<void> {
 
   if (ch.team) await prepare(id, { write: writeFirst, change: readChange, texts });
   else if (!v.script || v.revision) {
-    setStep(id, "senaryo");
+    step(id, "senaryo");
     if (v.revision && v.script) { await readChange(v); v = video(id)!; }
     await writeFirst(profile(v), v, "");
   }
@@ -58,21 +60,24 @@ export async function produce(id: number): Promise<void> {
   const script = v.script!;
   const notes = v.notes.filter((n) => !n.startsWith("Üretim:"));
 
-  setStep(id, "ses");
-  const fixed = allSpoken(v.given), { voices, plan } = await timedVoices(ch, v, script, dir, fixed);
+  step(id, "ses");
+  const fixed = allSpoken(v.given), { voices, plan } = await work({ agent: "ses", task: `${script.scenes.length} sahneyi seslendiriyor`, tell: (r) => r.voices.map((x, i) => `${i + 1}. ${x.duration.toFixed(1)} sn, duyulan: ${x.heard}`).join("\n") }, () => timedVoices(ch, v!, script, dir, fixed));
 
-  setStep(id, "gorseller");
+  step(id, "gorseller");
   const scenes: TimedScene[] = script.scenes.map((s, i) => ({ ...s, ...plan.slots[i], audio: voices[i].file, duration: voices[i].duration, words: voices[i].words, asset: null, asset_kind: null, asset_seconds: null, credit: null }));
   await addVisuals(ch, dir, scenes, script, notes, team && { fotograf: team.plan?.tasks.fotograf ?? "", video: team.plan?.tasks.video ?? "" });
 
-  setStep(id, "kurgu");
-  const sound = await makeSound(id, ch, script, scenes, dir);
-  const { final, thumb } = await renderVideo(
-    { scenes, hook: script.hook, accent: ch.accent, theme: ch.theme, seed: id, channel: ch.name, palette: v.palette, source: script.source_line?.trim() ?? "" }, sound, dir);
+  step(id, "kurgu");
+  const { sound, final, thumb } = await work({ agent: "kurgu", task: "Videoyu kurguluyor", tell: () => `${(Math.max(...scenes.map((s) => s.from + s.frames)) / FPS).toFixed(1)} saniyelik video hazır` }, async (w) => {
+    w.act("Müziği ve efektleri hazırlıyor");
+    const sound = await makeSound(id, ch, script, scenes, dir);
+    return { sound, ...(await renderVideo(
+    { scenes, hook: script.hook, accent: ch.accent, theme: ch.theme, seed: id, channel: ch.name, palette: v.palette, source: script.source_line?.trim() ?? "" }, sound, dir, w)) };
+  });
   for (const f of MADE_SOUNDS) fs.rmSync(path.join(dir, f), { force: true });
 
-  setStep(id, "kontrol");
-  const q = await checkVideo(final, ch, script.scenes.map((s, i) => ({ text: s.narration, heard: voices[i].heard })), fixed, v.target_seconds);
+  step(id, "kontrol");
+  const q = await work({ agent: "olcum", task: "Süreyi, sesi ve görüntüyü ölçüyor", tell: (r) => [`${r.duration.toFixed(1)} sn, ${r.size}, saniyede ${r.fps} kare`, ...r.errors.map((e) => `- Sorun: ${e}`), ...r.warnings.map((e) => `- ${e}`)].join("\n") }, () => checkVideo(final, ch, script.scenes.map((s, i) => ({ text: s.narration, heard: voices[i].heard })), fixed, v!.target_seconds));
   let review: Review | null = null, fix = "", score: number | null = null;
   const wishes: TeamNote[] = [], usable = usableStyles(ch).join(", "), known = notes.filter((n) => n.startsWith("Üretim:"));
   const seen: Watched = { fixedText: v.given.length > 0, facts: facts(ch, v, script, scenes, voices, sound, q), request: v.wish || (v.series_id ? series(v.series_id)?.request : "") || "" };
@@ -84,6 +89,7 @@ export async function produce(id: number): Promise<void> {
       if (r.absent.length) notes.push(`Üretim: ${r.absent.join(" ve ")} bu kurguyu izleyemedi`);
     } else ({ fix, ...review } = await watchVideo(final, v, scenes, usable, known, seen));
   } catch (e) {
+    checkpoint();
     // Üyelik hakkı dolduysa ekip beklenir; üretim aynı kurgudan sürer.
     if (team && e instanceof TemporaryError) throw e;
     notes.push(`Üretim: Son izleme yapılamadı, videoyu dikkatle izleyin (${(e as Error).message.slice(0, 160)})`);
@@ -120,12 +126,18 @@ export async function produce(id: number): Promise<void> {
       drafts = mark(drafts, best.team?.no ?? -1, best.team?.wishes ?? [], () => false);
     }
   }
+  checkpoint();
+  // Kullanıcının notu tur sınırına takılmaz; gerekirse bunun için fazladan taslak yapılır.
+  const asked = team ? waitingNotes(video(id)!) : [];
+  drafts = drafts.map((d) => (asked.length && d.no === made.team?.no ? { ...d, notes: [...d.notes, ...asked] } : d));
   // Zorunlu turda her yorum işlenir; sonrakiler yalnız kusurları giderir ki iyi olan bozulmasın.
-  const todo = v.repaired < must ? made.team?.wishes ?? [] : (made.team?.wishes ?? []).filter((n) => n.serious);
-  const again = team ? todo.length > 0 && v.repaired < TEAM_ROUNDS && (v.repaired < must || faults(made) > 0) : Boolean(made.fix && v.repaired < MAX_REPAIRS && faults(made));
+  const room = v.repaired < TEAM_ROUNDS && (v.repaired < must || faults(made) > 0);
+  const todo = [...asked, ...(!room ? [] : v.repaired < must ? made.team?.wishes ?? [] : (made.team?.wishes ?? []).filter((n) => n.serious))];
+  const again = team ? todo.length > 0 : Boolean(made.fix && v.repaired < MAX_REPAIRS && faults(made));
   if (again) {
     for (const [f, copy] of files) fs.copyFileSync(f, copy);
-    fs.writeFileSync(first, JSON.stringify(made));
+    // Kullanıcının istediği değişiklik, eksik sayısı artsa da geri alınmaz.
+    if (asked.length) fs.rmSync(first, { force: true }); else fs.writeFileSync(first, JSON.stringify(made));
     const { script: from, title, description, hashtags, x_text } = made.fields, warn = worse ? `\n\nBir önceki deneme videoyu daha kötü yaptı, aynı yolu deneme. O denemede çıkan sorunlar:\n${worse}` : "";
     updateVideo(id, { script: from, title, description, hashtags, x_text, repaired: v.repaired + 1, ...(team ? { team: { ...team, drafts, from: made.team!.no, todo: todo.map((n, k) => (todo.findIndex((x) => x.to === n.to) === k ? { ...n, fix: n.fix + warn } : n)) } } : { revision: made.fix + warn }) });
     log("bilgi", team ? `${draftNo(team)}. taslak izlendi${worse ? `, ${made.team!.no}. taslak daha iyi olduğundan ondan sürülüyor` : ""}; ${todo.length} yorum işleniyor` : `Son izlemede eksik bulundu, düzeltiliyor (${v.repaired + 1}. tur, en çok ${MAX_REPAIRS}): ${made.fix.slice(0, 160)}`, id);

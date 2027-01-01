@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { db, localDay, log, setting } from "./db";
 import { BACKUPS, ROOT, VIDEOS } from "./paths";
@@ -32,7 +31,7 @@ export function cleanOldFiles(): number {
     const dir = path.join(VIDEOS, String(id));
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir)) {
-      if (!/^(ses|gorsel|ilk)-/.test(f)) continue;
+      if (!/^(ses|gorsel|ilk|ekip)-/.test(f)) continue;
       freed += fs.statSync(path.join(dir, f)).size;
       fs.rmSync(path.join(dir, f));
     }
@@ -50,21 +49,4 @@ export function closeOrphanBrowsers(): number {
     if (m?.[2].startsWith(mark)) try { process.kill(Number(m[1]), "SIGKILL"); closed++; } catch {}
   }
   return closed;
-}
-
-const PLIST = () => path.join(process.env.OTOMASYON_LAUNCHAGENTS ?? path.join(os.homedir(), "Library/LaunchAgents"), "local.video-otomasyon.plist");
-export const autostartOn = () => fs.existsSync(PLIST());
-/** Oturum açılınca Baslat.command'ı Terminal'de açar. Böylece masaüstü klasörüne erişim izni Terminal'inkiyle aynı kalır. */
-export function setAutostart(on: boolean) {
-  if (!on) { fs.rmSync(PLIST(), { force: true }); return; }
-  const xml = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
-  fs.mkdirSync(path.dirname(PLIST()), { recursive: true });
-  fs.writeFileSync(PLIST(), `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>local.video-otomasyon</string>
-  <key>ProgramArguments</key><array><string>/usr/bin/open</string><string>-g</string><string>${xml(path.join(ROOT, "Baslat.command"))}</string></array>
-  <key>RunAtLoad</key><true/>
-</dict></plist>
-`);
 }

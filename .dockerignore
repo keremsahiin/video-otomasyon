@@ -1,0 +1,15 @@
+# Yalnız çalışması gerekenler imaja girer. Anahtarlar ve veriler asla girmez.
+*
+!app
+!docker
+!python
+!remotion
+!src
+!next.config.ts
+!package.json
+!pnpm-lock.yaml
+!proxy.ts
+!tsconfig.json
+**/.DS_Store
+**/.env*
+**/__pycache__

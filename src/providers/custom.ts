@@ -13,11 +13,14 @@ export function checkBaseUrl(raw: string): string {
   return u.href.replace(/\/+$/, "");
 }
 
+/** Docker'ın içinden "localhost" konteynerin kendisidir; Mac'te çalışan servise Docker'ın verdiği adla gidilir. */
+export const reach = (url: string) => (process.env.OTOMASYON_MAC ? url.replace(/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?=[:/]|$)/, `http://${process.env.OTOMASYON_MAC}`) : url);
+
 class ServiceError extends Error { constructor(m: string, readonly status: number) { super(m); } }
 
 async function request(s: Service, path: string, body?: unknown, timeout = 240_000): Promise<any> {
   const key = secret(serviceKey(s.id));
-  const res = await fetch(`${s.base_url}/${path}`, {
+  const res = await fetch(reach(`${s.base_url}/${path}`), {
     method: body ? "POST" : "GET",
     headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}), ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
@@ -64,7 +67,7 @@ export async function serviceImage(s: Service, prompt: string): Promise<Buffer> 
   if (!d?.url) throw new Error(`${s.name} görsel döndürmedi`);
   const u = new URL(d.url);
   if (u.protocol !== "https:" && u.origin !== new URL(s.base_url).origin) throw new Error(`${s.name} güvenli olmayan bir görsel adresi döndürdü`);
-  const res = await fetch(u, { signal: AbortSignal.timeout(120_000) });
+  const res = await fetch(reach(u.href), { signal: AbortSignal.timeout(120_000) });
   if (!res.ok) throw new Error(`${s.name} görseli indirilemedi: ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
 }

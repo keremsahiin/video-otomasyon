@@ -4,13 +4,14 @@ import path from "node:path";
 import { channels, claimNextVideo, createVideo, db, localDay, log, setSetting, topics, updateVideo, video } from "../core/db";
 import { backup, cleanOldFiles, closeOrphanBrowsers } from "../core/maintenance";
 import { notify } from "../core/notify";
-import { DATA } from "../core/paths";
+import { DB_DIR } from "../core/paths";
 import { TemporaryError } from "../core/errors";
+import { Halt, producing } from "../core/trace";
 import { planNext } from "../pipeline/plan";
 import { produce } from "../pipeline/produce";
 import { publishDue, recoverPosts, refreshStats } from "../publish/run";
 
-const PID = path.join(DATA, "isci.pid");
+const PID = path.join(DB_DIR, "isci.pid");
 function singleInstance() {
   try {
     fs.writeFileSync(PID, String(process.pid), { flag: "wx" });
@@ -19,7 +20,8 @@ function singleInstance() {
     // Numara, bilgisayar yeniden açılınca başka bir programa geçmiş olabilir; gerçekten işçi mi diye bakılır.
     let command = "";
     try { command = execFileSync("ps", ["-p", String(old), "-o", "command="], { encoding: "utf8" }); } catch {}
-    if (!command.includes(path.join("worker", "index"))) { fs.writeFileSync(PID, String(process.pid)); return; }
+    // Konteyner her açılışta aynı numarayı verir; kalan numara bu sürecin kendisininki olabilir.
+    if (old === process.pid || !command.includes(path.join("worker", "index"))) { fs.writeFileSync(PID, String(process.pid)); return; }
     console.error(`İşçi zaten çalışıyor (${old}).`);
     process.exit(1);
   }
@@ -31,7 +33,7 @@ export function planDay() {
     if (!ch.production_on) continue;
     const rows = db().prepare("SELECT status, created_at FROM videos WHERE channel_id = ?").all(ch.id) as { status: string; created_at: string }[];
     const today = rows.filter((r) => localDay(new Date(r.created_at)) === localDay()).length;
-    const waiting = rows.filter((r) => ["sirada", "uretiliyor", "onay_bekliyor"].includes(r.status)).length;
+    const waiting = rows.filter((r) => ["sirada", "uretiliyor", "plan_bekliyor", "durduruldu", "onay_bekliyor"].includes(r.status)).length;
     const add = Math.min(ch.daily_count - today, ch.daily_count * 2 - waiting);
     if (add <= 0) continue;
     const open = topics(ch.id).filter((t) => t.daily);
@@ -48,11 +50,15 @@ export async function produceNext(): Promise<boolean> {
   const v = claimNextVideo();
   if (!v) return false;
   try {
-    await produce(v.id);
-    updateVideo(v.id, { attempts: 0, retry_at: null });
+    await producing(v.id, () => produce(v.id));
+    updateVideo(v.id, { attempts: 0, retry_at: null, hold: null });
   } catch (e) {
     const msg = (e as Error).message;
-    if (e instanceof TemporaryError) {
+    if (e instanceof Halt) {
+      updateVideo(v.id, { status: e.status, attempts: v.attempts - 1, hold: null });
+      log("bilgi", e.status === "durduruldu" ? "Üretim durduruldu" : "Ekip planı hazır, onayınızı bekliyor", v.id);
+      if (e.status === "plan_bekliyor") await notify("Ekip planı onayını bekliyor", video(v.id)?.topic ?? "");
+    } else if (e instanceof TemporaryError) {
       const later = new Date(Date.now() + 30 * 60_000).toISOString();
       updateVideo(v.id, { status: "sirada", attempts: v.attempts - 1, error: msg, retry_at: later });
       // Aynı kanalın sıradaki videoları da aynı engele takılır; tek tek denenip bildirim yağdırmasın.
@@ -87,7 +93,8 @@ function main() {
   const stop = () => { try { if (fs.readFileSync(PID, "utf8") === String(process.pid)) fs.rmSync(PID); } catch {} process.exit(0); };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
-  db().prepare("UPDATE videos SET status = 'sirada' WHERE status = 'uretiliyor'").run();
+  db().prepare("UPDATE videos SET status = iif(hold IS NULL, 'sirada', 'durduruldu'), hold = NULL WHERE status = 'uretiliyor'").run();
+  db().prepare("UPDATE agent_runs SET status = 'kesildi', activity = '', result = 'Otomasyon kapandı', ended_at = ? WHERE ended_at IS NULL").run(new Date().toISOString());
   recoverPosts();
   try { closeOrphanBrowsers(); } catch (e) { console.error(e); }
   log("bilgi", "Otomasyon başladı");

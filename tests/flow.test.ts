@@ -8,9 +8,6 @@ import test from "node:test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "otomasyon-"));
 process.env.OTOMASYON_KOK = tmp;
 process.env.OTOMASYON_VERI = path.join(tmp, "data");
-process.env.OTOMASYON_LAUNCHAGENTS = path.join(tmp, "agents");
-process.env.OTOMASYON_OSASCRIPT = path.join(tmp, "osa.sh");
-fs.writeFileSync(path.join(tmp, "osa.sh"), `#!/bin/sh\nprintf '%s|%s\\n' "$7" "$8" >> "${tmp}/bildirim.txt"\n`, { mode: 0o755 });
 const D = await import("../src/core/db");
 const { videoDir } = await import("../src/core/paths");
 const { setSecret, secret, has, accountKey, serviceKey } = await import("../src/core/secrets");
@@ -221,26 +218,24 @@ test("P3: OpenAI uyumlu servis: şema desteği yoksa düz JSON'a geçer, bozuk y
   D.deleteService(s.id);
   assert.equal(D.channel(1).text_service, 0);
 });
-test("P5: bildirim metni komut sayılmaz, aynısı tekrarlanmaz, kapatılabilir", async () => {
-  const { notify } = await import("../src/core/notify");
-  const file = path.join(tmp, "bildirim.txt");
-  fs.rmSync(file, { force: true });
-  await notify("Başlık", 'a" & do shell script "x');
-  await notify("Başlık", 'a" & do shell script "x');
-  D.setSetting("bildirim", "0");
-  await notify("Başka", "b");
-  D.setSetting("bildirim", "1");
-  assert.equal(fs.readFileSync(file, "utf8"), 'Başlık|a" & do shell script "x\n');
+test("P5: bildirim Mac yardımcısına bir kez verilir, aynısı tekrarlanmaz, kapatılabilir", async () => {
+  const { notify } = await import("../src/core/notify"), { helperAlive, helperReport } = await import("../src/core/mac");
+  const told = () => helperReport().split("\n").filter((l) => l.startsWith("bildirim"));
+  assert.equal(helperAlive(), false); D.db().exec("DELETE FROM notices");
+  await notify("Başlık", "a\tb\nc"); await notify("Başlık", "a\tb\nc");
+  D.setSetting("bildirim", "0"); await notify("Başka", "b"); D.setSetting("bildirim", "1");
+  assert.deepEqual(told(), ["bildirim\tBaşlık\ta b c"], "sekme ve satır sonu satırı bölmez"); assert.deepEqual(told(), []); assert.equal(helperAlive(), true);
+  D.db().prepare("INSERT INTO notices (title, text, at) VALUES ('Eski', '', ?)").run(new Date(Date.now() - 2 * 3600_000).toISOString());
+  assert.deepEqual(told(), [], "Mac kapalıyken biriken eski bildirim yağmaz");
 });
-test("P6: otomatik başlatma dosyası yazılır, geçerlidir ve silinir", async () => {
-  const { autostartOn, setAutostart } = await import("../src/core/maintenance");
-  const { execFileSync } = await import("node:child_process");
-  assert.equal(autostartOn(), false);
-  setAutostart(true);
-  assert.equal(autostartOn(), true);
-  assert.match(execFileSync("plutil", ["-lint", path.join(tmp, "agents/local.video-otomasyon.plist")], { encoding: "utf8" }), /OK/);
-  setAutostart(false); setAutostart(false);
-  assert.equal(autostartOn(), false);
+test("P6: Mac yalnız iş varken uyanık tutulur; otomatik başlama ayarı yardımcıya gider", async () => {
+  const { helperReport, keepAwake } = await import("../src/core/mac");
+  reset(); assert.equal(keepAwake(), false);
+  const id = D.createVideo(1, "x"); assert.equal(keepAwake(), true);
+  D.updateVideo(id, { status: "durduruldu" }); assert.equal(keepAwake(), false);
+  D.updateVideo(id, { status: "sirada", retry_at: new Date(Date.now() + 3 * 3600_000).toISOString() }); assert.equal(keepAwake(), false, "saatler sonraki deneme için beklenmez");
+  D.updateVideo(id, { status: "uretiliyor" }); D.setSetting("uyanik", "0"); assert.equal(keepAwake(), false); D.setSetting("uyanik", "1"); assert.equal(keepAwake(), true);
+  assert.match(helperReport(), /^uyanik\t1\nbaslangic\t0\n/); D.setSetting("baslangic", "1"); assert.match(helperReport(), /baslangic\t1/); D.setSetting("baslangic", "0"); reset();
 });
 test("P7: yedek açılıp okunur, 14 günden eskisi silinir, anahtar içermez", async () => {
   const { backup, backups } = await import("../src/core/maintenance");

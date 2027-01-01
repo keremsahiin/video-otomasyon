@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Taklit Codex: gerçek `codex app-server` ile aynı satır satır JSON konuşur. E2E_DIR içindeki dosyalarla yönetilir:
-// codex-hak (yüzde), codex-plan, codex-giris (red | bekle), codex-bozuk (401), codex-yavas (ms).
+// codex-hak (yüzde), codex-plan, codex-giris (red | bekle | olmadi | sahte), codex-bozuk (401), codex-yavas (ms).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,8 +23,10 @@ readline.createInterface({ input: process.stdin }).on("line", async (l) => {
   if (method === "account/rateLimits/read") return ok({ rateLimits: limits(), ordinaryUsageAllowed: true });
   if (method === "account/login/start") {
     if (flag("giris") === "red") return send({ id, error: { code: 1, message: "port dolu" } });
-    ok({ type: "chatgpt", loginId: "g1", authUrl: flag("giris") === "sahte" ? "https://kotu.example/" : "https://auth.openai.com/deneme" });
-    if (flag("giris") !== "bekle") setTimeout(() => { fs.mkdirSync(home, { recursive: true }); fs.writeFileSync(path.join(home, "auth.json"), "{}"); send({ method: "account/login/completed", params: { loginId: "g1", success: true, error: null } }); }, 700);
+    if (params.type !== "chatgptDeviceCode") return send({ id, error: { code: 1, message: "tarayıcı dönüşü Docker'a ulaşmaz" } });
+    ok({ type: "chatgptDeviceCode", loginId: "g1", userCode: "ABCD-1234", verificationUrl: flag("giris") === "sahte" ? "https://kotu.example/" : "https://auth.openai.com/deneme" });
+    if (flag("giris") === "olmadi") return void setTimeout(() => send({ method: "account/login/completed", params: { loginId: "g1", success: false, error: "kod reddedildi" } }), 500);
+    if (flag("giris") !== "bekle") setTimeout(() => { fs.mkdirSync(home, { recursive: true }); fs.writeFileSync(path.join(home, "auth.json"), "{}"); send({ method: "account/login/completed", params: { loginId: "g1", success: true, error: null } }); }, 2500);
     return;
   }
   if (method === "thread/start") { record({ thread: params }); return ok({ thread: { id: `t-${process.pid}-${++n}` }, model: "taklit" }); }

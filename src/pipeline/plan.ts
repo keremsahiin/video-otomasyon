@@ -83,7 +83,7 @@ const readScenes = (l: Given[]): Given[] => l.map((s) => ({ narration: s.narrati
 async function readWish<T>(o: { schema: z.ZodType<T>; system: string; prompt: string; source: string; scenes: (r: T) => Given[] }): Promise<T> {
   let note = "";
   for (let i = 0; ; i++) {
-    const r = await askClaude({ schema: o.schema, effort: "low", system: o.system, prompt: o.prompt + note });
+    const r = await askClaude({ agent: "planci", task: "İsteğinizi okuyor", schema: o.schema, effort: "low", system: o.system, prompt: o.prompt + note });
     const stray = strayTexts(o.scenes(r), o.source);
     if (!stray.length) return r;
     if (i) throw new Error(`İstekteki hazır metin birebir okunamadı: ${stray[0].slice(0, 120)}`);

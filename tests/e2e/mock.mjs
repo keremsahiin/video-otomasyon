@@ -116,6 +116,10 @@ globalThis.__claude = (prompt, schema, images) => {
     description: "Açıklama metni.", hashtags: ["#ahtapot", "deniz canlısı"], x_text: "X metni", sources: [{ claim: "Üç kalp", url: "https://kaynak.example/a" }],
   };
 };
+globalThis.__bekle = async (keys, o) => {
+  const f = path.join(dir, "claude-bekle"), held = () => { try { return fs.readFileSync(f, "utf8").trim() === keys; } catch { return false; } };
+  while (held()) { if (o.abortController.signal.aborted) throw new Error("aborted"); await new Promise((r) => setTimeout(r, 50)); }
+};
 registerHooks({
   resolve: (spec, ctx, next) => (spec === "@anthropic-ai/claude-agent-sdk" ? { url: "taklit:claude", shortCircuit: true } : next(spec, ctx)),
   load: (url, ctx, next) => (url === "taklit:claude" ? {
@@ -125,7 +129,10 @@ registerHooks({
       if (options.tools.some((t) => !["WebSearch", "WebFetch"].includes(t))) throw new Error("Fazla araç açık");
       let text = prompt, images = 0;
       if (typeof prompt !== "string") { text = ""; for await (const m of prompt) for (const c of m.message.content) c.type === "text" ? (text += c.text + "\\n") : images++; }
-      const r = globalThis.__claude(text, options.outputFormat.schema, images);
+      if (options.tools.length) yield { type: "assistant", message: { content: [{ type: "tool_use", name: "WebSearch", input: { query: "ahtapot kalbi" } }] } };
+      // "claude-bekle" dosyasındaki alanları isteyen iş, dosya silinene veya iş kesilene kadar bekler.
+      await globalThis.__bekle(Object.keys(options.outputFormat.schema.properties).join(","), options);
+      const r = globalThis.__claude(text + "\\n" + (options.systemPrompt.match(/Kanal sahibi[^]*$/)?.[0] ?? ""), options.outputFormat.schema, images);
       yield r.hata ? { type: "result", subtype: "error_during_execution", is_error: true, errors: [r.hata] } : { type: "result", subtype: "success", is_error: false, structured_output: r };
     }` } : next(url, ctx)),
 });

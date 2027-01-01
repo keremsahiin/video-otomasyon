@@ -3,10 +3,11 @@ import {
   channel, createChannel, createService, db, deleteChannel, deleteService, log, post, posts, service, setSetting, updateChannel, updatePost, updateVideo, video,
 } from "@/src/core/db";
 import { UserError } from "@/src/core/errors";
-import { backup, setAutostart } from "@/src/core/maintenance";
+import { event } from "@/src/core/crew";
+import { backup } from "@/src/core/maintenance";
 import { ACCOUNT_KEYS, accountKey, isSecretKey, serviceKey, setSecret } from "@/src/core/secrets";
 import { PLATFORMS, STYLES, type Platform, type Style } from "@/src/core/types";
-import { CODEX, codexLimit, codexStatus } from "@/src/providers/codex";
+import { CODEX, codexLimit, codexLogin, codexStatus } from "@/src/providers/codex";
 import { checkBaseUrl, testService } from "@/src/providers/custom";
 import { parseLink } from "@/src/publish/links";
 import { connected } from "@/src/publish/platforms";
@@ -23,7 +24,7 @@ function saveTexts(f: FormData, vid: number) {
 }
 export const reviewVideo = async (f: FormData) => act(() => {
   const v = video(id(f)) ?? fail("Video bulunamadı.");
-  if (v.status === "uretiliyor" || (v.status === "sirada" && v.revision)) fail("Video şu an yeniden üretiliyor, bitince düzenleyebilirsiniz.");
+  if (["uretiliyor", "durduruldu", "plan_bekliyor"].includes(v.status) || (v.status === "sirada" && v.revision)) fail("Video şu an yeniden üretiliyor, bitince düzenleyebilirsiniz.");
   saveTexts(f, v.id);
   if (str(f, "intent") !== "onayla") return "Metinler kaydedildi.";
   if (v.status !== "onay_bekliyor") fail("Bu video artık onay beklemiyor.");
@@ -31,7 +32,7 @@ export const reviewVideo = async (f: FormData) => act(() => {
   return `Onaylandı, ${new Date(video(v.id)!.scheduled_at!).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} için planlandı.`;
 });
 export const rejectVideo = async (f: FormData) => act(() => {
-  const n = db().prepare("UPDATE videos SET status = 'reddedildi', revision = NULL WHERE id = ? AND status IN ('onay_bekliyor', 'hata', 'sirada')").run(id(f)).changes;
+  const n = db().prepare("UPDATE videos SET status = 'reddedildi', revision = NULL WHERE id = ? AND status IN ('onay_bekliyor', 'hata', 'sirada', 'durduruldu', 'plan_bekliyor')").run(id(f)).changes;
   return n ? "Video reddedildi." : fail("Bu video şu an reddedilemez.");
 });
 export const restoreVideo = async (f: FormData) => act(() => {
@@ -49,6 +50,7 @@ export const reviseVideo = async (f: FormData) => act(() => {
   if (v?.status !== "onay_bekliyor") return fail("Bu video artık onay beklemiyor.");
   // İstek, son izlemenin denetleyeceği şartlara da eklenir.
   updateVideo(v.id, { status: "sirada", revision: wish, requirements: [...v.requirements, `Değişiklik isteği: ${wish}`], repaired: 0, attempts: 0, retry_at: null, error: null });
+  event(v.id, "Değişiklik istediniz", wish, true);
   log("bilgi", `Değişiklik istendi: ${wish.slice(0, 120)}`, id(f));
   return "Değişiklik alındı, video yeniden üretiliyor.";
 });
@@ -75,7 +77,7 @@ export const saveChannel = async (f: FormData) => act(() => {
     voice_provider: str(f, "voice_provider") === "elevenlabs" ? "elevenlabs" : "yerel",
     voice_name: /^[MF][1-5]$/.test(str(f, "voice_name")) ? str(f, "voice_name") : c.voice_name,
     accent: /^#[0-9a-fA-F]{6}$/.test(str(f, "accent")) ? str(f, "accent") : c.accent,
-    music_volume: whole(f, "music_volume", "Müzik sesi", 0, 100) / 100, text_service: text, image_service: image, ai_scenes: whole(f, "ai_scenes", "Yapay zeka sahnesi sayısı", 1, 12), team: f.get("team") === "on",
+    music_volume: whole(f, "music_volume", "Müzik sesi", 0, 100) / 100, text_service: text, image_service: image, ai_scenes: whole(f, "ai_scenes", "Yapay zeka sahnesi sayısı", 1, 12), team: f.get("team") === "on", plan_approval: f.get("plan_approval") === "on",
   });
   return "Ayarlar kaydedildi, sıradaki videodan itibaren geçerli.";
 });
@@ -115,6 +117,11 @@ export const tryCodex = async (_: FormData) => act(async () => {
   const s = await codexStatus(true);
   if (!s.signedIn) return fail(s.error ?? "Codex girişi yok. “Codex'e gir” düğmesiyle girin.");
   return `Codex bağlı. ${s.usage.map((u) => `${u.name}: %${u.used}`).join(", ")} kullanıldı.`;
+});
+/** Codex girişi: kullanıcı OpenAI sayfasında bu kodu yazar, tarayıcının bu bilgisayara geri dönmesi gerekmez. */
+export const startCodex = async (_: FormData) => act(async () => {
+  await codexLogin().catch((e: Error) => fail(`Codex girişi başlatılamadı: ${e.message}`));
+  return "Giriş kodu hazır.";
 });
 export const saveCodexLimit = async (f: FormData) => act(() => {
   setSetting("codex_sinir", String(whole(f, "limit", "Koruma sınırı", 5, 100)));
@@ -166,9 +173,9 @@ export const changePlan = async (f: FormData) => act(() => {
 
 export const saveSystem = async (f: FormData) => act(() => {
   const field = str(f, "field"), on = f.get("value") === "1";
-  if (field === "baslangic") { setAutostart(on); return on ? "Otomasyon artık oturum açılınca başlayacak." : "Otomatik başlatma kapatıldı."; }
-  if (field !== "bildirim" && field !== "temizlik") return fail("Bilinmeyen ayar.");
+  if (field === "baslangic") { setSetting(field, on ? "1" : "0"); return on ? "Otomasyon artık oturum açılınca başlayacak." : "Otomatik başlatma kapatıldı."; }
+  if (field !== "bildirim" && field !== "temizlik" && field !== "uyanik") return fail("Bilinmeyen ayar.");
   setSetting(field, on ? "1" : "0");
-  return `${field === "bildirim" ? "Bildirimler" : "Eski dosya temizliği"} ${on ? "açıldı" : "kapatıldı"}.`;
+  return `${{ bildirim: "Bildirimler", temizlik: "Eski dosya temizliği", uyanik: "Uyanık tutma" }[field]} ${on ? "açıldı" : "kapatıldı"}.`;
 });
 export const backupNow = async () => act(() => { backup(true); return "Yedek alındı."; });

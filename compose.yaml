@@ -1,0 +1,49 @@
+# Docker Desktop'ta "video-otomasyon" grubu olarak görünür. İlk kurulum ve yeni sürüm: Baslat.command
+name: video-otomasyon
+
+x-ortak: &ortak
+  image: ${OTOMASYON_IMAJ:-video-otomasyon}
+  init: true
+  restart: unless-stopped
+  environment:
+    TZ: ${TZ:-Europe/Istanbul}
+  volumes:
+    # Videolar, müzik, modeller, yedekler ve anahtarlar Mac'teki klasörde kalır.
+    - ${OTOMASYON_KLASOR:-./data}:/veri
+    # Veritabanı Docker diskinde: Mac klasöründeki dosyaya iki konteyner birlikte yazamıyor.
+    - veritabani:/db
+    # Bu bilgisayardaki Codex girişi.
+    - ${CODEX_HOME:-${HOME}/.codex}:/root/.codex
+  logging:
+    options: { max-size: 5m, max-file: "3" }
+
+services:
+  panel:
+    <<: *ortak
+    build: .
+    command: sh -c "node --import tsx src/cli/hazirla.ts && exec node node_modules/next/dist/bin/next start -p 4300 -H 0.0.0.0"
+    # Yalnız bu bilgisayardan açılır.
+    ports: ["127.0.0.1:${OTOMASYON_KAPI:-4300}:4300"]
+    healthcheck:
+      test: [CMD, node, docker/saglik.mjs, panel]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 1s
+
+  isci:
+    <<: *ortak
+    command: node --import tsx src/worker/index.ts
+    depends_on:
+      panel: { condition: service_healthy }
+    # Kurgu tarayıcısı paylaşılan belleği çok kullanır; varsayılan 64 MB yetmez.
+    shm_size: 1gb
+    healthcheck:
+      test: [CMD, node, docker/saglik.mjs, isci]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 1s
+
+volumes:
+  veritabani:

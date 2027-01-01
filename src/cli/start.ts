@@ -1,4 +1,4 @@
-/** Paneli ve işçiyi birlikte başlatır; biri kapanırsa diğerini de kapatır. */
+/** Geliştirirken paneli ve işçiyi Docker'sız, birlikte başlatır; biri kapanırsa diğerini de kapatır. Günlük kullanım: Baslat.command */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { ROOT } from "../core/paths";
@@ -9,7 +9,6 @@ const PORT = process.env.OTOMASYON_KAPI ?? "4300", PANEL = `http://127.0.0.1:${P
 const running = await fetch(PANEL, { signal: AbortSignal.timeout(3000) }).then((r) => r.text()).then((t) => t.includes("Video Otomasyon")).catch(() => false);
 if (running) {
   console.log("Otomasyon zaten çalışıyor.");
-  if (process.argv.includes("--ac")) spawnSync("open", [PANEL]);
   process.exit(0);
 }
 
@@ -36,9 +35,6 @@ const start = (cmd: string, args: string[]) => {
 };
 start(bin("next"), ["start", "-p", PORT, "-H", "127.0.0.1"]);
 start(process.execPath, ["--import", "tsx", path.join(ROOT, "src/worker/index.ts")]);
-// Otomasyon açıkken Mac boşta kalınca uyumasın (kapak kapatılırsa yine uyur).
-if (process.platform === "darwin") spawn("caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore" });
 process.on("SIGINT", () => stop());
 process.on("SIGTERM", () => stop());
 process.on("SIGHUP", () => stop());
-if (process.argv.includes("--ac")) setTimeout(() => spawn("open", [PANEL]), 2500);

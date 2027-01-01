@@ -7,7 +7,7 @@ import test, { beforeEach } from "node:test";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "otomasyon-codex-")), home = path.join(tmp, "codex");
 Object.assign(process.env, { OTOMASYON_VERI: path.join(tmp, "data"), OTOMASYON_GIZLI: path.join(tmp, ".env"), CODEX_HOME: home, E2E_DIR: tmp, OTOMASYON_CODEX: path.resolve("tests/e2e/codex.mjs"), OPENAI_API_KEY: "sk-gecmemeli", CLAUDE_CODE_OAUTH_TOKEN: "gecmemeli" });
-const { codexBusy, codexDraw, codexLogin, codexSignedIn, codexStatus, CodexLimit, CODEX } = await import("../src/providers/codex");
+const { codexBusy, codexDraw, codexLogin, codexPending, codexSignedIn, codexStatus, CodexLimit, CODEX } = await import("../src/providers/codex");
 const { cutout, readAlpha } = await import("../src/providers/layers");
 const { canDraw } = await import("../src/providers/visuals");
 const { scriptProblems, scriptSchema, usableStyles } = await import("../src/pipeline/script");
@@ -99,14 +99,14 @@ test("oturum düşmüşse anlaşılır neden verilir; ücretsiz planda istenmez"
   fs.rmSync(at("codex-bozuk")); flag("plan", "free");
   assert.match((await codexBusy())!, /ücretsiz planında/);
 });
-test("giriş: yalnız OpenAI adresine yönlendirir, onaydan sonra durum değişir", async () => {
+test("giriş: kod verilir, yalnız OpenAI adresi kabul edilir, onaydan sonra durum değişir", async () => {
   fs.rmSync(home, { recursive: true });
   flag("giris", "sahte");
   await assert.rejects(codexLogin(), /beklenmeyen bir giriş adresi/);
   flag("giris", "red");
   await assert.rejects(codexLogin(), /port dolu/);
   flag("giris", "tamam");
-  assert.equal(await codexLogin(), "https://auth.openai.com/deneme");
+  await codexLogin(); assert.deepEqual(codexPending(), { url: "https://auth.openai.com/deneme", code: "ABCD-1234", error: undefined });
   for (let i = 0; i < 40 && !codexSignedIn(); i++) await new Promise((r) => setTimeout(r, 100));
   assert.ok((await codexStatus()).signedIn);
 });

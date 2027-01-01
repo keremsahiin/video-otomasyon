@@ -44,6 +44,7 @@ export async function watched<T>(file: string, v: Video, scenes: TimedScene[], u
 export const watchVideo = (file: string, v: Video, scenes: TimedScene[], usable: string, problems: string[], o: Watched): Promise<Review & { fix: string }> =>
   watched(file, v, scenes, usable, problems, o, async (content) => {
     const r = await askClaude({
+      agent: "denetci", task: "Bitmiş videoyu izliyor", tell: (x) => [...x.requirements.filter((k) => k.state !== "karsilandi").map((k) => `- ${v.requirements[k.no - 1] ?? "Şart"}: ${k.note}`), ...x.defects.map((d) => `- Sahne ${d.scene}: ${d.issue}`)].join("\n") || "Eksik bulmadı",
       schema, effort: "medium", prompt: content,
       system: `Yayın öncesi son izlemeyi yapan titiz bir video denetçisisin. Yalnızca gördüğün kareye ve söylenen metne dayanırsın.
 ${WATCH_RULES}

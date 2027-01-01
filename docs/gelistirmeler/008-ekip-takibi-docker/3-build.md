@@ -1,6 +1,6 @@
 # 008 Ekip takibi ve Docker: Build
 
-Durum: başlamadı
+Durum: sürüyor
 
 ## Yapılanlar
 | Plan maddesi | Sonuç | Dosyalar |

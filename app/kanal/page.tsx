@@ -32,6 +32,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
       <fieldset><legend>Üretim ekibi</legend>
         <label className="check"><input type="checkbox" name="team" defaultChecked={c.team} />Tam ekip çalışsın</label>
         <p className="soft small" style={{ margin: "8px 0 0" }}>Sekiz agent önce isteğinizi birlikte okur, sonra herkes kendi işini yapar. İki denetçi ve bir izleyici en az üç taslağı inceler, eksikleri düzelttirir. Daha uzun sürer ve Claude üyeliğinizden daha çok harcar; kapatırsanız tek denetçili kısa yol çalışır.</p>
+        <label className="check" style={{ marginTop: 12 }}><input type="checkbox" name="plan_approval" defaultChecked={c.plan_approval} />Toplantıdan sonra planı bana sor</label>
+        <p className="soft small" style={{ margin: "8px 0 0" }}>Üretim, siz planı okuyup onaylayana kadar bekler. Günlük üretilen videolar da bekler. Yalnız tam ekip açıkken geçerlidir.</p>
       </fieldset>
       <fieldset><legend>Video tarzı</legend><div className="row" style={{ gap: 20 }}>
         <label className="check"><input type="checkbox" name="styles" value="grafik" defaultChecked={c.styles.includes("grafik")} />Hareketli yazı, grafik ve harita</label>

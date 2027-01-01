@@ -19,19 +19,21 @@ test("giriş yokken panel bunu söyler, giriş sekmesi açılır ve durum kendil
   await go("/kanal"); await page.getByText("Yapay zeka sahnesi (Codex girişi bekliyor)").waitFor();
   await go("/baglantilar"); await page.getByText("bağlı değil", { exact: true }).waitFor();
   await btn("Codex'i dene").click(); await alert("Codex girişi yok.");
+  flag("giris", "olmadi"); await btn("Codex'e gir").click(); await page.getByText("Giriş tamamlanmadı: kod reddedildi. Yeni kod alın.").waitFor(); flag("giris", null);
   await context.route("https://auth.openai.com/**", (r) => r.fulfill({ body: "giriş sayfası" }));
-  const [tab] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "Codex'e gir" }).click()]);
+  await btn("Yeni kod al").click(); await toast("Giriş kodu hazır."); await page.getByText("ABCD-1234", { exact: true }).waitFor();
+  const [tab] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "Giriş sayfasını aç" }).click()]);
   await tab.waitForURL("https://auth.openai.com/deneme"); await tab.close(); await page.bringToFront();
   await page.getByText("bağlı, ChatGPT Plus").waitFor();
   await page.getByText("5 saatlik hak: %4 kullanıldı").waitFor(); await page.getByText("Haftalık hak: %6 kullanıldı").waitFor();
-  assert.equal(await page.getByRole("link", { name: "Codex'e gir" }).count(), 0);
+  assert.equal(await btn("Codex'e gir").count() + await btn("Yeni kod al").count(), 0); assert.equal(await page.getByText("ABCD-1234").count(), 0);
   assert.ok(!(await page.content()).includes("gizli@ornek"), "hesap e-postası sayfaya yazılmaz");
   await btn("Codex'i dene").click(); await toast("Codex bağlı. 5 saatlik hak: %4, Haftalık hak: %6 kullanıldı.");
   await go("/kanal"); await page.getByLabel("Yapay zeka sahnesi", { exact: true }).waitFor(); assert.equal(await page.getByText("girişi bekliyor").count(), 0);
 });
 test("giriş başlatılamazsa ve oturum düşmüşse nedeni görünür", async () => {
-  flag("giris", "red"); await go("/api/codex"); assert.equal(new URL(page.url()).pathname, "/baglantilar"); await page.getByText("Codex girişi başlatılamadı: port dolu").waitFor(); flag("giris", null);
-  flag("bozuk", "1"); await go("/baglantilar"); await btn("Codex'i dene").click(); await alert("Codex girişi geçersiz"); await page.getByRole("link", { name: "Codex'e gir" }).waitFor();
+  flag("bozuk", "1"); await go("/baglantilar"); await btn("Codex'i dene").click(); await alert("Codex girişi geçersiz"); await btn("Codex'e gir").waitFor();
+  for (const [f, why] of [["red", "port dolu"], ["sahte", "Codex beklenmeyen bir giriş adresi verdi"]]) { flag("giris", f); await btn("Codex'e gir").click(); await alert(`Codex girişi başlatılamadı: ${why}`); } flag("giris", null);
   flag("bozuk", null); await btn("Codex'i dene").click(); await toast("Codex bağlı.");
   flag("plan", "free"); await btn("Codex'i dene").click(); await page.getByText("Ücretsiz ChatGPT planında Codex görsel çizmiyor.").waitFor(); flag("plan", null); await btn("Codex'i dene").click(); await toast("Codex bağlı.");
 });

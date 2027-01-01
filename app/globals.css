@@ -112,3 +112,13 @@ button.danger { background: var(--bad); border-color: var(--bad); color: var(--b
 }
 @media (prefers-reduced-motion: reduce) { .steps .now { animation: none; } }
 .usage { display: grid; gap: 6px; } .usage progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); } .usage progress::-webkit-progress-bar { background: var(--line); } .usage progress::-webkit-progress-value { background: var(--bar); border-radius: 4px; } .usage progress::-moz-progress-bar { background: var(--bar); }
+.crewgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; align-items: start; } .crewgrid > section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; min-width: 0; } .crewgrid p { margin: 0; }
+.crewgrid h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 9px; } .lamp { width: 9px; height: 9px; border-radius: 9px; background: var(--line); flex: none; } .crewgrid .on { border-color: var(--bar); } .crewgrid .on .lamp { background: var(--bar); animation: soluk 1.4s ease-in-out infinite alternate; }
+@keyframes soluk { to { opacity: .35; } }
+.doing { font-size: 14px; } div.doing { background: color-mix(in srgb, var(--bar) 12%, transparent); border-radius: 8px; padding: 8px 10px; }
+.ask > summary { font-size: 14px; text-decoration: underline; text-underline-offset: 3px; } .form.tight { gap: 8px; margin-top: 8px; } .form.tight textarea { min-height: 60px; } .cols.wide { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.turn { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; } .turn > summary { padding: 12px 16px; } .turn > summary h3 { display: inline; margin-right: 10px; } .turn ol { list-style: none; margin: 0; padding: 0 16px 10px; }
+.turn li { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); align-items: baseline; } .turn .badge { margin-left: 8px; } .turn .body { padding: 8px 0 4px; display: grid; gap: 10px; } .turn .mine b { text-decoration: underline; text-decoration-color: var(--wait); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.said { white-space: pre-wrap; max-width: 80ch; } .raw { white-space: pre-wrap; font-size: 13px; background: var(--bg); border-radius: 8px; padding: 10px 12px; margin: 6px 0 12px; max-height: 420px; overflow: auto; }
+.code { font: 700 26px/1.2 ui-monospace, monospace; letter-spacing: .06em; }
+@media (prefers-reduced-motion: reduce) { .crewgrid .on .lamp { animation: none; } }

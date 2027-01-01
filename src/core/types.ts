@@ -5,7 +5,7 @@ export type Theme = (typeof THEMES)[number];
 export type Platform = "youtube" | "instagram" | "x" | "tiktok";
 export const PLATFORMS: Platform[] = ["youtube", "instagram", "x", "tiktok"];
 
-export const STATUSES = ["sirada", "uretiliyor", "onay_bekliyor", "onaylandi", "yayinda", "reddedildi", "hata"] as const;
+export const STATUSES = ["sirada", "uretiliyor", "plan_bekliyor", "durduruldu", "onay_bekliyor", "onaylandi", "yayinda", "reddedildi", "hata"] as const;
 export type VideoStatus = (typeof STATUSES)[number];
 
 /** toplanti ve inceleme yalnız tam ekipte vardır. */
@@ -37,6 +37,8 @@ export interface Channel {
   ai_scenes: number;
   /** Video sekiz agent'ın toplantısından ve en az üç taslaktan geçer. Kapalıysa tek senarist ve tek son izleme çalışır. */
   team: boolean;
+  /** Toplantıdan sonra üretim, plan onaylanana kadar durur. Yalnız tam ekipte geçerlidir. */
+  plan_approval: boolean;
 }
 
 /** Kanalın altındaki konu (ör. Tarih). Boş bırakılan ayar kanaldan gelir. `videos.topic` ise tek videonun işlediği konudur. */
@@ -155,8 +157,17 @@ export const CRITICS = ["denetci1", "denetci2", "izleyici"] as const;
 export type Critic = (typeof CRITICS)[number];
 export type Role = Worker | Critic;
 /** `scene` 0 ise yorum bütün videoyadır. */
-export interface TeamNote { by: Critic | "olcum" | "siz"; to: Worker; scene: number; issue: string; fix: string; serious: boolean; done?: boolean }
+export interface TeamNote { by: Critic | "olcum" | "siz"; to: Worker; scene: number; issue: string; fix: string; serious: boolean; done?: boolean; /** Kullanıcının doğrudan bu agent'a yazdığı notun numarası */ note?: number }
 export interface Draft { no: number; /** istek: kullanıcının "şunu değiştir" isteğinin görevlere dağıtılmış hâli */ kind: "istek" | "kagit" | "kurgu"; /** İzleyicinin 10 üzerinden puanı */ score: number | null; missing: number; notes: TeamNote[] }
+/** İşi yapanlar ve denetleyenler dışında kayıtta görünenler: planlayan, doğruluk editörü, kısa yolun görsel editörü ve denetçisi, Codex, ölçüm ve kullanıcının kendisi. */
+export type Agent = Role | "planci" | "dogruluk" | "gorsel" | "denetci" | "cizer" | "olcum" | "siz";
+/** Agent'ın tek bir işi. `round`: kullanıcının kaçıncı değişikliğinden sonra (0: ilk üretim). `claude`: agent "siz" ise değişiklik turu başlatan istek demektir. */
+export interface Run {
+  id: number; video_id: number; round: number; draft: number; agent: Agent; task: string;
+  status: "sirada" | "calisiyor" | "bitti" | "hata" | "durduruldu" | "kesildi";
+  activity: string; result: string; claude: number; again: number; at: string; started_at: string | null; ended_at: string | null;
+}
+export interface AgentNote { id: number; video_id: number; agent: Role; scene: number; text: string; at: string; used_at: string | null; run_id: number | null }
 export interface Team {
   plan: { summary: string; tasks: Record<Role, string>; views: { by: Role; view: string }[] } | null;
   drafts: Draft[];
@@ -166,6 +177,10 @@ export interface Team {
   changing: boolean;
   /** Onaya gelen taslağın numarası. */
   best: number | null;
+  /** Kullanıcı planı onayladı. */
+  approved?: boolean;
+  /** Yinelenen toplantıya verilen önceki plan ve kullanıcının sözü. */
+  before?: { summary: string; text: string };
 }
 
 export interface Video {
@@ -194,6 +209,8 @@ export interface Video {
   /** Son izlemeden sonra yapılan otomatik düzeltme turu sayısı. */
   repaired: number;
   status: VideoStatus;
+  /** Üretim sürerken gelen durdurma isteği. */
+  hold: string | null;
   step: Step | null;
   topic: string;
   angle: string;

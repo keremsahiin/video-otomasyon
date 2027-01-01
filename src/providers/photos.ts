@@ -272,6 +272,8 @@ async function choose(found: { r: MediaRequest; list: Seen[] }[], crew: { kind: 
   if (crew?.brief) content.push({ text: `\nEkip toplantısında size verilen iş: ${crew.brief}` });
   content.push({ text: "\nHer sahne için en uygun adayları sırala." });
   const { picks } = await askClaude({
+    agent: crew ? (crew.kind === "video" ? "video" : "fotograf") : "gorsel", task: `${found.length} çekim için adaylara bakıyor`,
+    tell: (r) => found.map(({ r: q, list }, s) => { const p = r.picks.find((x) => x.scene === s + 1), c = list[(p?.choices[0]?.no ?? 0) - 1]?.c; return `- ${q.query}: ${c ? `${c.title.slice(0, 90) || "adsız"} (${c.source})` : "uygun aday yok"}`; }).join("\n"),
     schema: (crew ? crewSchema : pickSchema) as typeof pickSchema, effort: "low",
     system: `Bir kısa video ekibinin ${crew ? (crew.kind === "video" ? "videocususun: telifsiz video" : "fotoğrafçısısın: telifsiz fotoğraf") + " bulursun" : "görsel editörüsün"}. Her çekime anlatılanı gerçekten gösteren adayları seçer, en iyisinden başlayarak en çok 3 tanesini sıralarsın.
 - Önce doğruluk. Adı belli bir yer, kişi veya eser isteniyorsa başlık ve görüntü tam olarak onu göstermeli; emin değilsen boş liste ver.

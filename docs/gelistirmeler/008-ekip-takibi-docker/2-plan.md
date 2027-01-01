@@ -1,6 +1,6 @@
 # 008 Ekip takibi ve Docker: Plan
 
-Durum: plan review bitti, onay bekliyor
+Durum: bitti, onaylandı (1 Ocak 2027)
 
 ## Ekranlar
 
@@ -64,3 +64,5 @@ Plan mevcut kodla karşılaştırıldı.
 - Bildirim, uyanık tutma ve otomatik başlama bugün üç ayrı yerde; hepsi yardımcıda birleşir, eski yollar silinir.
 
 ## Onay
+
+1 Ocak 2027: "Evet, onaylıyorum".

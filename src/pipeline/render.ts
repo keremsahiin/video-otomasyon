@@ -1,11 +1,12 @@
 import { bundle } from "@remotion/bundler";
-import { ensureBrowser, renderMedia, renderStill, selectComposition } from "@remotion/renderer";
+import { ensureBrowser, makeCancelSignal, renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { MUSIC, ROOT } from "../core/paths";
 import { run } from "../core/run";
+import type { Work } from "../core/trace";
 import { FPS } from "../core/timing";
 import type { Palette, Theme, TimedScene } from "../core/types";
 
@@ -80,7 +81,7 @@ function mix(raw: string, { music, gain, effects }: Sound, seconds: number): str
   return [...inputs, "-filter_complex", `${chain.join(";")};${mixed.join("")}amix=inputs=${mixed.length}:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[son]`, "-map", "0:v", "-map", "[son]", "-t", seconds.toFixed(3)];
 }
 
-export async function renderVideo(props: VideoProps, sound: Sound, outDir: string) {
+export async function renderVideo(props: VideoProps, sound: Sound, outDir: string, w?: Work) {
   await ensureBrowser();
   const files = new Map<string, string>();
   const add = (f: string) => { const k = `${files.size}${path.extname(f)}`; files.set(k, f); return k; };
@@ -95,7 +96,10 @@ export async function renderVideo(props: VideoProps, sound: Sound, outDir: strin
     const serveUrl = await getBundle();
     const composition = await selectComposition({ serveUrl, id: "Kisa", inputProps });
     const raw = path.join(outDir, "ham.mp4");
-    await renderMedia({ composition, serveUrl, codec: "h264", outputLocation: raw, inputProps, crf: 19, pixelFormat: "yuv420p", concurrency: 5, timeoutInMilliseconds: 60_000 });
+    const { cancelSignal, cancel } = makeCancelSignal();
+    if (w?.signal?.aborted) cancel(); else w?.signal?.addEventListener("abort", cancel, { once: true });
+    await renderMedia({ cancelSignal, onProgress: ({ progress }) => w?.act(`Kareleri çiziyor: %${Math.floor(progress * 20) * 5}`), composition, serveUrl, codec: "h264", outputLocation: raw, inputProps, crf: 19, pixelFormat: "yuv420p", concurrency: 5, timeoutInMilliseconds: 60_000 });
+    w?.act("Sesi, müziği ve efektleri karıştırıyor");
     const final = path.join(outDir, "video.mp4");
     await run("ffmpeg", ["-y", "-v", "error", ...mix(raw, sound, composition.durationInFrames / FPS), "-c:v", "copy", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", `${final}.part.mp4`]);
     fs.renameSync(`${final}.part.mp4`, final);

@@ -2,19 +2,18 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { inspect } from "./gorunum";
 import { ROOT, setup } from "./setup";
 
 // İşçi çalışmaz; ekranlar hazır kayıtlarla, her düğme ve hata mesajı tek tek denenir.
 const e = await setup("qa");
-const { page, one, toast, alert, db, BASE } = e;
+const { page, one, toast, alert, db, BASE, until } = e;
 test.after(() => e.close());
 const go = (p: string) => page.goto(BASE + p);
 const btn = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
 const now = () => new Date().toISOString();
-const PAGES = ["/", "/onay", "/videolar", "/konu/1", "/konu/yeni", "/takvim", "/paylasimlar", "/yorumlar", "/kanal", "/baglantilar", "/sistem"];
+const PAGES = ["/", "/onay", "/videolar", "/ekip", "/konu/1", "/konu/yeni", "/takvim", "/paylasimlar", "/yorumlar", "/kanal", "/baglantilar", "/sistem"];
 const script = JSON.stringify({ title: "t", hook: "h", scenes: [{ narration: "Birinci cümle.", visual: "vurgu", headline: "a", items: [] }], description: "d", hashtags: ["a"], x_text: "x", sources: [{ claim: "Dayanak", url: "https://www.kaynak.example/a" }, { claim: "Kötü", url: "javascript:alert(1)" }] });
 function add(status: string, o: Record<string, unknown> = {}) {
   const r = { channel_id: 1, topic_id: 1, status, topic: "Konu", angle: "a", title: `Video ${status}`, description: "Açıklama", hashtags: '["bir","iki"]', x_text: "X metni", script, notes: "[]", file: "video.mp4", thumb: "kapak.jpg", duration: 2, created_at: now(), ...o };
@@ -33,7 +32,7 @@ const wipe = () => db.exec("DELETE FROM comments; DELETE FROM stat_history; DELE
 test("boş hâlde her sayfa açılır, başlığı ve boş durum yazısı doğrudur", async () => {
   const want: Record<string, [string, string]> = {
     "/": ["Bugün", "Hesaplar bağlanıp ilk video yayınlanınca"], "/onay": ["Onay", "Onay bekleyen video yok"], "/videolar": ["Tüm videolar", "Henüz video yok"], "/konu/1": ["Genel", "Bu konuda henüz video yok"], "/konu/yeni": ["Yeni konu", "Kâğıt dokusu"], "/takvim": ["Takvim", "Planlanmış paylaşım yok"],
-    "/paylasimlar": ["Paylaşımlar", "Henüz yayınlanmış gönderi yok"], "/yorumlar": ["Yorumlar", "Henüz yorum yok"], "/kanal": ["Kanal ayarları", "Genel içerik promptu"], "/baglantilar": ["Bağlantılar", "Claude setup token"], "/sistem": ["Sistem", "Henüz yedek alınmadı"],
+    "/paylasimlar": ["Paylaşımlar", "Henüz yayınlanmış gönderi yok"], "/yorumlar": ["Yorumlar", "Henüz yorum yok"], "/kanal": ["Kanal ayarları", "Genel içerik promptu"], "/baglantilar": ["Bağlantılar", "Claude setup token"], "/ekip": ["Ekip", "Şu an üretilen video yok, ekip boşta."], "/sistem": ["Sistem", "Henüz yedek alınmadı"],
   };
   await go("/");
   for (const p of PAGES) {
@@ -243,12 +242,12 @@ test("bağlantılar: her anahtar kaydedilir ve silinir, YouTube izni, servis ekl
 });
 test("sistem: anahtarlar, yedek, model adları", async () => {
   await go("/sistem");
-  for (const [n, on, off] of [["Mac bildirimleri", "Bildirimler açıldı.", "Bildirimler kapatıldı."], ["Eski ara dosyaları sil", "Eski dosya temizliği açıldı.", "Eski dosya temizliği kapatıldı."]]) {
+  for (const [n, on, off] of [["Mac bildirimleri", "Bildirimler açıldı.", "Bildirimler kapatıldı."], ["Eski ara dosyaları sil", "Eski dosya temizliği açıldı.", "Eski dosya temizliği kapatıldı."], ["Üretim sürerken Mac'i uyanık tut", "Uyanık tutma açıldı.", "Uyanık tutma kapatıldı."]]) {
     const s = page.getByRole("switch", { name: n }); assert.equal(await s.getAttribute("aria-checked"), "true"); await s.click(); await toast(off); await s.click(); await toast(on);
   }
-  const plist = path.join(e.dir, "agents/local.video-otomasyon.plist"), s = page.getByRole("switch", { name: "Mac açılınca başla" });
-  await s.click(); await toast("Otomasyon artık oturum açılınca başlayacak."); assert.ok(fs.existsSync(plist)); execFileSync("plutil", ["-lint", plist]); assert.ok(fs.readFileSync(plist, "utf8").includes(path.join(ROOT, "Baslat.command")));
-  await s.click(); await toast("Otomatik başlatma kapatıldı."); assert.ok(!fs.existsSync(plist));
+  const flag = path.join(e.dir, "baslangic"), s = page.getByRole("switch", { name: "Mac açılınca başla" }); await page.getByText("Mac yardımcısı çalışıyor.").waitFor();
+  await s.click(); await toast("Otomasyon artık oturum açılınca başlayacak."); await until("yardımcı ayarı aldı", () => fs.existsSync(flag), 10);
+  await s.click(); await toast("Otomatik başlatma kapatıldı."); await until("yardımcı ayarı sildi", () => !fs.existsSync(flag), 10);
   await btn("Şimdi yedekle").click(); await toast("Yedek alındı."); await page.getByText(/Son yedek: \d+ /).waitFor(); assert.equal(fs.readdirSync(path.join(e.data, "yedek")).length, 1);
   await page.getByLabel("Claude modeli").fill("kötü ad; rm"); await btn("Modelleri kaydet").click(); await alert("Model adı yalnızca");
   await page.getByLabel("Claude modeli").fill("claude-sonnet-5-6"); await btn("Modelleri kaydet").click(); await toast("Modeller kaydedildi."); await page.reload(); assert.equal(await page.getByLabel("Claude modeli").inputValue(), "claude-sonnet-5-6");
