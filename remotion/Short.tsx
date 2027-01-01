@@ -106,12 +106,16 @@ const Count: React.FC<{ text: string; delay?: number }> = ({ text, delay = 0 }) 
 const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div style={{ textShadow: useLook().over ? "0 4px 26px rgba(0,0,0,.75)" : undefined, position: "absolute", left: SAFE.left, right: SAFE.right, top: 260, height: 1010, display: "flex", flexDirection: "column", justifyContent: "center", gap: 48, fontFamily: useLook().font }}>{children}</div>
 );
+/** İstekte sayı rengi söylendiyse yazının içindeki rakamlar o renkte olur. */
+const Tinted: React.FC<{ text: string }> = ({ text }) => {
+  const look = useLook(), words = text.split(/\s+/), hot = numberWords(words);
+  if (!look.num || !hot.some(Boolean)) return <Count text={text} />;
+  return <>{words.map((w, i) => <span key={i} style={hot[i] ? { color: look.num } : undefined}>{i ? " " : ""}{hot[i] && countUp(text, 0) !== text ? <Count text={w} /> : w}</span>)}</>;
+};
 const Heading: React.FC<{ text: string; color: string; size?: number }> = ({ text, color, size = 104 }) => {
   const p = usePop(0), look = useLook();
   if (!text) return null;
-  const words = text.split(/\s+/), hot = numberWords(words);
-  const body = look.num && hot.some(Boolean) ? words.map((w, i) => <span key={i} style={hot[i] ? { color: look.num } : undefined}>{i ? " " : ""}{hot[i] && countUp(text, 0) !== text ? <Count text={w} /> : w}</span>) : <Count text={text} />;
-  return <div style={{ color, fontSize: fit(text, size, 870), fontWeight: look.weight - 40, lineHeight: 1.05, letterSpacing: look.spacing, opacity: p, transform: `translateY(${(1 - p) * 40}px)` }}>{body}</div>;
+  return <div style={{ color, fontSize: fit(text, size, 870), fontWeight: look.weight - 40, lineHeight: 1.05, letterSpacing: look.spacing, opacity: p, transform: `translateY(${(1 - p) * 40}px)` }}><Tinted text={text} /></div>;
 };
 
 const BigNumber: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
@@ -143,17 +147,19 @@ const useReveal = (count: number, s: TimedScene) => {
   const f = useCurrentFrame();
   return (i: number) => spring({ frame: f - revealAt(i, count, s), fps: FPS, config: { damping: 16, stiffness: 150 } });
 };
+/** Kalabalık görüntünün üstünde satırlar okunsun diye arkalarına yarı saydam zemin girer. */
+const usePlate = (): React.CSSProperties => { const look = useLook(), p = usePop(2, 20); return look.over ? { background: `rgba(6,9,12,${0.58 * Math.min(1, p)})`, borderRadius: look.radius + 6, padding: "34px 36px", margin: "0 -36px" } : {}; };
 const List: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
-  const reveal = useReveal(s.items.length, s);
+  const reveal = useReveal(s.items.length, s), plate = usePlate();
   return (
     <Stage>
       <Heading text={s.headline} color={mark} size={116} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 34 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 34, ...plate }}>
         {s.items.map((it, i) => {
           const p = reveal(i);
           return (
             <div key={i} style={{ opacity: p, transform: `translateX(${(1 - p) * -70}px)`, borderTop: `6px solid ${mark}`, paddingTop: 24, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 30, color: ink }}>
-              <span style={{ fontSize: fit(it.label, 84, it.display && it.display !== it.label ? 520 : 870), fontWeight: 650, lineHeight: 1.1, letterSpacing: "-0.02em" }}>{it.label}</span>
+              <span style={{ fontSize: fit(it.label, 84, it.display && it.display !== it.label ? 520 : 870), fontWeight: 650, lineHeight: 1.1, letterSpacing: "-0.02em" }}><Tinted text={it.label} /></span>
               {it.display && it.display !== it.label ? <span style={{ fontSize: fit(it.display, 66, 330), fontWeight: 800, color: mark, textAlign: "right", flexShrink: 0, maxWidth: 380 }}><Count text={it.display} delay={revealAt(i, s.items.length, s)} /></span> : null}
             </div>
           );
@@ -194,7 +200,7 @@ const Columns: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, in
   return (
     <Stage>
       <Heading text={s.headline} color={ink} size={88} />
-      <div style={{ position: "relative", height: 720, perspective: 1500, perspectiveOrigin: "50% 10%" }}>
+      <div style={{ position: "relative", height: 760, perspective: 1800, perspectiveOrigin: "50% 10%", transform: "scale(1.08)" }}>
         <div style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", transform: `rotateX(-12deg) rotateY(${turn}deg)` }}>
           {s.items.map((it, i) => {
             const p = reveal(i), top = (it.value ?? 0) === max, c = top ? mark : plain, h = Math.max(10, ((it.value ?? 0) / max) * 400 * p);
@@ -204,7 +210,7 @@ const Columns: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, in
                 <i style={{ ...box(mix(c, "#ffffff", 0.35), mix(c, "#ffffff", 0.2)), top: 0, left: 0, width: w, height: w, transformOrigin: "0 0", transform: "rotateX(-90deg)" }} />
                 <i style={{ ...box(c, mix(c, "#000000", 0.5)), top: 0, left: 0, width: w, height: h }} />
                 <div style={{ position: "absolute", left: (w - room) / 2 + 12, width: room, bottom: "100%", marginBottom: 26 + w * 0.34, transform: `rotateY(${-turn}deg) rotateX(12deg)`, transformOrigin: "50% 100%" }}>
-                  <div style={{ color: top ? mark : look.num ?? ink, fontSize: big, fontWeight: look.weight, lineHeight: 0.95, letterSpacing: "-0.04em" }}><Count text={it.display} delay={revealAt(i, n, s)} /></div>
+                  <div style={{ color: top ? mark : look.num ?? ink, fontSize: big, fontWeight: look.weight, lineHeight: 0.95, letterSpacing: "-0.04em" }}>{it.display.split(/\s+/).map((x, k) => <div key={k} style={/\d/.test(x) ? { fontSize: Math.min(big * 1.7, room / (x.length * 0.66)) } : undefined}>{/\d/.test(x) && countUp(it.display, 0) !== it.display ? <Count text={x} delay={revealAt(i, n, s)} /> : x}</div>)}</div>
                   <div style={{ color: ink, fontSize: small, fontWeight: 650, lineHeight: 1.1, marginTop: 8 }}>{it.label}</div>
                 </div>
               </div>
@@ -260,12 +266,13 @@ const Emphasis: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, i
 const Timeline: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
   const reveal = useReveal(s.items.length, s), look = useLook();
   const f = useCurrentFrame();
+  const plate = usePlate();
   const grow = interpolate(f, [4, Math.max(20, s.duration * FPS * 0.62)], [0, 1], clamp);
   const dense = s.items.length > 3;
   return (
     <Stage>
       <Heading text={s.headline} color={ink} size={dense ? 84 : 100} />
-      <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: dense ? 30 : 48, paddingLeft: 74 }}>
+      <div style={plate}><div style={{ position: "relative", display: "flex", flexDirection: "column", gap: dense ? 30 : 48, paddingLeft: 74 }}>
         <div style={{ position: "absolute", left: 17, top: 24, bottom: 24, width: 6, background: mark, opacity: 0.9, transform: `scaleY(${grow})`, transformOrigin: "top" }} />
         {s.items.map((it, i) => {
           const p = reveal(i);
@@ -277,6 +284,7 @@ const Timeline: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, i
             </div>
           );
         })}
+      </div>
       </div>
     </Stage>
   );
@@ -342,14 +350,15 @@ const CUT = 5;
 /** Tek çekim: video kendi hareketiyle, fotoğraf yavaş kamera hareketiyle akar. */
 const ClipView: React.FC<{ c: Clip; n: number; frames: number; framed: boolean; dim: boolean }> = ({ c, n, frames, framed, dim }) => {
   // Gece çekimi gibi koyu görüntü grafiğin arkasında kaybolmasın.
-  const lift = dim && (c.light ?? 0.3) < 0.3 ? ` brightness(${1 + (0.3 - c.light!) * 2.4})` : "";
+  const lift = dim && (c.light ?? 0.3) < 0.3 ? ` brightness(${1 + (0.3 - c.light!) * 1.2})` : "";
   const f = useCurrentFrame(), look = useLook(), tone = `${toneOf(look) ?? ""}${lift}`.trim() || undefined, card = usePop(2, 18), p = f / frames;
-  const zoom = c.kind === "video" ? 1 + p * 0.05 : n % 2 ? 1.16 - p * 0.12 : 1.04 + p * 0.12, pan = c.kind === "image" ? (n % 4 < 2 ? 1 : -1) * (p - 0.5) * 46 : 0;
-  const at = `${c.focus[0]}% ${c.focus[1]}%`;
-  const fill: React.CSSProperties = { width: "100%", height: "100%", objectFit: "cover", objectPosition: at, transform: `scale(${zoom}) translateX(${pan}px)`, transformOrigin: at, filter: tone };
+  const near = c.close && !framed;
+  const zoom = near ? 1.5 - p * 0.1 : c.kind === "video" ? 1 + p * 0.05 : n % 2 ? 1.16 - p * 0.12 : 1.04 + p * 0.12, pan = c.kind === "image" ? (n % 4 < 2 ? 1 : -1) * (p - 0.5) * 46 : 0;
+  const at = `${c.focus[0]}% ${c.focus[1]}%`, origin = near ? (n % 2 ? "24% 38%" : "76% 44%") : at;
+  const fill: React.CSSProperties = { width: "100%", height: "100%", objectFit: "cover", objectPosition: at, transform: `scale(${zoom}) translateX(${pan}px)`, transformOrigin: origin, filter: tone };
   return (
     <AbsoluteFill style={{ opacity: c.from ? interpolate(f, [0, CUT], [0, 1], clamp) : 1, overflow: "hidden", background: look.dark }}>
-      {c.kind === "video" ? <OffthreadVideo src={c.file} muted style={fill} /> : framed ? (
+      {c.kind === "video" ? <OffthreadVideo src={c.file} trimBefore={c.skip || undefined} muted style={fill} /> : framed ? (
         <>
           {/* Zemindeki bulanık kopya küçük çizilip büyütülür: her karede tam boy bulanıklık kurguyu yavaşlatır. */}
           <div style={{ position: "absolute", width: 270, height: 480, transform: "scale(4.3)", transformOrigin: "0 0", left: -40, top: -72, filter: `blur(11px) brightness(.5) ${tone ?? ""}` }}><Img src={c.file} style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>
@@ -365,7 +374,7 @@ const ClipView: React.FC<{ c: Clip; n: number; frames: number; framed: boolean; 
 const Clips: React.FC<{ s: TimedScene; index: number; frames: number; dim: boolean }> = ({ s, index, frames, dim }) => {
   const f = useCurrentFrame(), list = s.clips!;
   const now = list.findLast((c) => f >= c.from) ?? list[0], framed = !dim && Boolean(now.framed);
-  const k = interpolate(now.light ?? 0.3, [0.08, 0.5, 0.8], [0.45, 1, 1.35], clamp);
+  const k = interpolate(now.light ?? 0.3, [0.08, 0.5, 0.8], [0.65, 1.1, 1.45], clamp);
   return (
     <AbsoluteFill>
       {list.map((c, k) => {

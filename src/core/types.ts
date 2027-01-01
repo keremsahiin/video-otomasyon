@@ -202,6 +202,10 @@ export interface Post {
 export interface Clip {
   file: string; kind: "video" | "image"; from: number; frames: number; seconds: number | null;
   focus: [number, number]; credit: string | null; screen: string | null; framed?: boolean; light?: number;
+  /** Aynı görüntünün ikinci gelişi; yakın planla gösterilir ki görüntü değişmiş olsun. */
+  close?: boolean;
+  /** Videonun kaçıncı karesinden başlar; ikinci gelişinde kaldığı yerden sürer. */
+  skip?: number;
 }
 
 export interface TimedScene extends Scene {

@@ -88,6 +88,8 @@ async function find(r: MediaRequest, exclude: Set<string>, on: Allowed): Promise
   for (const q of [r.query, r.alt, shorter].filter((x, i, l) => x.trim() && l.indexOf(x) === i)) {
     for (const source of groups.flat()) {
       if (out.size >= enough) break;
+      // Wikimedia'da video azdır ve arama sık sık meşguldür; yalnız ilk sözle bir kez sorulur.
+      if (source === commonsVideos && q !== r.query) continue;
       try {
         let n = 0;
         // Tek kaynak bütün yeri doldurmasın; farklı kaynaklardan aday kalsın.
@@ -145,7 +147,7 @@ async function fetchStill(c: Candidate, r: MediaRequest, focus: [number, number]
 const stockSite = (c: Candidate) => c.source === "Pexels" || c.source === "Pixabay";
 const credit = (c: Candidate) => (stockSite(c) ? `${c.author} / ${c.source}` : `${c.author}, ${c.license}, ${c.source} ${c.page} (kırpıldı)`);
 /** Pexels ve Pixabay ekranda ad istemez; açık lisanslı arşiv görüntüsünde ad ekranda da yazar. */
-const screen = (c: Candidate) => (stockSite(c) ? undefined : `Görsel: ${c.author} / ${c.license}`);
+const screen = (c: Candidate) => (stockSite(c) ? undefined : `Görsel: ${c.author.length > 34 ? `${c.author.slice(0, 32).trimEnd()}…` : c.author} / ${c.license}`);
 
 const BATCH = 6;
 /** Her çekime bir görüntü. Adaylara Claude bakar; arama sonucunun ilk sırası çoğu zaman tabela veya alakasız kare olur. */
@@ -217,7 +219,7 @@ async function choose(found: { r: MediaRequest; list: { c: Candidate; preview: s
     schema: pickSchema, effort: "low",
     system: `Bir kısa video ekibinin görsel editörüsün. Her çekime anlatılanı gerçekten gösteren adayları seçer, en iyisinden başlayarak en çok 3 tanesini sıralarsın.
 - Önce doğruluk. Adı belli bir yer, kişi veya eser isteniyorsa başlık ve görüntü tam olarak onu göstermeli; emin değilsen boş liste ver.
-- Genel görüntüde anlatılan şeyi göstermesi yeter. Ama başka bir olayın veya başka bir spor dalının açıkça tanınan görüntüsünü seçme: yanlış yılın skorbordu, turnuva afişi, başka takımın adı gibi.
+- Genel görüntüde anlatılan şeyi açıkça göstermesi yeter. Ama başka bir olayın, kulübün veya spor dalının tanınan görüntüsünü seçme: okunan kulüp adı veya arma, yanlış yılın skorbordu, turnuva afişi gibi. Gösterilmesi gerekenle bağı zayıf, ne olduğu anlaşılmayan veya yalnız kelimesi tutan adaylar için boş liste ver; o çekim başka yoldan tamamlanır.
 - Sonra güzellik: net, konusu belli, sinematik ve dikey kırpılınca bozulmayan kare. Uygunlukları yakınsa videoyu fotoğrafa tercih et. Tabela, harita, belge taraması, kolaj, filigran, kanal logosu, üstüne yazı basılmış, eğri veya bulanık adayı seçme.
 - Aynı adayı ve neredeyse aynı kareyi iki sahnede ilk sıraya koyma.
 - Yakın çekimde tanınan sıradan insanları gösteren arşiv fotoğrafından kaçın.

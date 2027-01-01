@@ -53,8 +53,9 @@ test("uzun sahnede görüntü değişir; kısa klip kendi payından uzun sürmez
   assert.deepEqual([2, 3.5, 5.2, 8, 20].map((s) => shotCount(s * FPS)), [1, 1, 2, 3, 4]);
   assert.equal(splitShots(100, 3).reduce((n, x) => n + x.frames, 0), 100);
   const film = (seconds: number, id: string) => ({ file: `${id}.mp4`, kind: "video" as const, id, focus: [50, 50] as [number, number], width: 1080, height: 1920, seconds, query: "", credit: "a" });
-  assert.deepEqual(arrange(180, 2, [film(7, "a")]).map((c) => c.frames), [180]);
-  const short = arrange(180, 2, [film(3.5, "a")]); assert.deepEqual(short.map((c) => [c.from, c.frames]), [[0, 90], [90, 90]]);
+  assert.deepEqual(arrange(180, 2, [film(7, "a")]).map((c) => [c.frames, c.skip, c.close]), [[90, 0, false], [90, 90, true]], "uzun klip kaldığı yerden, yakın planla sürer");
+  const short = arrange(180, 2, [film(3.5, "a")]); assert.deepEqual(short.map((c) => [c.from, c.frames, c.skip]), [[0, 90, 0], [90, 90, 0]]);
+  const still = arrange(180, 2, [{ ...film(0, "c"), kind: "image", seconds: null }]); assert.deepEqual(still.map((c) => c.close), [false, true], "tek fotoğraf bir uzak bir yakın gösterilir");
   const wide = arrange(90, 1, [{ ...film(0, "b"), kind: "image", width: 1600, height: 800, seconds: null }]); assert.equal(wide[0].framed, true);
 });
 test("grafik sahnesi gerçek görüntü ister; düz zemin yalnız istenirse", () => {

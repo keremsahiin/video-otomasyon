@@ -14,7 +14,7 @@ const schema = z.object({
 });
 
 /** Bitmiş videonun her çekiminden bir kareye bakar; istenen şartları ve göze çarpan kusurları denetler. */
-export async function watchVideo(file: string, v: Video, scenes: TimedScene[], usable: string, problems: string[], o: { fixedText: boolean; facts: string[] }): Promise<Review & { fix: string }> {
+export async function watchVideo(file: string, v: Video, scenes: TimedScene[], usable: string, problems: string[], o: { fixedText: boolean; facts: string[]; request: string }): Promise<Review & { fix: string }> {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "izle-"));
   try {
     const content: Part[] = [];
@@ -28,7 +28,7 @@ export async function watchVideo(file: string, v: Video, scenes: TimedScene[], u
     await Promise.all([[0.4, first] as const, ...shots.flatMap((x) => x.frames.map((f) => [f.t, f.jpg] as const))].map(([t, jpg]) => run("ffmpeg", ["-y", "-v", "error", "-ss", t.toFixed(2), "-i", file, "-frames:v", "1", "-vf", "scale=432:-2", "-q:v", "3", jpg])));
     content.push({ text: `Video: ${v.title}\nToplam ${total.toFixed(1)} saniye, ${scenes.length} sahne.\n\nİlk kare (0,4. saniye):` }, { image: first });
     for (const { i, s, frames } of shots) content.push({ text: `Sahne ${i + 1} (${s.visual}, ${(s.from / FPS).toFixed(1)}-${((s.from + s.frames) / FPS).toFixed(1)}. saniye${s.screen_credit ? `, ${s.screen_credit}` : ""}). Söylenen: ${s.narration}` }, ...frames.flatMap((f) => [{ text: `${f.t.toFixed(1)}. saniye:` }, { image: f.jpg }]));
-    content.push({ text: `\nDosyadan ve kurgudan ölçülenler (kesin bilgi):\n${o.facts.map((f) => `- ${f}`).join("\n")}${scenes.some((s) => s.visual === "gorsel") ? "\nHareket: gorsel sahnelerde kamera, öndeki nesne ve ortamdaki parçacıklar hareket eder; kareler bunun tek anıdır." : ""}\n\nİstenen şartlar:\n${v.requirements.map((r, i) => `${i + 1}. ${r}`).join("\n") || "yok"}\n\nÜretimde bilinen sorunlar:\n${problems.join("\n") || "yok"}\n\nSenaristin kullanabildiği sahne türleri: ${usable}${o.fixedText ? "\nSeslendirmeyi ve ekran yazılarını kanal sahibi hazır verdi; fix alanında bunların değişmesini isteme." : ""}` });
+    content.push({ text: `\nDosyadan ve kurgudan ölçülenler (kesin bilgi):\n${o.facts.map((f) => `- ${f}`).join("\n")}${scenes.some((s) => s.visual === "gorsel") ? "\nHareket: gorsel sahnelerde kamera, öndeki nesne ve ortamdaki parçacıklar hareket eder; kareler bunun tek anıdır." : ""}${o.request ? `\n\nKanal sahibinin isteğinin aslı (metin, sayı ve sıra karşılaştırması için; yalnız bu videoya düşen kısmı geçerlidir):\n<istek_metni>\n${o.request}\n</istek_metni>` : ""}\n\nİstenen şartlar:\n${v.requirements.map((r, i) => `${i + 1}. ${r}`).join("\n") || "yok"}\n\nÜretimde bilinen sorunlar:\n${problems.join("\n") || "yok"}\n\nSenaristin kullanabildiği sahne türleri: ${usable}${o.fixedText ? "\nSeslendirmeyi ve ekran yazılarını kanal sahibi hazır verdi; fix alanında bunların değişmesini isteme." : ""}` });
     const r = await askClaude({
       schema, effort: "medium", prompt: content,
       system: `Yayın öncesi son izlemeyi yapan titiz bir video denetçisisin. Yalnızca gördüğün kareye ve söylenen metne dayanırsın.

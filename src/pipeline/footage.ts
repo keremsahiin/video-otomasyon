@@ -83,17 +83,18 @@ function wants(s: TimedScene): Want[] {
 }
 interface Found { file: string; kind: "video" | "image"; id: string; focus: [number, number]; width: number; height: number; light?: number; seconds: number | null; query: string; credit: string | null; screen?: string }
 
-/** Bulunan görüntüleri sahneye yayar. Klip kendi payından uzun süremez; yetmezse aynı görüntüler döner. */
+/** Bulunan görüntüleri sahneye yayar. Klip kendi payından uzun süremez. Görüntü azsa aynısı bir uzak bir yakın planla döner:
+ *  hiçbir plan 2-3 saniyeden uzun sürmez. */
 export function arrange(frames: number, planned: number, found: Found[]): Clip[] {
-  const room = (x: Found, n: number) => x.kind === "image" || (x.seconds ?? 0) * FPS >= n + 11;
-  const even = splitShots(frames, found.length);
-  const parts = even.every((p, k) => room(found[k], p.frames)) ? even : splitShots(frames, Math.max(planned, found.length));
-  return parts.map((p, k) => {
-    const x = found[k % found.length], scale = Math.max(1080 / x.width, 1920 / x.height);
+  const used = new Map<Found, number>();
+  return splitShots(frames, Math.max(planned, found.length)).map((p, k) => {
+    const x = found[k % found.length], before = used.get(x) ?? 0, skip = (x.seconds ?? 0) * FPS >= before + p.frames + 11 ? before : 0;
+    used.set(x, skip + p.frames);
+    const scale = Math.max(1080 / x.width, 1920 / x.height);
     return {
-      ...p, file: x.file, kind: x.kind, seconds: x.seconds, credit: x.credit, screen: x.screen ?? null, light: x.light,
+      ...p, skip, file: x.file, kind: x.kind, seconds: x.seconds, credit: x.credit, screen: x.screen ?? null, light: x.light,
       focus: [shift(x.width * scale, 1080, x.focus[0], 0.5), shift(x.height * scale, 1920, x.focus[1], 0.45)],
-      framed: x.kind === "image" && (scale > 1.6 || x.width / x.height > 1.9),
+      close: Math.floor(k / found.length) % 2 === 1, framed: x.kind === "image" && (scale > 1.6 || x.width / x.height > 1.9),
     };
   });
 }
@@ -168,8 +169,8 @@ async function addClips(ch: Profile, dir: string, scenes: TimedScene[], flat: bo
   } else for (const d of todo) try { await aiImage(d.prompt, d.file, ch.image_service); await keep(d.file); } catch (e) { errors.set(d.file, (e as Error).message); }
   for (const i of bare) {
     const d = draw.find((x) => x.i === i), m = d && readMeta(d.file);
-    if (picture(scenes[i])) fallback(i, "uygun görüntü bulunamadı");
-    if (m) Object.assign(scenes[i], { drawn: true, clips: arrange(scenes[i].frames, 1, [{ file: d.file, kind: "image", id: d.file, focus: [50, 50], width: m.width, height: m.height, light: m.light, seconds: null, query: "", credit: null }]) });
+    if (picture(scenes[i]) && !m) fallback(i, "uygun görüntü bulunamadı");
+    if (m) Object.assign(scenes[i], { drawn: true, clips: arrange(scenes[i].frames, shotCount(scenes[i].frames), [{ file: d.file, kind: "image", id: d.file, focus: [50, 50], width: m.width, height: m.height, light: m.light, seconds: null, query: "", credit: null }]) });
     else notes.push(`Üretim: Sahne ${i + 1} arkasına uygun gerçek görüntü bulunamadı, düz zemin kullanıldı${d && errors.get(d.file) ? ` (${errors.get(d.file)})` : ""}`);
   }
 }

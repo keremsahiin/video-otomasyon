@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { channel, log, profile, setStep, updateVideo, video } from "../core/db";
+import { channel, log, profile, series, setStep, updateVideo, video } from "../core/db";
 import { ROOT, videoDir } from "../core/paths";
 import { speak, type Spoken } from "../providers/voice";
 import { CODEX, codexBusy } from "../providers/codex";
@@ -86,7 +86,7 @@ export async function produce(id: number): Promise<void> {
   const q = await checkVideo(final, ch, script.scenes.map((s, i) => ({ text: s.narration, heard: voices[i].heard })), fixed, v.target_seconds);
   let review: Review | null = null, fix = "";
   try {
-    ({ fix, ...review } = await watchVideo(final, v, scenes, usableStyles(ch).join(", "), notes.filter((n) => n.startsWith("Üretim:")), { fixedText: v.given.length > 0, facts: facts(ch, v, script, scenes, sound, q) }));
+    ({ fix, ...review } = await watchVideo(final, v, scenes, usableStyles(ch).join(", "), notes.filter((n) => n.startsWith("Üretim:")), { fixedText: v.given.length > 0, facts: facts(ch, v, script, scenes, sound, q), request: v.wish || (v.series_id ? series(v.series_id)?.request : "") || "" }));
   } catch (e) { notes.push(`Üretim: Son izleme yapılamadı, videoyu dikkatle izleyin (${(e as Error).message.slice(0, 160)})`); }
   // Baştan yapılamaz denen istekler de onay ekranında nedeniyle durur.
   if (review && v.limits.length) review.requirements.push(...v.limits.map((l) => ({ requirement: l.requirement, ok: false, note: l.why, state: "olamaz" as const })));
