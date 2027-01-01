@@ -1,5 +1,5 @@
 import "@fontsource-variable/bricolage-grotesque/index.css";
-import "@fontsource-variable/fraunces/index.css";
+import "./fraunces.css";
 import "@fontsource-variable/instrument-sans/index.css";
 import React from "react";
 import {
@@ -7,6 +7,7 @@ import {
 } from "remotion";
 import { countUp, numberWords } from "../src/core/count";
 import { FPS } from "../src/core/timing";
+import { shrink, textHeight } from "../src/core/wrap";
 import type { Clip, Palette, Theme, TimedScene } from "../src/core/types";
 import { Living } from "./Living";
 import { LOOKS, lum, mix, readable, surface, textOn, type Look, type Surface } from "./look";
@@ -103,8 +104,12 @@ const Count: React.FC<{ text: string; delay?: number }> = ({ text, delay = 0 }) 
   const p = interpolate(useCurrentFrame() - delay, [2, 30], [0, 1], out);
   return <span style={{ fontVariantNumeric: "tabular-nums" }}>{countUp(text, p)}</span>;
 };
+/** Yazı alanının yüksekliği; altı altyazıya aittir. */
+const ROOM = 1010;
+/** Başlık ve satırların arkasındaki levha düşünce maddelere kalan yer. */
+const roomUnder = (title: string, size: number) => ROOM - 48 - 68 - (title ? textHeight(title, fit(title, size, 870), 870, 1.05) : 0);
 const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div style={{ textShadow: useLook().over ? "0 4px 26px rgba(0,0,0,.75)" : undefined, position: "absolute", left: SAFE.left, right: SAFE.right, top: 260, height: 1010, display: "flex", flexDirection: "column", justifyContent: "center", gap: 48, fontFamily: useLook().font }}>{children}</div>
+  <div style={{ textShadow: useLook().over ? "0 4px 26px rgba(0,0,0,.75)" : undefined, position: "absolute", left: SAFE.left, right: SAFE.right, top: 260, height: ROOM, display: "flex", flexDirection: "column", justifyContent: "center", gap: 48, fontFamily: useLook().font }}>{children}</div>
 );
 /** İstekte sayı rengi söylendiyse yazının içindeki rakamlar o renkte olur. */
 const Tinted: React.FC<{ text: string }> = ({ text }) => {
@@ -150,17 +155,19 @@ const useReveal = (count: number, s: TimedScene) => {
 /** Kalabalık görüntünün üstünde satırlar okunsun diye arkalarına yarı saydam zemin girer. */
 const usePlate = (): React.CSSProperties => { const look = useLook(), p = usePop(2, 20); return look.over ? { background: `rgba(6,9,12,${0.58 * Math.min(1, p)})`, borderRadius: look.radius + 6, padding: "34px 36px", margin: "0 -36px" } : {}; };
 const List: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
-  const reveal = useReveal(s.items.length, s), plate = usePlate();
+  const reveal = useReveal(s.items.length, s), plate = usePlate(), side = (it: TimedScene["items"][number]) => Boolean(it.display && it.display !== it.label);
+  const size = (it: TimedScene["items"][number], k: number) => fit(it.label, 84 * k, side(it) ? 520 : 870);
+  const k = shrink(roomUnder(s.headline, 116), (x) => s.items.reduce((n, it) => n + 30 * x + textHeight(it.label, size(it, x), side(it) ? 500 : 860), 34 * x * (s.items.length - 1)));
   return (
     <Stage>
       <Heading text={s.headline} color={mark} size={116} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 34, ...plate }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 34 * k, ...plate }}>
         {s.items.map((it, i) => {
           const p = reveal(i);
           return (
-            <div key={i} style={{ opacity: p, transform: `translateX(${(1 - p) * -70}px)`, borderTop: `6px solid ${mark}`, paddingTop: 24, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 30, color: ink }}>
-              <span style={{ fontSize: fit(it.label, 84, it.display && it.display !== it.label ? 520 : 870), fontWeight: 650, lineHeight: 1.1, letterSpacing: "-0.02em" }}><Tinted text={it.label} /></span>
-              {it.display && it.display !== it.label ? <span style={{ fontSize: fit(it.display, 66, 330), fontWeight: 800, color: mark, textAlign: "right", flexShrink: 0, maxWidth: 380 }}><Count text={it.display} delay={revealAt(i, s.items.length, s)} /></span> : null}
+            <div key={i} style={{ opacity: p, transform: `translateX(${(1 - p) * -70}px)`, borderTop: `6px solid ${mark}`, paddingTop: 24 * k, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 30, color: ink }}>
+              <span style={{ fontSize: size(it, k), fontWeight: 650, lineHeight: 1.1, letterSpacing: "-0.02em" }}><Tinted text={it.label} /></span>
+              {side(it) ? <span style={{ fontSize: fit(it.display, Math.max(54, 66 * k), 330), fontWeight: 800, color: mark, textAlign: "right", flexShrink: 0, maxWidth: 380 }}><Count text={it.display} delay={revealAt(i, s.items.length, s)} /></span> : null}
             </div>
           );
         })}
@@ -223,13 +230,13 @@ const Columns: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, in
 };
 const Bars: React.FC<{ s: TimedScene; ink: string; mark: string }> = (o) => (o.s.items.length <= 4 ? <Columns {...o} /> : <Rows {...o} />);
 const Rows: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
-  const reveal = useReveal(s.items.length, s), look = useLook();
+  const reveal = useReveal(s.items.length, s), look = useLook(), plate = usePlate();
   const max = Math.max(...s.items.map((i) => i.value ?? 0), 1e-9);
   const dense = s.items.length > 3;
   return (
     <Stage>
       <Heading text={s.headline} color={ink} size={dense ? 84 : 104} />
-      <div style={{ display: "flex", flexDirection: "column", gap: dense ? 20 : 34 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: dense ? 20 : 34, ...plate }}>
         {s.items.map((it, i) => {
           const p = reveal(i);
           const top = (it.value ?? 0) === max;
@@ -268,19 +275,20 @@ const Timeline: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, i
   const f = useCurrentFrame();
   const plate = usePlate();
   const grow = interpolate(f, [4, Math.max(20, s.duration * FPS * 0.62)], [0, 1], clamp);
-  const dense = s.items.length > 3;
+  const dense = s.items.length > 3, [big, small, gap] = dense ? [72, 48, 30] : [96, 60, 48];
+  const k = shrink(roomUnder(s.headline, dense ? 84 : 100), (x) => s.items.reduce((n, it) => n + textHeight(it.display, fit(it.display, big * x, 780), 780, 1) + 8 + textHeight(it.label, fit(it.label, small * x, 780), 780, 1.15), gap * x * (s.items.length - 1)));
   return (
     <Stage>
       <Heading text={s.headline} color={ink} size={dense ? 84 : 100} />
-      <div style={plate}><div style={{ position: "relative", display: "flex", flexDirection: "column", gap: dense ? 30 : 48, paddingLeft: 74 }}>
+      <div style={plate}><div style={{ position: "relative", display: "flex", flexDirection: "column", gap: gap * k, paddingLeft: 74 }}>
         <div style={{ position: "absolute", left: 17, top: 24, bottom: 24, width: 6, background: mark, opacity: 0.9, transform: `scaleY(${grow})`, transformOrigin: "top" }} />
         {s.items.map((it, i) => {
           const p = reveal(i);
           return (
             <div key={i} style={{ position: "relative", opacity: Math.min(1, p * 1.4), transform: `translateX(${(1 - p) * 50}px)` }}>
-              <div style={{ position: "absolute", left: -74, top: dense ? 14 : 22, width: 40, height: 40, borderRadius: 40, background: mark, transform: `scale(${p})` }} />
-              <div style={{ color: mark, fontSize: fit(it.display, dense ? 72 : 96, 780), fontWeight: look.weight, lineHeight: 1, letterSpacing: look.spacing, fontVariantNumeric: "lining-nums tabular-nums" }}>{it.display}</div>
-              <div style={{ color: ink, fontSize: fit(it.label, dense ? 48 : 60, 780), fontWeight: 560, lineHeight: 1.15, marginTop: 8 }}>{it.label}</div>
+              <div style={{ position: "absolute", left: -74, top: Math.max(0, (big * k - 44) / 2), width: 40, height: 40, borderRadius: 40, background: mark, transform: `scale(${p})` }} />
+              <div style={{ color: mark, fontSize: fit(it.display, big * k, 780), fontWeight: look.weight, lineHeight: 1, letterSpacing: look.spacing, fontVariantNumeric: "lining-nums tabular-nums" }}>{it.display}</div>
+              <div style={{ color: ink, fontSize: fit(it.label, small * k, 780), fontWeight: 560, lineHeight: 1.15, marginTop: 8 }}>{it.label}</div>
             </div>
           );
         })}

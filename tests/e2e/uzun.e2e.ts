@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -48,8 +49,9 @@ test("2. hazır metin birebir okunur ve yazılır, süre istekten gelir, 40 şar
 });
 test("3. değişiklik isteği: metne dokunmayan hazır metni korur, süreyi değiştirir; bir kısmını değiştiren serbest bırakır, tamamını yazan yenisini koyar", async () => {
   const id = vids()[0].id, change = async (text: string) => { await go(`/onay?v=${id}`); await page.getByLabel("Şunu değiştir").fill(text); await btn("Değiştir ve yeniden üret").click(); await toast("Değişiklik alındı"); await until("başladı", () => vids(`id = ${id}`)[0].status !== "onay_bekliyor", 10); await ready(id); return vids(`id = ${id}`)[0]; };
+  const seconds = (x: any) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path.join(e.data, "videolar", String(x.id), x.file)], { encoding: "utf8" }));
   let v = await change("Görseller değişsin, 15 saniye olsun");
-  assert.deepEqual(JSON.parse(v.script).scenes.map((x: any) => x.narration), SAY); assert.equal(v.max_seconds, 16); assert.match(v.notes, /Verdiğiniz metin okununca \d+ sn tuttu, istenen 14-16 sn/); assert.equal(JSON.parse(v.requirements).length, 41);
+  assert.deepEqual(JSON.parse(v.script).scenes.map((x: any) => x.narration), SAY); assert.equal(v.max_seconds, 16); assert.ok(Math.abs(seconds(v) - 15) <= 0.2, `süre ${seconds(v)}`); assert.doesNotMatch(v.notes, /istenen tam 15 sn/); assert.equal(JSON.parse(v.requirements).length, 41);
   // Tek sahnenin yeni metni bütün videonun metni sayılmaz.
   v = await change("SAHNE 2\nSeslendirme: “Tribünler doldu taştı!”");
   assert.match(v.script, /bu yeni cümle/); assert.deepEqual(JSON.parse(v.given), []); assert.equal(JSON.parse(v.script).scenes.length, 3); assert.doesNotMatch(v.notes, /Hazır metin/);

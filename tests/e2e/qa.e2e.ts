@@ -189,7 +189,7 @@ test("kanal ayarları: her alanın hatası, tümünün kaydı, kanal açma ve si
     const field = l === "Genel içerik promptu" ? page.locator("textarea[name=prompt]").first() : page.getByLabel(l, { exact: true });
     await field.fill(bad); await save(); await alert(msg); await field.fill(good);
   }
-  for (const s of ["Hareketli yazı, grafik ve harita", "Telifsiz arşiv fotoğrafı", "Stok görüntü", "Yapay zeka sahnesi"]) await page.getByLabel(new RegExp(`^${s}`)).uncheck();
+  for (const s of ["Hareketli yazı, grafik ve harita", "Telifsiz arşiv fotoğrafı", "Telifsiz stok video ve fotoğraf", "Yapay zeka sahnesi"]) await page.getByLabel(new RegExp(`^${s}`)).uncheck();
   await save(); await alert("En az bir video tarzı seçin."); await page.getByLabel("Hareketli yazı, grafik ve harita").check();
   await page.getByLabel("TikTok").uncheck(); await page.getByLabel("Yerel ses").selectOption("F3"); await page.getByLabel("Vurgu rengi").fill("#00aa88"); await page.getByLabel("Yayın başlangıcı").fill("09:30");
   assert.equal(await page.locator('option[value="elevenlabs"]').isDisabled(), true);
@@ -213,7 +213,7 @@ test("kanal ayarları: her alanın hatası, tümünün kaydı, kanal açma ve si
 });
 test("bağlantılar: her anahtar kaydedilir ve silinir, YouTube izni, servis ekleme hataları", async () => {
   await go("/baglantilar");
-  const inputs = page.locator('form:has(input[name="value"])'); const n = await inputs.count(); assert.equal(n, 13);
+  const inputs = page.locator('form:has(input[name="value"])'); const n = await inputs.count(); assert.equal(n, 14);
   for (let i = 0; i < n; i++) { const f = inputs.nth(i); await f.locator('input[name="value"]').fill(`deger-${i}`); await f.getByRole("button", { name: "Kaydet" }).click(); await f.getByText("kayıtlı").waitFor(); await e.until("alan temizlenir", async () => (await f.locator('input[name="value"]').inputValue()) === "", 3); assert.equal(await f.locator('input[name="value"]').getAttribute("type"), "password"); }
   assert.doesNotMatch(await page.content(), /deger-\d/);
   await page.getByText("Bağlı değil").waitFor();

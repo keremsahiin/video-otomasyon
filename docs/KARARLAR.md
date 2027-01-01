@@ -21,10 +21,10 @@
 | 31 Aralık 2026 | Süreç | 5 aşamalı geliştirme süreci (CLAUDE.md) |
 | 31 Aralık 2026 | Düzen | Konu > Seri > Bölüm; ayrıca etiketler. Konular sol menüde durur |
 | 31 Aralık 2026 | Çoklu istek | İstek bölümlere ayrılıp doğrudan üretilir; istenmeyen bölüm seri sayfasından çıkarılır |
-| 31 Aralık 2026 | Fotoğraf | Yalnız CC0, kamu malı ve CC BY; fotoğrafçı adı ekranda ve açıklamada yazar |
+| 31 Aralık 2026 | Fotoğraf | Arşivden yalnız CC0, kamu malı ve CC BY; sahibinin adı ekranda ve açıklamada yazar. 1 Ocak 2027: Pexels ve Pixabay lisansları da kullanılır, adları yalnız açıklamada yazar |
 | 31 Aralık 2026 | Wikimedia | İsteklere iletişim adresi olarak yalnız GitHub repo adresi eklenir (dakikada 10 yerine 200 istek); başka kaynağa gönderilmez |
 | 31 Aralık 2026 | Harita | OpenFreeMap verisi, Wikipedia ve Wikidata konumları, FOSSGIS yürüyüş yolu; konumu doğrulanamayan yer çizilmez |
-| 31 Aralık 2026 | Son izleme | Claude bitmiş videoya bakar, eksik varsa bir kez düzeltir; kalan eksik onay ekranında görünür ve video otomatik paylaşılmaz |
+| 31 Aralık 2026 | Son izleme | Claude bitmiş videoya bakar, eksik varsa düzeltir (005 ile en çok 3 tur); kalan eksik onay ekranında görünür ve video otomatik paylaşılmaz |
 | 31 Aralık 2026 | Sürüm ve repo | `ana.özellik.düzeltme`; her geliştirme GitHub'daki herkese açık repoya etiketle gönderilir |
 | 1 Ocak 2027 | İstek uzunluğu | Karakter ve şart sınırı yok; tek sınır Claude'un bir seferde okuyabildiği metin |
 | 1 Ocak 2027 | Hazır metin | Bütün sahneleri yazılmış istekte metin kelimesi kelimesine kullanılır; sayı yanlış görünse de değiştirilmez, onayda uyarı çıkar |
@@ -32,3 +32,7 @@
 | 1 Ocak 2027 | Ücretli servis | Claude ve Codex üyelikleri dışında ücretli ürün kullanılmaz (önceki "Bütçe" kararının yerine geçer) |
 | 1 Ocak 2027 | Codex | Bilgisayardaki girişle sahne görsellerini ve ilk kareyi çizer; hareketi Remotion kurar |
 | 1 Ocak 2027 | Codex sınırları | Video başına en çok 6 sahne; hakkın %80'i dolunca durur |
+| 1 Ocak 2027 | Gerçek görüntü | Pexels ve Pixabay (ücretsiz anahtar); bulunamazsa Wikimedia, Openverse ve Codex. Sayı ve grafik sahnelerinin arkasında da karartılmış gerçek görüntü akar; düz zemin yalnız istenirse |
+| 1 Ocak 2027 | Müzik ve efekt | `data/muzik` doluysa o çalar, boşsa videoya özel müzik üretilir; whoosh ve bass her durumda üretilir |
+| 1 Ocak 2027 | Eksik şart | En çok 3 düzeltme turu; yine eksikse video nedeniyle birlikte onaya gelir. Yapılamayacak istek üretimden önce söylenir |
+| 1 Ocak 2027 | Kanıtsız şart | Kareden ve ölçümden anlaşılamayan şart karşılanmış sayılmaz, "Emin olunamadı" diye gösterilir; düzeltme başlatmaz |

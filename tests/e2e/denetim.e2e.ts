@@ -54,7 +54,7 @@ test("2. planlanamayan istek anlaşılır hata verir ve yeniden denenir", async 
   await btn("Seriyi sil").click(); await page.waitForTimeout(450); await btn("Eminim, seriyi sil").click(); await toast("Seri silindi."); await page.waitForURL(`**/konu/${topicId}`);
 });
 test("3. fotoğraf kaynağı yanıt vermezse video yine çıkar, neden söylenir", async () => {
-  fs.writeFileSync(path.join(e.dir, "foto-yok"), "");
+  fs.writeFileSync(path.join(e.dir, "foto-yok"), ""); fs.rmSync(path.join(e.data, "onbellek"), { recursive: true, force: true });
   // Değişiklikte arama sözü değişip yeni fotoğraf bulunamazsa aynı yerin eldeki fotoğrafı kullanılır.
   const old = vids("topic LIKE '%IMKANSIZ%'")[0].id;
   await go(`/onay?v=${old}`); await page.getByLabel("Şunu değiştir").fill("FOTO2 dıştan görünsün"); await btn("Değiştir ve yeniden üret").click(); await toast("Değişiklik alındı"); await ready(old);

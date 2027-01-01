@@ -14,7 +14,8 @@ export async function checkVideo(file: string, ch: Channel, speech: { text: stri
   if (v && Math.abs(fps - 30) > 0.1) errors.push(`Saniyede ${fps} kare var, 30 olmalı`);
   if (!a) errors.push("Videoda ses yok");
   if (target) {
-    if (Math.abs(duration - target) > 0.2) (fixedText ? warnings : errors).push(`Süre ${duration.toFixed(1)} sn; istenen tam ${target} sn${fixedText ? ". Verdiğiniz metin en hızlı anlaşılır okumada bile sığmıyor ve değiştirilmedi; süre için metni kısaltın" : ""}`);
+const why = duration > target ? "Verdiğiniz metin en hızlı anlaşılır okumada bile sığmıyor ve değiştirilmedi; süre için metni kısaltın" : "Verdiğiniz metin değiştirilmedi; süre için metni uzatın";
+    if (Math.abs(duration - target) > 0.2) (fixedText ? warnings : errors).push(`Süre ${duration.toFixed(1).replace(".", ",")} sn; istenen tam ${target} sn${fixedText ? `. ${why}` : ""}`);
   } else if (fixedText) {
     if (Math.round(duration) < ch.min_seconds || Math.round(duration) > ch.max_seconds) warnings.push(`Verdiğiniz metin okununca ${duration.toFixed(0)} sn tuttu, istenen ${ch.min_seconds}-${ch.max_seconds} sn. Metin değiştirilmedi; süre için metni ${duration > ch.max_seconds ? "kısaltın" : "uzatın"}`);
   } else if (duration < ch.min_seconds * 0.75 || duration > ch.max_seconds * 1.2) errors.push(`Süre ${duration.toFixed(0)} sn; istenen ${ch.min_seconds}-${ch.max_seconds} sn`);

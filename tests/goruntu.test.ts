@@ -1,5 +1,6 @@
 /** Zaman planı, sayaç, çekim dağıtımı ve istekteki renkler. */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,8 +9,10 @@ import test from "node:test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "otomasyon-goruntu-birim-"));
 process.env.OTOMASYON_KOK = tmp; process.env.OTOMASYON_VERI = path.join(tmp, "data"); process.env.OTOMASYON_GIZLI = path.join(tmp, ".env");
 const { FPS, MAX_PACE, paceFor, schedule, shotCount, splitShots } = await import("../src/core/timing");
+const { shrink, textHeight } = await import("../src/core/wrap");
 const { countUp, numberWords } = await import("../src/core/count");
 const { arrange } = await import("../src/pipeline/footage");
+const { checkVideo } = await import("../src/pipeline/quality");
 const { timesOf } = await import("../src/pipeline/produce");
 const { scriptProblems, wordRange } = await import("../src/pipeline/script");
 const { contrast, surface } = await import("../remotion/look");
@@ -89,4 +92,27 @@ test("stok kaynaklarından yalnız yeterince büyük ve açık lisanslı görün
     const wm = await commonsVideos("sea"); assert.deepEqual(wm.map((c) => [c.id, c.url, c.author]), [["wm:1", "1080.webm", "Can"]]);
     assert.ok(!JSON.stringify([px, wm]).includes("gizli")); assert.ok(!fs.readdirSync(path.join(tmp, "data/onbellek")).some((f) => fs.readFileSync(path.join(tmp, "data/onbellek", f), "utf8").includes("gizli")));
   } finally { globalThis.fetch = real; }
+});
+
+test("tam süreye uymayan video: serbest metinde hata, hazır metinde değiştirmeden uyarı", async () => {
+  const file = path.join(tmp, "sure.mp4"), ch = { min_seconds: 3, max_seconds: 5 } as any;
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=1080x1920:r=30", "-f", "lavfi", "-i", "sine", "-t", "2", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", file]);
+  const free = await checkVideo(file, ch, [], false, 4); assert.match(free.errors.join(), /^Süre 2,0 sn; istenen tam 4 sn$/); assert.equal(free.fps, 30);
+  const given = await checkVideo(file, ch, [], true, 4); assert.deepEqual(given.errors, []); assert.match(given.warnings.join(), /istenen tam 4 sn.*metni uzatın/);
+  const long = await checkVideo(file, ch, [], true, 1); assert.match(long.warnings.join(), /sığmıyor ve değiştirilmedi; süre için metni kısaltın/);
+  assert.deepEqual((await checkVideo(file, ch, [], false, 2)).errors, []);
+});
+
+test("uzun maddeler ayrılan yere sığana kadar küçülür, kısa maddeler küçülmez", () => {
+  const rows = (names: string[]) => (k: number) => names.reduce((n, x) => n + 64 * k + textHeight(x, 84 * k, 500), 0);
+  assert.equal(shrink(700, rows(["Bir", "İki"])), 1);
+  const long = rows(["Dallas Stadyumu", "MetLife Stadyumu", "Azteca Stadyumu", "Atlanta Stadyumu"]), k = shrink(700, long);
+  assert.ok(k < 1 && k >= 0.55 && long(k) <= 700, `oran ${k}`);
+  assert.equal(Math.round(textHeight("kısa", 100, 800)), 110); assert.equal(Math.round(textHeight("iki kelime daha var burada", 100, 400)), 550);
+});
+
+test("arşiv yazı tipinde ş, s ile ayrı çengelden kurulmaz", () => {
+  const css = fs.readFileSync(path.join(import.meta.dirname, "../remotion/fraunces.css"), "utf8");
+  assert.doesNotMatch(css, /U\+0?3\d\d\b/, "birleşen işaretler yazı tipine verilmez");
+  for (const f of ["remotion/Short.tsx", "app/globals.css"]) assert.doesNotMatch(fs.readFileSync(path.join(import.meta.dirname, "..", f), "utf8"), /fraunces\/index\.css/);
 });

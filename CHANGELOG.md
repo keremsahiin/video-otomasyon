@@ -2,6 +2,17 @@
 
 Numara `ana.özellik.düzeltme` biçimindedir. Her geliştirme tamamlanınca artar ve git etiketi alır.
 
+## 1.3.0 (1 Ocak 2027)
+
+- **Gerçek görüntü:** Sayı, liste ve grafik sahnelerinin arkasında da telifsiz video veya fotoğraf akar, 2-3 saniyede bir değişir. Kaynaklar Pexels, Pixabay, Wikimedia ve Openverse; uygun kare yoksa Codex çizer.
+- **Şartlar:** İstekteki süre tam tutar, görüntü istenen saniyede değişir, renkler istekten gelir, veri kaynağı son sahnede yazar.
+- **Denetim:** Süre, kare hızı, kesmeler, müzik ve renk ölçülür. Kanıtı olmayan şart artık karşılandı sayılmaz. Eksik varsa en çok 3 tur düzeltilir, en iyi hâl saklanır.
+- **Yapılamayacak istekler:** Telifli maç görüntüsü veya 4K gibi istekler üretim bitmeden nedeniyle gösterilir.
+- **Ses:** Her videoya özgün müzik, whoosh ve bass efektleri; konuşurken müzik kısılır. Cümle aralarındaki uzun boşluklar kalktı.
+- **Görünüm:** 3D sütun grafik, ekrandaki sayılarda sayaç, karartılmış görüntü üstünde okunur yazı.
+
+Ayrıntı: [005](docs/gelistirmeler/005-sartlar-ve-gercek-goruntu/).
+
 ## 1.2.0 (1 Ocak 2027)
 
 - **Codex:** Yapay zeka sahnelerini ChatGPT üyeliğinizdeki Codex çizer, ek ücret yok. Bu bilgisayardaki Codex girişi kullanılır; giriş yoksa Bağlantılar'dan yapılır.

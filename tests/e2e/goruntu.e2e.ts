@@ -66,7 +66,7 @@ test("3. onay ekranı karşılanan, yapılamayan ve anlaşılamayan şartı ayı
 });
 test("4. Pexels boş dönerse Pixabay, o da boşsa arşiv fotoğrafı kullanılır", async () => {
   db.prepare("UPDATE channels SET min_seconds = 8, max_seconds = 20, music_volume = 0").run();
-  fs.writeFileSync(path.join(e.dir, "pexels-bos"), "");
+  fs.writeFileSync(path.join(e.dir, "pexels-bos"), ""); fs.rmSync(path.join(e.data, "onbellek"), { recursive: true });
   const make = async (text: string) => { await page.goto(BASE); await page.getByLabel("Ne üretelim?").fill(text); await btn("Üret").click(); await toast("İstek alındı"); const v = await until("plan", () => one("SELECT * FROM videos WHERE topic LIKE ?", `${text}%`), 30); await ready(v.id); return fs.readFileSync(path.join(e.data, "videolar", String(v.id), "kunye.json"), "utf8"); };
   const a = await make("İkinci ahtapot"); assert.match(a, /Umut \/ Pixabay/); assert.doesNotMatch(a, /Pexels/);
   assert.match(calls().filter((c) => c.claude?.includes("defects")).at(-1)!.prompt, /Müzik: yok/);

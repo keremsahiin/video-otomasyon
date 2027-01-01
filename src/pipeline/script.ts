@@ -22,7 +22,7 @@ const sceneSchema = z.object({
   number_prefix: z.string().describe("Yalnız buyuk_sayi: sayının önündeki işaret, ör. % veya boş"),
   number_suffix: z.string().describe("Yalnız buyuk_sayi: birim, ör. ' km' veya boş"),
   items: z.array(z.object({ label: z.string(), value: z.number().nullable(), display: z.string() }))
-    .describe("liste: 2-4 madde (label). karsilastirma: tam 2 (label, display). cubuk_grafik: 2-5 (label, value, display). zaman: 2-5, eskiden yeniye (display: yıl veya tarih, label: en çok 5 kelimelik olay). Diğerlerinde boş."),
+    .describe("liste: 2-4 madde (label, en çok 4 kelime). karsilastirma: tam 2 (label, display). cubuk_grafik: 2-5 (label, value, display). zaman: 2-5, eskiden yeniye (display: yıl veya tarih, label: en çok 5 kelimelik olay). Diğerlerinde boş."),
   search_query: z.string().describe("foto: gösterilecek yerin, kişinin veya nesnenin özel adı, fotoğraf arşivinde aranacak biçimde (ör. Beylerbeyi Palace). stok: 2-4 kelimelik İngilizce arama. Diğerlerinde boş."),
   alt_query: z.string().default("").describe("Yalnız foto: ilk arama sonuç vermezse denenecek ikinci arama; adın başka dildeki hâli veya biraz daha geneli"),
   image_prompt: z.string().describe("Yalnız gorsel: arka planın ayrıntılı İngilizce tarifi. layer_prompt doluysa öndeki nesneyi buraya yazma. Diğerlerinde boş."),
