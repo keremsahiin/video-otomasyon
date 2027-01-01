@@ -29,6 +29,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
         <label>Yayın başlangıcı<input name="publish_start" type="time" defaultValue={c.publish_start} /></label>
         <label>Yayın bitişi<input name="publish_end" type="time" defaultValue={c.publish_end} /></label>
       </div>
+      <fieldset><legend>Üretim ekibi</legend>
+        <label className="check"><input type="checkbox" name="team" defaultChecked={c.team} />Tam ekip çalışsın</label>
+        <p className="soft small" style={{ margin: "8px 0 0" }}>Sekiz agent önce isteğinizi birlikte okur, sonra herkes kendi işini yapar. İki denetçi ve bir izleyici en az üç taslağı inceler, eksikleri düzelttirir. Daha uzun sürer ve Claude üyeliğinizden daha çok harcar; kapatırsanız tek denetçili kısa yol çalışır.</p>
+      </fieldset>
       <fieldset><legend>Video tarzı</legend><div className="row" style={{ gap: 20 }}>
         <label className="check"><input type="checkbox" name="styles" value="grafik" defaultChecked={c.styles.includes("grafik")} />Hareketli yazı, grafik ve harita</label>
         <label className="check"><input type="checkbox" name="styles" value="foto" defaultChecked={c.styles.includes("foto")} />Telifsiz arşiv fotoğrafı</label>
@@ -49,6 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
         <label>Müzik sesi (%)<input name="music_volume" inputMode="numeric" defaultValue={Math.round(c.music_volume * 100)} /></label>
         <label>Vurgu rengi<input name="accent" type="color" defaultValue={c.accent} /></label>
       </div>
+      <p className="soft small" style={{ margin: "-8px 0 0" }}>Tam ekip çalışırken yerel sesi her video için seslendirme yönetmeni seçer. Buradaki ses, ekip kapalıyken kullanılır.</p>
       <p className="soft small" style={{ margin: 0 }}>Her videoya özgün müzik üretilir; telif doğurmaz. data/muzik klasörüne kullanım hakkı sizde olan dosyaları koyarsanız onlar çalar. Müzik istemiyorsanız sesi 0 yapın.</p>
       <div><Submit className="main">Ayarları kaydet</Submit></div>
     </ActionForm>

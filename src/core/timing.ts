@@ -1,3 +1,5 @@
+import type { Pace, Scene } from "./types";
+
 export const FPS = 30;
 /** Sahneler arasında kısa bir nefes payı. */
 const GAP = 0.18;
@@ -39,8 +41,11 @@ export function paceFor(voices: number[], o: Parameters<typeof schedule>[1]): nu
   return MAX_PACE;
 }
 
-/** Uzun sahnede görüntü 2-3 saniyede bir değişir. */
-export const shotCount = (n: number) => Math.min(4, Math.max(1, Math.round(n / FPS / 2.6)));
+/** Karşılaştırma grafiğinin biçimi: kurgucu seçmediyse dört maddeye kadar üç boyutlu sütun, sonrası yatay çubuk. */
+export const chartOf = (s: Pick<Scene, "cut" | "items">) => s.cut?.chart ?? (s.items.length <= 4 ? "sutun" : "cubuk");
+
+/** Uzun sahnede görüntü 2-3 saniyede bir değişir; kurgucu bunu hızlandırıp yavaşlatabilir. */
+export const shotCount = (n: number, pace: Pace = "normal") => Math.min(pace === "hizli" ? 6 : 4, Math.max(1, Math.round(n / FPS / { hizli: 1.9, normal: 2.6, sakin: 3.8 }[pace])));
 export function splitShots(n: number, count: number): { from: number; frames: number }[] {
   return Array.from({ length: count }, (_, i) => { const a = Math.round((n * i) / count), b = Math.round((n * (i + 1)) / count); return { from: a, frames: b - a }; });
 }

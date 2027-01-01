@@ -1,7 +1,8 @@
 """Yerel seslendirme ve kelime zamanlaması.
 
-stdin: {"voice": "M1", "speed": 1.05, "jobs": [{"text": ..., "wav": ..., "synth": true}]}
-stdout (son satır): [{"wav": ..., "heard": ..., "words": [[kelime, başlangıç, bitiş], ...]}]
+stdin: {"voice": "M1", "jobs": [{"text": ..., "wavs": [...], "synth": true, "speed": 1.05}]}
+Bir işin birden çok dosyası varsa cümle o kadar kez okunur; her okuma öncekinden biraz farklı tonlanır.
+stdout (son satır): iş başına okumalar: [[{"wav": ..., "heard": ..., "words": [[kelime, başlangıç, bitiş], ...], "pitch": Hz, "range": yarım ses}]]
 """
 import json
 import os
@@ -38,12 +39,12 @@ if any(j["synth"] for j in req["jobs"]):
     tts = TTS(auto_download=True)
     style = tts.get_voice_style(voice_name=req["voice"])
     for j in req["jobs"]:
-        if j["synth"]:
-            wav, _ = tts.synthesize(j["text"], voice_style=style, lang="tr", speed=req["speed"])
+        for file in j["wavs"] if j["synth"] else []:
+            wav, _ = tts.synthesize(j["text"], voice_style=style, lang="tr", speed=j["speed"])
             # Yarıda kesilirse eksik ses dosyası bitmiş sanılmasın.
-            tts.save_audio(wav, j["wav"] + ".part.wav")
-            trim(j["wav"] + ".part.wav")
-            os.replace(j["wav"] + ".part.wav", j["wav"])
+            tts.save_audio(wav, file + ".part.wav")
+            trim(file + ".part.wav")
+            os.replace(file + ".part.wav", file)
 
 from faster_whisper import WhisperModel
 
@@ -55,9 +56,30 @@ def read_audio(path):
     return np.frombuffer(raw, dtype=np.float32)
 
 
+def melody(x, sr=16000):
+    """Konuşmanın ortanca perdesi (Hz) ve perde oynaklığı (yarım ses). Tekdüze okuma düşük, canlı okuma yüksek çıkar."""
+    n, tones = int(0.04 * sr), []
+    for i in range(0, len(x) - n, int(0.01 * sr)):
+        w = x[i : i + n]
+        if np.sqrt((w**2).mean()) < 0.02:
+            continue
+        w = (w - w.mean()) * np.hanning(n)
+        a = np.fft.irfft(np.abs(np.fft.rfft(w, 2 * n)) ** 2)[:n]
+        lo, hi = int(sr / 320), int(sr / 65)
+        k = lo + int(a[lo:hi].argmax())
+        if a[k] > 0.4 * a[0]:
+            tones.append(12 * np.log2(sr / k / 100))
+    return (round(float(100 * 2 ** (np.median(tones) / 12)), 1), round(float(np.std(tones)), 2)) if len(tones) > 10 else (0, 0)
+
+
 out = []
 for j in req["jobs"]:
-    segments, _ = model.transcribe(read_audio(j["wav"]), language="tr", word_timestamps=True, beam_size=5, condition_on_previous_text=False)
-    words = [w for s in segments for w in (s.words or [])]
-    out.append({"wav": j["wav"], "heard": "".join(w.word for w in words).strip(), "words": [[w.word.strip(), w.start, w.end] for w in words]})
+    reads = []
+    for file in j["wavs"]:
+        audio = read_audio(file)
+        segments, _ = model.transcribe(audio, language="tr", word_timestamps=True, beam_size=5, condition_on_previous_text=False)
+        words = [w for s in segments for w in (s.words or [])]
+        pitch, spread = melody(audio)
+        reads.append({"wav": file, "heard": "".join(w.word for w in words).strip(), "words": [[w.word.strip(), w.start, w.end] for w in words], "pitch": pitch, "range": spread})
+    out.append(reads)
 print(json.dumps(out, ensure_ascii=False))

@@ -125,6 +125,8 @@ function prepare(d: DatabaseSync) {
   addColumn("videos", "target_seconds", "INTEGER");
   addColumn("videos", "palette", "TEXT");
   addColumn("videos", "limits", "TEXT NOT NULL DEFAULT '[]'");
+  addColumn("videos", "team", "TEXT");
+  addColumn("channels", "team", "INTEGER NOT NULL DEFAULT 1");
   // Tek komut: iki süreç birden boş veritabanı görse de kanal bir kez eklenir.
   d.prepare("INSERT INTO channels (name, prompt) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM channels)").run(
     "İlk kanal",
@@ -152,12 +154,12 @@ type SqlValue = string | number | null;
 
 const toChannel = (r: Row): Channel => ({
   ...(r as any), styles: JSON.parse(r.styles), platforms: JSON.parse(r.platforms),
-  production_on: Boolean(r.production_on), auto_publish: Boolean(r.auto_publish),
+  production_on: Boolean(r.production_on), auto_publish: Boolean(r.auto_publish), team: Boolean(r.team),
 });
 const toVideo = (r: Row): Video => ({
   ...(r as any), hashtags: JSON.parse(r.hashtags), notes: JSON.parse(r.notes),
   script: r.script ? (JSON.parse(r.script) as Script) : null,
-  tags: JSON.parse(r.tags), requirements: JSON.parse(r.requirements), given: JSON.parse(r.given), limits: JSON.parse(r.limits), palette: r.palette ? JSON.parse(r.palette) : null, review: r.review ? JSON.parse(r.review) : null,
+  tags: JSON.parse(r.tags), requirements: JSON.parse(r.requirements), given: JSON.parse(r.given), limits: JSON.parse(r.limits), palette: r.palette ? JSON.parse(r.palette) : null, team: r.team ? JSON.parse(r.team) : null, review: r.review ? JSON.parse(r.review) : null,
 });
 const toTopic = (r: Row): Topic => ({ ...(r as any), daily: Boolean(r.daily) });
 const toSeries = (r: Row): Series => ({ ...(r as any), requirements: JSON.parse(r.requirements) });

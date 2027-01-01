@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { MAP_CREDIT, MAP_SCREEN, drawMap, sameName } from "../providers/map";
-import { brightness, media, shift } from "../providers/photos";
+import { brightness, media, shift, type Crew } from "../providers/photos";
 import { CODEX, codexDraw, type Drawing } from "../providers/codex";
 import { cutout } from "../providers/layers";
 import { aiImage, canDraw } from "../providers/visuals";
@@ -15,7 +15,7 @@ import type { Clip, Profile, Scene, TimedScene } from "../core/types";
 export const hash = (...p: unknown[]) => crypto.createHash("sha1").update(JSON.stringify(p)).digest("hex").slice(0, 16);
 
 /** Sahnelerin bütün görüntülerini hazırlar. Ara dosyalar içeriğe göre adlandırılır; hazır olan bir daha aranmaz veya çizilmez. */
-export async function addVisuals(ch: Profile, dir: string, scenes: TimedScene[], script: { scenes: Scene[]; flat?: boolean }, notes: string[]) {
+export async function addVisuals(ch: Profile, dir: string, scenes: TimedScene[], script: { scenes: Scene[]; flat?: boolean }, notes: string[], crew: Crew | null = null) {
   const fallback: Fallback = (i, why) => {
     notes.push(`Üretim: Sahne ${i + 1} görseli alınamadı, yazılı sahne kullanıldı (${why})`);
     scenes[i] = { ...scenes[i], ...asEmphasis(script.scenes[i]) };
@@ -23,7 +23,7 @@ export async function addVisuals(ch: Profile, dir: string, scenes: TimedScene[],
   await addDrawings(ch, dir, scenes, notes, fallback);
   await addImages(ch, dir, scenes, fallback);
   await addMaps(ch, dir, scenes, notes, fallback);
-  await addClips(ch, dir, scenes, Boolean(script.flat), notes, fallback);
+  await addClips(ch, dir, scenes, Boolean(script.flat), notes, fallback, crew);
 }
 
 const readMeta = (file: string) => { try { return JSON.parse(fs.readFileSync(`${file}.json`, "utf8")); } catch { return null; } };
@@ -74,12 +74,12 @@ async function addImages(ch: Profile, dir: string, scenes: TimedScene[], fallbac
   }
 }
 
-interface Want { search: string; alt: string; show: string; named: boolean }
+interface Want { search: string; alt: string; show: string; named: boolean; take: number }
 /** Sahnede sırayla görünmesi istenen görüntüler. foto'nun ilki adı belli şeyin kendisidir. */
 function wants(s: TimedScene): Want[] {
-  const shots = (s.shots ?? []).filter((x) => x.search.trim()).map((x) => ({ search: x.search.trim(), alt: "", show: x.show, named: false }));
-  if (s.visual === "foto") return [{ search: s.search_query, alt: s.alt_query ?? "", show: s.search_query, named: true }, ...shots];
-  return s.visual === "stok" ? [{ search: s.search_query, alt: shots[0]?.search ?? "", show: s.search_query, named: false }, ...shots] : shots;
+  const shots = (s.shots ?? []).filter((x) => x.search.trim()).map((x) => ({ search: x.search.trim(), alt: "", show: x.show, named: false, take: x.take ?? 0 }));
+  if (s.visual === "foto") return [{ search: s.search_query, alt: s.alt_query ?? "", show: s.search_query, named: true, take: s.take ?? 0 }, ...shots];
+  return s.visual === "stok" ? [{ search: s.search_query, alt: shots[0]?.search ?? "", show: s.search_query, named: false, take: s.take ?? 0 }, ...shots] : shots;
 }
 interface Found { file: string; kind: "video" | "image"; id: string; focus: [number, number]; width: number; height: number; light?: number; seconds: number | null; query: string; credit: string | null; screen?: string }
 
@@ -107,16 +107,16 @@ function subjectHigh(x: Found): boolean {
 
 /** Sahnelerin arkasındaki gerçek görüntüler. Hepsi tek seferde seçilir ki aynı kare iki sahneye düşmesin.
  *  Hiç görüntü bulunamayan sahneye, hakkı varsa Codex arka plan çizer. */
-async function addClips(ch: Profile, dir: string, scenes: TimedScene[], flat: boolean, notes: string[], fallback: Fallback) {
+async function addClips(ch: Profile, dir: string, scenes: TimedScene[], flat: boolean, notes: string[], fallback: Fallback, crew: Crew | null) {
   const on = { stock: ch.styles.includes("stok"), archive: ch.styles.includes("foto") };
   const picture = (s: TimedScene) => s.visual === "foto" || s.visual === "stok";
   const times = new Map<string, number>();
   const jobs = scenes.flatMap((s, i) => {
     const list = wants(s), behind = !s.asset && !["harita", "gorsel"].includes(s.visual);
     if (!behind || !list.length || (!picture(s) && (flat || (!on.stock && !on.archive)))) return [];
-    const n = shotCount(s.frames), parts = splitShots(s.frames, n);
+    const n = shotCount(s.frames, s.cut?.pace), parts = splitShots(s.frames, n);
     return parts.map((p, k) => {
-      const w = list[k % list.length], key = `${w.named}|${w.search}|${w.alt}`, nth = times.get(key) ?? 0;
+      const w = list[k % list.length], key = `${w.named}|${w.search}|${w.alt}${w.take ? `|${w.take}` : ""}`, nth = times.get(key) ?? 0;
       times.set(key, nth + 1);
       return { i, k, n, w, seconds: p.frames / FPS, file: path.join(dir, `gorsel-${hash("cekim", key, nth)}`) };
     });
@@ -130,7 +130,7 @@ async function addClips(ch: Profile, dir: string, scenes: TimedScene[], flat: bo
   const old = fs.readdirSync(dir).filter((f) => /^gorsel-[0-9a-f]+\.json$/.test(f)).map((f) => readMeta(path.join(dir, f.slice(0, -5)))).filter((m) => m?.id && fs.existsSync(path.join(dir, m.file)));
   const got = missing.length ? await media(missing.map((j) => ({
     file: j.file, query: j.w.search, alt: j.w.alt, show: j.w.show, named: j.w.named, narration: scenes[j.i].narration, headline: scenes[j.i].headline, seconds: j.seconds, most: Math.min(12, scenes[j.i].frames / FPS + 3),
-  })), new Set(old.map((m) => String(m.id))), on) : new Map();
+  })), new Set(old.map((m) => String(m.id))), on, crew) : new Map();
   for (const [file, m] of got) if (!(m instanceof Error)) fs.writeFileSync(`${file}.json`, JSON.stringify({ ...m, file: path.basename(m.file) }));
   const shown = new Set(jobs.map((j) => ready(j)?.id));
   const bare: number[] = [];
@@ -170,7 +170,7 @@ async function addClips(ch: Profile, dir: string, scenes: TimedScene[], flat: bo
   for (const i of bare) {
     const d = draw.find((x) => x.i === i), m = d && readMeta(d.file);
     if (picture(scenes[i]) && !m) fallback(i, "uygun görüntü bulunamadı");
-    if (m) Object.assign(scenes[i], { drawn: true, clips: arrange(scenes[i].frames, shotCount(scenes[i].frames), [{ file: d.file, kind: "image", id: d.file, focus: [50, 50], width: m.width, height: m.height, light: m.light, seconds: null, query: "", credit: null }]) });
+    if (m) Object.assign(scenes[i], { drawn: true, clips: arrange(scenes[i].frames, shotCount(scenes[i].frames, scenes[i].cut?.pace), [{ file: d.file, kind: "image", id: d.file, focus: [50, 50], width: m.width, height: m.height, light: m.light, seconds: null, query: "", credit: null }]) });
     else notes.push(`Üretim: Sahne ${i + 1} arkasına uygun gerçek görüntü bulunamadı, düz zemin kullanıldı${d && errors.get(d.file) ? ` (${errors.get(d.file)})` : ""}`);
   }
 }

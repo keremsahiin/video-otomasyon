@@ -8,7 +8,8 @@ export const PLATFORMS: Platform[] = ["youtube", "instagram", "x", "tiktok"];
 export const STATUSES = ["sirada", "uretiliyor", "onay_bekliyor", "onaylandi", "yayinda", "reddedildi", "hata"] as const;
 export type VideoStatus = (typeof STATUSES)[number];
 
-export const STEPS = ["fikir", "senaryo", "ses", "gorseller", "kurgu", "kontrol"] as const;
+/** toplanti ve inceleme yalnız tam ekipte vardır. */
+export const STEPS = ["fikir", "toplanti", "senaryo", "inceleme", "ses", "gorseller", "kurgu", "kontrol"] as const;
 export type Step = (typeof STEPS)[number];
 
 export interface Channel {
@@ -34,6 +35,8 @@ export interface Channel {
   image_service: number;
   /** Bir videoda yapay zekanın çizdiği en çok sahne. */
   ai_scenes: number;
+  /** Video sekiz agent'ın toplantısından ve en az üç taslaktan geçer. Kapalıysa tek senarist ve tek son izleme çalışır. */
+  team: boolean;
 }
 
 /** Kanalın altındaki konu (ör. Tarih). Boş bırakılan ayar kanaldan gelir. `videos.topic` ise tek videonun işlediği konudur. */
@@ -72,7 +75,7 @@ export interface Service { id: number; name: string; kind: "metin" | "gorsel"; b
 export interface Word { text: string; start: number; end: number }
 
 /** Sahnenin arkasında akan gerçek görüntü: stok aramasında kullanılacak söz ve karede görülmesi gereken. */
-export interface Shot { search: string; show: string }
+export interface Shot { search: string; show: string; /** Kaçıncı seçim: artınca önceki görüntü bırakılıp yenisi aranır. */ take?: number }
 export const MOODS = ["epik", "enerjik", "merak", "sakin", "yok"] as const;
 export type Mood = (typeof MOODS)[number];
 /** İstekte söylenen renkler. `mute`: palet bütün görüntüyü bağlıyorsa çekimlerin kendi renkleri kısılır. */
@@ -100,7 +103,19 @@ export interface Scene {
   places?: Place[];
   route?: "yuruyus" | "cizgi" | "yok";
   shots?: Shot[];
+  /** search_query ile bulunan ilk görüntünün kaçıncı seçimi. */
+  take?: number;
+  say?: Say;
+  cut?: Cut;
 }
+/** Seslendirme yönetmeninin sahne için kararı. `text` yalnız noktalamada değişir; `respell` ekranda görünmez. */
+export interface Say { text: string; speed: number; respell: { word: string; as: string }[]; /** Artınca cümle yeniden okunur. */ take?: number }
+export const ENTERS = ["yukari", "perde", "itme", "yakinlas", "solma"] as const;
+export type Enter = (typeof ENTERS)[number];
+export const PACES = ["hizli", "normal", "sakin"] as const;
+export type Pace = (typeof PACES)[number];
+/** Kurgucunun sahne için kararı. Verilmeyen karar tasarımın kendi kuralına kalır. */
+export interface Cut { enter: Enter; pace: Pace; chart?: "sutun" | "cubuk" }
 export const CAMERAS = ["yaklas", "uzaklas", "sag", "sol", "yukari"] as const;
 export type Camera = (typeof CAMERAS)[number];
 export const LAYER_MOTIONS = ["salin", "yaklas", "yuksel", "sagdan", "soldan", "don"] as const;
@@ -129,6 +144,28 @@ export interface Script {
   source_line?: string;
   /** Kanal sahibi düz renkli zemin istediyse sahnelerin arkasına görüntü konmaz. */
   flat?: boolean;
+  /** Seslendirme yönetmeninin seçtiği yerel ses; yoksa kanalın sesi. */
+  voice?: string;
+}
+
+export const WORKERS = ["fotograf", "video", "metin", "ses", "kurgu"] as const;
+/** İşi değiştirebilen agent'lar; her yorum bunlardan birine gider. */
+export type Worker = (typeof WORKERS)[number];
+export const CRITICS = ["denetci1", "denetci2", "izleyici"] as const;
+export type Critic = (typeof CRITICS)[number];
+export type Role = Worker | Critic;
+/** `scene` 0 ise yorum bütün videoyadır. */
+export interface TeamNote { by: Critic | "olcum" | "siz"; to: Worker; scene: number; issue: string; fix: string; serious: boolean; done?: boolean }
+export interface Draft { no: number; /** istek: kullanıcının "şunu değiştir" isteğinin görevlere dağıtılmış hâli */ kind: "istek" | "kagit" | "kurgu"; /** İzleyicinin 10 üzerinden puanı */ score: number | null; missing: number; notes: TeamNote[] }
+export interface Team {
+  plan: { summary: string; tasks: Record<Role, string>; views: { by: Role; view: string }[] } | null;
+  drafts: Draft[];
+  /** Sıradaki taslaktan önce yapılacak düzeltmeler. */
+  /** Sıradaki yorumların çıktığı taslak; 0 kullanıcının isteği */ from: number; todo: TeamNote[];
+  /** Kullanıcının değişiklik isteğiyle yeniden üretiliyor. */
+  changing: boolean;
+  /** Onaya gelen taslağın numarası. */
+  best: number | null;
 }
 
 export interface Video {
@@ -152,6 +189,7 @@ export interface Video {
   target_seconds: number | null;
   palette: Palette | null;
   limits: Limit[];
+  team: Team | null;
   review: Review | null;
   /** Son izlemeden sonra yapılan otomatik düzeltme turu sayısı. */
   repaired: number;
@@ -239,3 +277,5 @@ export interface MapData {
   route: string | null;
   km: number | null;
 }
+/** Sıradaki taslağın numarası; kullanıcının değişiklik isteği taslak sayılmaz. */
+export const draftNo = (t: Team) => t.drafts.filter((d) => d.kind !== "istek").length + 1;

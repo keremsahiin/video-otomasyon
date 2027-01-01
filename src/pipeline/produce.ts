@@ -2,22 +2,26 @@ import fs from "node:fs";
 import path from "node:path";
 import { channel, log, profile, series, setStep, updateVideo, video } from "../core/db";
 import { ROOT, videoDir } from "../core/paths";
-import { speak, type Spoken } from "../providers/voice";
+import { VOICES, speak, type Spoken } from "../providers/voice";
 import { CODEX, codexBusy } from "../providers/codex";
+import { TemporaryError } from "../core/errors";
 import { notify } from "../core/notify";
 import { run } from "../core/run";
-import { FPS, MAX_PACE, paceFor, schedule } from "../core/timing";
+import { FPS, MAX_PACE, chartOf, paceFor, schedule } from "../core/timing";
 import { approve } from "../publish/schedule";
 import { allSpoken } from "./given";
 import { PART_WISH, cleanTags, readOne } from "./plan";
-import { pickTopic, usableStyles, writeScript } from "./script";
+import { pickTopic, carry, usableStyles, writeScript } from "./script";
 import { addVisuals, hash } from "./footage";
 import { pickMusic, renderVideo, type Sound } from "./render";
 import { checkVideo, type Quality } from "./quality";
-import { watchVideo } from "./watch";
-import type { Profile, Review, Script, TimedScene, Video } from "../core/types";
+import { watchVideo, watched, type Watched } from "./watch";
+import { mark, prepare, reviewCut, teamOf } from "./team";
+import { type Draft, type Profile, type Review, type Script, type Team, type TeamNote, type TimedScene, type Video, draftNo } from "../core/types";
 
 export const MAX_REPAIRS = 3;
+/** Ekipte kağıt üstü taslaktan ve ilk kurgudan sonra en çok bu kadar kurgu daha yapılır; ilki her yeni videoda zorunludur. */
+export const TEAM_ROUNDS = 2;
 
 /** Bir videoyu baştan sona üretir. Ara dosyalar içeriğe göre adlandırılır: yarıda kalan üretim
  *  kaldığı yerden sürer, "şunu değiştir" isteğinde yalnız değişen sahneler yeniden üretilir. */
@@ -42,30 +46,15 @@ export async function produce(id: number): Promise<void> {
     ch = profile(v);
   }
 
-  if (!v.script || v.revision) {
+  if (ch.team) await prepare(id, { write: writeFirst, change: readChange, texts });
+  else if (!v.script || v.revision) {
     setStep(id, "senaryo");
-    // Kullanıcının değişiklik isteği süreyi veya hazır metni de değiştirebilir; otomatik düzeltme değiştiremez.
-    if (v.revision && v.script && !v.repaired ) {
-      const known = v.limits, r = await readOne(ch, v.revision, JSON.stringify(v.script.scenes.map((s) => ({ seslendirme: s.narration, ekran: s.headline }))));
-      updateVideo(id, { given: r.text_change === "yok" ? v.given : r.text_change === "tamami" ? r.given : [], ...(r.min_seconds ? { min_seconds: r.min_seconds, max_seconds: r.max_seconds, target_seconds: r.target_seconds } : {}), ...(r.palette ? { palette: r.palette } : {}), limits: [...known, ...r.limits.filter((l) => !known.some((k) => k.requirement === l.requirement))] });
-      v = video(id)!;
-      ch = profile(v);
-    }
-    // Codex hakkı dolmaya yakınsa senarist baştan başka görsel seçsin; yoksa o sahneler yazıya dönerdi.
-    let spared = "";
-    if (!v.script && ch.image_service === CODEX && usableStyles(ch).includes("gorsel")) {
-      const why = await codexBusy();
-      if (why) { ch = { ...ch, styles: ch.styles.filter((s) => s !== "gorsel") }; spared = `Yapay zeka görseli kullanılmadı (${why})`; }
-    }
-    const { script, notes } = await writeScript(ch, v);
-    if (spared) { notes.push(spared); log("uyari", spared, id); }
-    updateVideo(id, {
-      script, notes, revision: null, title: script.title, description: script.description,
-      hashtags: script.hashtags.map((h) => h.replace(/[#\s]/g, "")).filter(Boolean), x_text: script.x_text, ...(v.tags.length ? {} : { tags: cleanTags(script.tags ?? []) }),
-    });
-    log("bilgi", `Senaryo hazır: ${script.title}`, id);
-    v = video(id)!;
+    if (v.revision && v.script) { await readChange(v); v = video(id)!; }
+    await writeFirst(profile(v), v, "");
   }
+  v = video(id)!;
+  ch = profile(v);
+  const team: Team | null = ch.team ? teamOf(v) : null;
   const script = v.script!;
   const notes = v.notes.filter((n) => !n.startsWith("Üretim:"));
 
@@ -74,7 +63,7 @@ export async function produce(id: number): Promise<void> {
 
   setStep(id, "gorseller");
   const scenes: TimedScene[] = script.scenes.map((s, i) => ({ ...s, ...plan.slots[i], audio: voices[i].file, duration: voices[i].duration, words: voices[i].words, asset: null, asset_kind: null, asset_seconds: null, credit: null }));
-  await addVisuals(ch, dir, scenes, script, notes);
+  await addVisuals(ch, dir, scenes, script, notes, team && { fotograf: team.plan?.tasks.fotograf ?? "", video: team.plan?.tasks.video ?? "" });
 
   setStep(id, "kurgu");
   const sound = await makeSound(id, ch, script, scenes, dir);
@@ -84,37 +73,62 @@ export async function produce(id: number): Promise<void> {
 
   setStep(id, "kontrol");
   const q = await checkVideo(final, ch, script.scenes.map((s, i) => ({ text: s.narration, heard: voices[i].heard })), fixed, v.target_seconds);
-  let review: Review | null = null, fix = "";
+  let review: Review | null = null, fix = "", score: number | null = null;
+  const wishes: TeamNote[] = [], usable = usableStyles(ch).join(", "), known = notes.filter((n) => n.startsWith("Üretim:"));
+  const seen: Watched = { fixedText: v.given.length > 0, facts: facts(ch, v, script, scenes, voices, sound, q), request: v.wish || (v.series_id ? series(v.series_id)?.request : "") || "" };
+  const must = team && !team.changing ? 1 : 0;
   try {
-    ({ fix, ...review } = await watchVideo(final, v, scenes, usableStyles(ch).join(", "), notes.filter((n) => n.startsWith("Üretim:")), { fixedText: v.given.length > 0, facts: facts(ch, v, script, scenes, sound, q), request: v.wish || (v.series_id ? series(v.series_id)?.request : "") || "" }));
-  } catch (e) { notes.push(`Üretim: Son izleme yapılamadı, videoyu dikkatle izleyin (${(e as Error).message.slice(0, 160)})`); }
+    if (team) {
+      const r = await watched(final, v, scenes, usable, known, seen, (content) => reviewCut(v!, content, v!.repaired < must));
+      review = r.review; score = r.score; wishes.push(...r.notes);
+      if (r.absent.length) notes.push(`Üretim: ${r.absent.join(" ve ")} bu kurguyu izleyemedi`);
+    } else ({ fix, ...review } = await watchVideo(final, v, scenes, usable, known, seen));
+  } catch (e) {
+    // Üyelik hakkı dolduysa ekip beklenir; üretim aynı kurgudan sürer.
+    if (team && e instanceof TemporaryError) throw e;
+    notes.push(`Üretim: Son izleme yapılamadı, videoyu dikkatle izleyin (${(e as Error).message.slice(0, 160)})`);
+  }
   // Baştan yapılamaz denen istekler de onay ekranında nedeniyle durur.
   if (review && v.limits.length) review.requirements.push(...v.limits.map((l) => ({ requirement: l.requirement, ok: false, note: l.why, state: "olamaz" as const })));
   // Süre ölçümle bilinir; izleyen yazmasa da düzeltilir.
   const length = q.errors.filter((e) => e.startsWith("Süre"));
-  if (length.length && !fixed) fix = [fix, `${length[0]}. Seslendirme metnini buna göre ${q.duration > (v.target_seconds ?? ch.max_seconds) ? "kısalt" : "uzat"}.`].filter(Boolean).join("\n");
+  if (length.length && !fixed) {
+    const how = `Seslendirme metnini buna göre ${q.duration > (v.target_seconds ?? ch.max_seconds) ? "kısalt" : "uzat"}.`;
+    if (team) wishes.push({ by: "olcum", to: "metin", scene: 0, issue: length[0], fix: how, serious: true });
+    else fix = [fix, `${length[0]}. ${how}`].filter(Boolean).join("\n");
+  }
+  if (team) for (const e of q.errors) {
+    const scene = Number(e.match(/^Sahne (\d+) sesi/)?.[1]);
+    if (scene) wishes.push({ by: "olcum", to: "ses", scene, issue: e, fix: "Cümleyi daha anlaşılır okut: okunuşu yanlış çıkan kelimeyi düzelt, gerekirse yavaşlat.", serious: true });
+  }
   notes.push(...q.warnings.map((w) => `Üretim: ${w}`), ...q.errors.map((w) => `Üretim: SORUN: ${w}`), ...(review?.defects ?? []).map((d) => `Üretim: Son izleme: ${d}`));
   let made: Made = {
-    fields: { script, title: v.title, description: v.description, hashtags: v.hashtags, x_text: v.x_text, notes, review, duration: q.duration }, errors: q.errors, fix,
+    fields: { script, title: v.title, description: v.description, hashtags: v.hashtags, x_text: v.x_text, notes, review, duration: q.duration }, errors: q.errors, fix, ...(team ? { team: { no: draftNo(team), score, wishes } } : {}),
     credits: { credits: [...new Set(scenes.flatMap((s) => [s.credit, ...(s.clips ?? []).map((c) => c.credit)]).filter((c) => c !== null))], aiImages: scenes.some((s) => s.drawn || (s.visual === "gorsel" && Boolean(s.asset))) },
   };
   const first = path.join(dir, "ilk-hal.json"), files = [final, thumb].map((f) => [f, path.join(dir, `ilk-${path.basename(f)}`)] as const);
+  let drafts: Draft[] = team ? [...team.drafts, { no: made.team!.no, kind: "kurgu", score, missing: faults(made), notes: wishes }] : [];
   // Düzeltme bir sahneyi iyileştirirken başkasını bozabilir; en az kusurlu hâl saklanır ve sonraki tur ondan başlar.
   let worse = "";
   if (v.repaired && fs.existsSync(first)) {
     const best = JSON.parse(fs.readFileSync(first, "utf8")) as Made;
-    if (faults(best) < faults(made)) {
-      worse = problems(made);
+    if (team ? beats(best, made) : faults(best) < faults(made)) {
+      worse = problems(made) || "- İzleyici önceki hâli daha çok beğendi";
       for (const [f, copy] of files) fs.copyFileSync(copy, f);
       made = best;
+      // O hâlden çıkan düzeltmeler geri alındı.
+      drafts = mark(drafts, best.team?.no ?? -1, best.team?.wishes ?? [], () => false);
     }
   }
-  if (made.fix && v.repaired < MAX_REPAIRS && faults(made)) {
+  // Zorunlu turda her yorum işlenir; sonrakiler yalnız kusurları giderir ki iyi olan bozulmasın.
+  const todo = v.repaired < must ? made.team?.wishes ?? [] : (made.team?.wishes ?? []).filter((n) => n.serious);
+  const again = team ? todo.length > 0 && v.repaired < TEAM_ROUNDS && (v.repaired < must || faults(made) > 0) : Boolean(made.fix && v.repaired < MAX_REPAIRS && faults(made));
+  if (again) {
     for (const [f, copy] of files) fs.copyFileSync(f, copy);
     fs.writeFileSync(first, JSON.stringify(made));
-    const { script: from, title, description, hashtags, x_text } = made.fields;
-    updateVideo(id, { script: from, title, description, hashtags, x_text, revision: made.fix + (worse ? `\n\nBir önceki deneme videoyu daha kötü yaptı, aynı yolu deneme. O denemede çıkan sorunlar:\n${worse}` : ""), repaired: v.repaired + 1 });
-    log("bilgi", `Son izlemede eksik bulundu, düzeltiliyor (${v.repaired + 1}. tur, en çok ${MAX_REPAIRS}): ${made.fix.slice(0, 160)}`, id);
+    const { script: from, title, description, hashtags, x_text } = made.fields, warn = worse ? `\n\nBir önceki deneme videoyu daha kötü yaptı, aynı yolu deneme. O denemede çıkan sorunlar:\n${worse}` : "";
+    updateVideo(id, { script: from, title, description, hashtags, x_text, repaired: v.repaired + 1, ...(team ? { team: { ...team, drafts, from: made.team!.no, todo: todo.map((n) => ({ ...n, fix: n.fix + warn })) } } : { revision: made.fix + warn }) });
+    log("bilgi", team ? `${made.team!.no}. taslak izlendi, ${todo.length} yorum işleniyor` : `Son izlemede eksik bulundu, düzeltiliyor (${v.repaired + 1}. tur, en çok ${MAX_REPAIRS}): ${made.fix.slice(0, 160)}`, id);
     return produce(id);
   }
   if (worse) {
@@ -124,7 +138,7 @@ export async function produce(id: number): Promise<void> {
   if (v.repaired && faults(made)) made.fields.notes.push(`Üretim: ${v.repaired} düzeltme turundan sonra hâlâ eksik var, nedenleri İstek kontrolü bölümünde`);
   for (const f of [first, ...files.map(([, copy]) => copy)]) fs.rmSync(f, { force: true });
   fs.writeFileSync(path.join(dir, "kunye.json"), JSON.stringify(made.credits));
-  updateVideo(id, { ...made.fields, status: "onay_bekliyor", step: null, file: path.basename(final), thumb: path.basename(thumb), error: null });
+  updateVideo(id, { ...made.fields, ...(team ? { team: { ...team, drafts, todo: [], changing: false, best: made.team?.no ?? null } } : {}), status: "onay_bekliyor", step: null, file: path.basename(final), thumb: path.basename(thumb), error: null });
   log("bilgi", `Video hazır (${made.fields.duration.toFixed(0)} sn)`, id);
 
   const { title } = made.fields;
@@ -139,10 +153,35 @@ export async function produce(id: number): Promise<void> {
   } else approve(id);
 }
 
-interface Made { fields: Pick<Video, "title" | "description" | "hashtags" | "x_text" | "notes" | "review"> & { script: Script; duration: number }; errors: string[]; /** Senariste verilecek düzeltme; boşsa düzeltilecek bir şey yok. */ fix: string; credits: { credits: string[]; aiImages: boolean } }
+/** Kullanıcının değişiklik isteği süreyi veya hazır metni de değiştirebilir; otomatik düzeltme değiştiremez. */
+async function readChange(v: Video): Promise<void> {
+  if (v.repaired) return;
+  const known = v.limits, r = await readOne(profile(v), v.revision!, JSON.stringify(v.script!.scenes.map((s) => ({ seslendirme: s.narration, ekran: s.headline }))));
+  updateVideo(v.id, { given: r.text_change === "yok" ? v.given : r.text_change === "tamami" ? r.given : [], ...(r.min_seconds ? { min_seconds: r.min_seconds, max_seconds: r.max_seconds, target_seconds: r.target_seconds } : {}), ...(r.palette ? { palette: r.palette } : {}), limits: [...known, ...r.limits.filter((l) => !known.some((k) => k.requirement === l.requirement))] });
+}
+const texts = (script: Script, notes: string[]): Partial<Video> => ({
+  notes, title: script.title, description: script.description, hashtags: script.hashtags.map((h) => h.replace(/[#\s]/g, "")).filter(Boolean), x_text: script.x_text,
+});
+async function writeFirst(ch: Profile, v: Video, plan: string): Promise<void> {
+  // Codex hakkı dolmaya yakınsa senarist baştan başka görsel seçsin; yoksa o sahneler yazıya dönerdi.
+  let spared = "";
+  if (!v.script && ch.image_service === CODEX && usableStyles(ch).includes("gorsel")) {
+    const why = await codexBusy();
+    if (why) { ch = { ...ch, styles: ch.styles.filter((s) => s !== "gorsel") }; spared = `Yapay zeka görseli kullanılmadı (${why})`; }
+  }
+  const { script, notes } = await writeScript(ch, v, plan);
+  if (spared) { notes.push(spared); log("uyari", spared, v.id); }
+  // Ekip sonradan kapatılsa da değişmeyen sahnelerin sesi ve geçişi aynı kalır.
+  updateVideo(v.id, { ...texts(script, notes), script: v.script ? carry(v.script, script) : script, revision: null, ...(v.tags.length ? {} : { tags: cleanTags(script.tags ?? []) }) });
+  log("bilgi", `Senaryo hazır: ${script.title}`, v.id);
+}
+
+interface Made { fields: Pick<Video, "title" | "description" | "hashtags" | "x_text" | "notes" | "review"> & { script: Script; duration: number }; errors: string[]; /** Senariste verilecek düzeltme; boşsa düzeltilecek bir şey yok. */ fix: string; /** Ekibin bu kurguya dediği */ team?: { no: number; score: number | null; wishes: TeamNote[] }; credits: { credits: string[]; aiImages: boolean } }
 /** Anlaşılamayan ve baştan yapılamaz denen şartlar kusur sayılmaz; onay ekranında ayrı görünür. */
 const unmet = (r: Review | null) => r?.requirements.filter((x) => !x.ok && !x.state) ?? [];
 const faults = (m: Made) => (m.fields.review?.defects.length ?? 0) + unmet(m.fields.review).length + m.errors.length;
+/** İzlenemeyen kurgu kusursuz sayılmaz; kusur eşitse izleyicinin daha çok beğendiği kalır. */
+const beats = (a: Made, b: Made) => (!a.fields.review !== !b.fields.review ? !b.fields.review : faults(a) !== faults(b) ? faults(a) < faults(b) : (a.team?.score ?? 0) > (b.team?.score ?? 0));
 const problems = (m: Made) => [...unmet(m.fields.review).map((x) => `${x.requirement}: ${x.note}`), ...(m.fields.review?.defects ?? []), ...m.errors].map((x) => `- ${x}`).join("\n");
 
 /** İstekte sahnelerin saniyeleri verildiyse görüntü o anda değişir. */
@@ -155,9 +194,10 @@ export function timesOf(v: Pick<Video, "given" | "target_seconds">): { starts: n
 
 /** Seslendirmeyi üretir ve sahneleri zamana yerleştirir. Metin istenen süreye sığmıyorsa ses anlaşılır kaldığı kadar hızlanır. */
 async function timedVoices(ch: Profile, v: Video, script: Script, dir: string, fixed: boolean) {
+  const voice = script.voice ?? ch.voice_name, special = ({ narration, say: x }: Script["scenes"][number]) => (x && (x.text !== narration || x.speed !== 1 || x.respell.length || x.take) ? [JSON.stringify(x)] : []);
   const say = (pace: number) => speak(ch, script.scenes.map((s) => ({
-    text: s.narration, base: path.join(dir, `ses-${hash("kirpik", ch.voice_provider, ch.voice_name, s.narration, ...(pace > 1 ? [pace] : []))}`),
-  })), pace);
+    text: s.narration, say: s.say, base: path.join(dir, `ses-${hash("kirpik", ch.voice_provider, voice, s.narration, ...special(s), ...(pace > 1 ? [pace] : []))}`),
+  })), pace, voice);
   const lengths = (l: Spoken[]) => l.map((x) => x.duration), times = timesOf(v);
   let voices = await say(1), plan = schedule(lengths(voices), times);
   const most = ch.max_seconds * FPS;
@@ -189,18 +229,20 @@ async function makeSound(id: number, ch: Profile, script: Script, scenes: TimedS
   return { music: own ?? make.music, gain: own ? 0.3 * k : 0.55 * k, effects: make.effects };
 }
 
+const ENTER = { yukari: "aşağıdan yükselir", perde: "perde gibi yandan açılır", itme: "yandan iterek girer", yakinlas: "büyükten küçülerek oturur", solma: "yumuşakça belirir" };
 /** Son izlemeye kesin bilgi olarak verilen, dosyadan ve kurgudan ölçülen değerler. */
-function facts(ch: Profile, v: Video, script: Script, scenes: TimedScene[], sound: Sound, q: Quality): string[] {
+function facts(ch: Profile, v: Video, script: Script, scenes: TimedScene[], voices: Spoken[], sound: Sound, q: Quality): string[] {
   const clips = scenes.flatMap((s) => s.clips ?? []), p = v.palette, sec = (n: number) => (n / FPS).toFixed(1).replace(".", ",");
   const colors = p && [["zemin", p.background], ["vurgu", p.accent], ["sayılar", p.number], ["yazılar", p.text]].filter(([, c]) => c).map(([n, c]) => `${n} ${c}`).join(", ");
-  const graphs = scenes.some((s) => s.visual === "cubuk_grafik" && s.items.length <= 4);
+  const graphs = scenes.some((s) => s.visual === "cubuk_grafik" && chartOf(s) === "sutun"), voice = script.voice ?? ch.voice_name;
+  const heard = voices.filter((x) => x.pitch), hz = heard.reduce((n, x) => n + x.pitch!, 0) / (heard.length || 1), cuts = scenes.slice(1).filter((s) => s.cut);
   return [
     `Süre ${q.duration.toFixed(1)} saniye, çözünürlük ${q.size} (dikey), saniyede ${q.fps} kare, H.264`,
     `Görüntünün değiştiği saniyeler: ${[...new Set(scenes.flatMap((s) => [s.from, ...(s.clips ?? []).map((c) => s.from + c.from)]))].sort((a, b) => a - b).map(sec).join("; ")}`,
     `Sahnelerin başladığı saniyeler: ${scenes.map((s) => sec(s.from)).join("; ")}. Seslendirmelerin başladığı saniyeler: ${scenes.map((s) => sec(s.voice)).join("; ")}`,
-    `Ses: Türkçe seslendirme${ch.voice_provider === "yerel" ? `, ${ch.voice_name.startsWith("F") ? "kadın" : "erkek"} sesi` : ""}. Müzik: ${!sound.music ? "yok" : sound.music.endsWith("muzik.wav") ? `var, bu video için üretilmiş özgün müzik (hava: ${script.music ?? "merak"}${script.music === "sakin" ? "" : "; tempo ve davullar sona doğru yükselir"}), telifsiz, konuşma sırasında kısılır` : "var, kanal sahibinin klasöründen, konuşma sırasında kısılır"}`,
+    `Ses: Türkçe seslendirme${ch.voice_provider === "yerel" ? `, ${voice.startsWith("F") ? "kadın" : "erkek"} sesi${ch.team && heard.length ? ` (${VOICES[voice]?.about ?? ""}; ölçülen perde ${hz.toFixed(0)} Hz, erkek sesinde 110 Hz altı tok sayılır)` : ""}` : ""}. Müzik: ${!sound.music ? "yok" : sound.music.endsWith("muzik.wav") ? `var, bu video için üretilmiş özgün müzik (hava: ${script.music ?? "merak"}${script.music === "sakin" ? "" : "; tempo ve davullar sona doğru yükselir"}), telifsiz, konuşma sırasında kısılır` : "var, kanal sahibinin klasöründen, konuşma sırasında kısılır"}`,
     `Ses efektleri: ${sound.effects ? "açılışta vuruş, her sahne geçişinde whoosh, sayı ve grafik sahnelerinde bass vuruşu, son sahneden önce yükselme" : "yok"}`,
-    `Hareket: ekrandaki sayılar sıfırdan sayarak çıkar (yıl ve tarih hariç), yazılar animasyonla girer, fotoğraf ve çizimlerde yavaş, kesintisiz kamera hareketi vardır${graphs ? "; grafik üç boyutlu sütunlarla büyüyerek çizilir" : ""}; sahne geçişleri hareketlidir`,
+    `Hareket: ekrandaki sayılar sıfırdan sayarak çıkar (yıl ve tarih hariç), yazılar animasyonla girer, fotoğraf ve çizimlerde yavaş, kesintisiz kamera hareketi vardır${graphs ? "; grafik üç boyutlu sütunlarla büyüyerek çizilir" : ""}; sahne geçişleri hareketlidir${cuts.length ? `: ${scenes.flatMap((s, i) => (i && s.cut ? [`sahne ${i + 1} ${ENTER[s.cut.enter]}`] : [])).join(", ")}` : ""}`,
     `Arkadaki görüntüler: ${clips.filter((c) => c.kind === "video").length} gerçek video ve ${clips.filter((c) => c.kind === "image" && c.credit).length} gerçek fotoğraf; hepsi telifsiz veya ticari kullanıma açık lisanslı. Yapay zeka çizimi: ${scenes.filter((s) => s.drawn || (s.visual === "gorsel" && s.asset)).length} sahne`,
     ...(colors ? [`İstekten alınan renkler uygulandı: ${colors}${p!.mute ? "; arkadaki görüntülerin kendi renkleri kısıldı" : ""}`] : []),
     `Altyazı: seslendirmeyle eş zamanlı, kelime kelime vurgulu${script.source_line?.trim() ? `. Son sahnede kaynak yazısı: "${script.source_line.trim()}"` : ""}`,

@@ -6,7 +6,7 @@ import {
   AbsoluteFill, Audio, Easing, Img, OffthreadVideo, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig,
 } from "remotion";
 import { countUp, numberWords } from "../src/core/count";
-import { FPS } from "../src/core/timing";
+import { FPS, chartOf } from "../src/core/timing";
 import { shrink, textHeight } from "../src/core/wrap";
 import type { Clip, Palette, Theme, TimedScene } from "../src/core/types";
 import { Living } from "./Living";
@@ -195,7 +195,7 @@ const Versus: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink
     </Stage>
   );
 };
-/** Dört değere kadar derinliği olan sütunlar; en büyüğü vurgu rengindedir. Yazılar izleyiciye dönük durur. */
+/** Beş değere kadar derinliği olan sütunlar; en büyüğü vurgu rengindedir. Yazılar izleyiciye dönük durur. */
 const Columns: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
   const reveal = useReveal(s.items.length, s), look = useLook(), f = useCurrentFrame();
   const n = s.items.length, max = Math.max(...s.items.map((i) => i.value ?? 0), 1e-9), pitch = 870 / n, w = Math.min(190, pitch * 0.54), room = pitch * 0.9;
@@ -228,7 +228,7 @@ const Columns: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, in
     </Stage>
   );
 };
-const Bars: React.FC<{ s: TimedScene; ink: string; mark: string }> = (o) => (o.s.items.length <= 4 ? <Columns {...o} /> : <Rows {...o} />);
+const Bars: React.FC<{ s: TimedScene; ink: string; mark: string }> = (o) => (chartOf(o.s) === "sutun" ? <Columns {...o} /> : <Rows {...o} />);
 const Rows: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
   const reveal = useReveal(s.items.length, s), look = useLook(), plate = usePlate();
   const max = Math.max(...s.items.map((i) => i.value ?? 0), 1e-9);
@@ -428,7 +428,7 @@ const SceneView: React.FC<{ s: TimedScene; index: number; frames: number; accent
   const showHook = Boolean(index === 0 && hook && (picture || s.visual === "vurgu"));
   const ink = clips ? readable(palette?.text ?? "#ffffff", look.dark, 7) : sf.ink, mark = clips ? readable(palette?.number ?? accent, look.dark, 5) : sf.mark;
   const e = index === 0 ? 1 : interpolate(f, [0, ENTER], [0, 1], out);
-  const kind = look.enters[(seed + index) % look.enters.length];
+  const kind = s.cut?.enter ?? look.enters[(seed + index) % look.enters.length];
   const move: React.CSSProperties = e >= 1 ? {} : {
     yukari: { transform: `translateY(${(1 - e) * 150}px) scale(${1.05 - e * 0.05})`, opacity: Math.min(1, e * 2.5) },
     perde: { clipPath: `inset(0 0 0 ${(1 - e) * 100}%)` },

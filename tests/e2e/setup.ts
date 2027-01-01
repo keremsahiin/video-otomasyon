@@ -10,7 +10,7 @@ export const ROOT = process.cwd();
 const bin = (n: string) => path.join(ROOT, "node_modules/.bin", n);
 
 /** Gerçek panel, işçi, ses ve kurgu; ayrı veri klasörü, ayrı anahtar dosyası, taklit dış servisler. */
-export async function setup(name: string) {
+export async function setup(name: string, o: { team?: boolean } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `otomasyon-${name}-`));
   const data = path.join(dir, "data");
   fs.mkdirSync(data);
@@ -34,6 +34,8 @@ export async function setup(name: string) {
   await startPanel();
   const db = new DatabaseSync(path.join(data, "otomasyon.db"));
   db.exec("PRAGMA busy_timeout = 5000");
+  // Tam ekip kendi testinde (ekip) sınanır; ötekiler kısa yolu sınar.
+  if (!o.team) db.exec("UPDATE channels SET team = 0");
   // Metin servisi yerine geçen yerel sunucu: panelin "Dene" düğmesi ve işçi buna gerçekten bağlanır.
   let serviceUp = true;
   const service = http.createServer((q, s) => {

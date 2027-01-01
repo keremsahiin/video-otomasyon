@@ -18,7 +18,17 @@ async function* message(parts: Part[]) {
   };
 }
 
-export async function askClaude<T>(o: { schema: z.ZodType<T>; system: string; prompt: string | Part[]; web?: boolean; effort?: "low" | "medium" | "high" }): Promise<T> {
+/** Aynı anda en çok bu kadar Claude oturumu açılır; her biri ayrı süreçtir ve bellek tutar. */
+export const AT_ONCE = 4;
+let busy = 0;
+const line: (() => void)[] = [];
+interface Ask<T> { schema: z.ZodType<T>; system: string; prompt: string | Part[]; web?: boolean; effort?: "low" | "medium" | "high" }
+export async function askClaude<T>(o: Ask<T>): Promise<T> {
+  if (busy >= AT_ONCE) await new Promise<void>((r) => line.push(r)); else busy++;
+  // Sıradaki varsa yer ona geçer, sayı değişmez.
+  try { return await session(o); } finally { const next = line.shift(); if (next) next(); else busy--; }
+}
+async function session<T>(o: Ask<T>): Promise<T> {
   const token = secret("CLAUDE_CODE_OAUTH_TOKEN");
   const env: Record<string, string | undefined> = { ...process.env };
   // Ortamda API anahtarı varsa abonelik yerine ondan ücret kesilir; bilerek çıkarıyoruz.

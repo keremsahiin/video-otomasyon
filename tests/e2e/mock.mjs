@@ -20,6 +20,29 @@ const wishOf = (wish) => {
   const impossible = [...wish.matchAll(/^! (.*)$/gm)].map((m) => ({ requirement: m[1], kind: "telifli_goruntu" }));
   return { scenes, palette, impossible, min_seconds: sec, max_seconds: sec, requirements: [...wish.matchAll(/^- (.*)$/gm)].map((m) => m[1]) };
 };
+/** Ekip: toplantı, kağıt üstü inceleme, iki denetçi, izleyici, ses ve kurgu planı. Davranışı konudaki sözler seçer. */
+const ROLES = ["fotograf", "video", "metin", "ses", "kurgu", "denetci1", "denetci2", "izleyici"];
+const crewAnswer = (keys, prompt, images) => {
+  const has = (...k) => k.length === keys.length && k.every((x) => keys.includes(x)), note = (to, scene, issue, serious = false) => ({ to, scene, issue, fix: `${issue} giderilsin`, serious });
+  const ask = [...(prompt.match(/Şu sahneler için karar ver: ([\d, ]+)/)?.[1] ?? "").matchAll(/\d+/g)].map(Number), again = /Sana gelen yorumlar/.test(prompt);
+  if (has("view", "proposals", "risks")) return { view: "Ahtapotu anlatan kısa video", proposals: ["Deniz altı görüntüsü"], risks: [] };
+  if (has("summary", "tasks")) return { summary: "Üç kalpli canlı, üç sahnede.", tasks: Object.fromEntries(ROLES.map((r) => [r, `${r} görevi`])) };
+  if (has("voice", "scenes")) return { voice: again ? "M5" : "M2", scenes: ask.map((scene) => { const text = prompt.match(new RegExp(`^${scene}\\. (.*?)(?: \\(şimdiki okunuş.*)?$`, "m"))[1]; return { scene, text: scene === 1 ? text.replace(/\.$/, "...") : scene === 2 ? `${text} Fazladan kelime.` : text, speed: again ? 0.95 : 1.05, respell: [] }; }) };
+  if (has("music", "effects", "scenes")) return { music: "epik", effects: true, scenes: ask.map((scene) => ({ scene, enter: again ? "perde" : "solma", pace: "normal", chart: null })) };
+  if (has("changes")) return { changes: [{ scene: 2, shot: 1, search: "octopus closeup", show: "an octopus" }] };
+  if (has("notes") && /istediği değişiklik:/.test(prompt)) return { notes: [{ to: "ses", scene: 2, issue: "Daha yavaş okunsun", fix: "Hızı düşür" }] };
+  if (has("notes")) return { notes: [note("metin", 2, "İkinci cümle sönük", true), note("kurgu", 0, "Geçişler aynı")] };
+  if (has("score", "notes") && !images) return { score: 6, notes: [note("video", 2, "Görüntü uzak")] };
+  const tries = Number(prompt.match(/Düzeltilmiş (\d)/)?.[1] ?? 0);
+  if (has("score", "notes")) return { score: /BERABER/.test(prompt) ? 9 - tries * 2 : 7, notes: [note("ses", 1, "Açılış hızlı")] };
+  if (has("requirements", "notes")) {
+    if (fs.existsSync(path.join(dir, "kota"))) return { hata: "usage limit reached" };
+    const wanted = [...prompt.split("İstenen şartlar:")[1].matchAll(/^(\d+)\. (.*)$/gm)], bad = /KOTU/.test(prompt) ? tries >= 2 : /EKSİK/.test(prompt) ? tries < 3 : false;
+    const fixText = /BERABER|KOTU/.test(prompt) ? [note("metin", 2, "Cümle değişsin", true)] : [];
+    return { requirements: wanted.map((m) => ({ no: Number(m[1]), state: bad ? "eksik" : "karsilandi", note: bad ? "Karelerde görünmüyor" : "", to: bad ? "metin" : null, fix: bad ? "İkinci sahneyi değiştir" : "", scene: bad ? 2 : 0 })), notes: fixText };
+  }
+  return null;
+};
 globalThis.__claude = (prompt, schema, images) => {
   const keys = Object.keys(schema.properties);
   record({ claude: keys.join(","), resim: images, prompt: prompt.slice(0, 6000), anahtar: process.env.ANTHROPIC_API_KEY ?? null });
@@ -37,7 +60,9 @@ globalThis.__claude = (prompt, schema, images) => {
     const wish = prompt.match(/<istek>\n([\s\S]*)\n<\/istek>/)[1], own = wishOf(wish), change = prompt.startsWith("Hazır videonun");
     return { ...own, topic: wish.slice(0, 200), angle: "Merak", text_change: own.scenes.length > 1 ? "tamami" : own.scenes.length || /metni değiştir/.test(wish) ? "bir_kismi" : "yok", requirements: change ? [] : [`Bu bölümde istenen: ${wish.slice(0, 200)}`, ...own.requirements] };
   }
-  if (keys.includes("picks")) return { picks: [...prompt.matchAll(/^SAHNE (\d+)/gm)].map((m) => ({ scene: Number(m[1]), choices: [1, 2, 3].map((no) => ({ no, focus_x: 30, focus_y: 60 })) })) };
+  if (keys.includes("picks")) return { picks: [...prompt.matchAll(/^SAHNE (\d+)/gm)].map((m) => ({ scene: Number(m[1]), choices: [1, 2, 3].map((no) => ({ no, focus_x: 30, focus_y: 60, fit: 4 })), again: "" })) };
+  const crew = crewAnswer(keys, prompt, images);
+  if (crew) return crew;
   if (keys.includes("defects")) {
     const wanted = [...prompt.split("İstenen şartlar:")[1].matchAll(/^(\d+)\. (.*)$/gm)], tries = Number(prompt.match(/Düzeltilmiş cümle (\d)/)?.[1] ?? 0), fixed = tries > 0, mark = (ok) => (ok ? "karsilandi" : "eksik");
     // "KOTU" istenince düzeltme videoyu kötüleştirir: önce bir, sonra iki eksik.
@@ -70,6 +95,16 @@ globalThis.__claude = (prompt, schema, images) => {
       s("Belki de en güzel yanı tam olarak bu.", "", draw({ image_prompt: "sunrise over sea", camera: "yukari", air: "yagmur" })),
     ],
     description: "Açıklama.", hashtags: ["para"], x_text: "X", sources: [{ claim: "Para", url: "https://kaynak.example/a" }],
+  };
+  const team = /Ekip toplantısında kararlaştırılan/.test(prompt), turn = changed ? Number(prompt.match(/Düzeltilmiş (\d)/)?.[1] ?? 0) + 1 : 0, mood = topic.match(/KOTU|EKSİK|BERABER/)?.[0];
+  if (team) return {
+    title: turn ? "Ekip başlığı" : "İlk başlık", hook: "Açılış yazısı",
+    scenes: [
+      s("Ahtapotların tam üç kalbi var.", "stok", { search_query: "octopus reef" }),
+      s(turn ? `Düzeltilmiş ${turn} cümle burada okunuyor${mood ? `, ${mood}` : ""}.` : "Yüzerken bu kalplerden biri duruyor.", "stok", { search_query: "octopus swimming", headline: "Biri duruyor" }),
+      s("Kollarında ise 2 yüz milyondan fazla sinir hücresi bulunuyor.", "buyuk_sayi", { number_value: 200, number_suffix: " milyon", headline: "Kollardaki sinir hücresi" }),
+    ],
+    description: "Açıklama metni.", hashtags: ["ahtapot"], x_text: "X", sources: [{ claim: "Üç kalp", url: "https://kaynak.example/a" }],
   };
   return {
     title: changed ? "Değişen başlık" : "Deneme başlığı", hook: "Açılış yazısı",

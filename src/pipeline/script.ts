@@ -155,7 +155,21 @@ const checkSchema = z.object({
   problems: z.array(z.object({ claim: z.string(), issue: z.string(), serious: z.boolean().describe("Yanlış veya kaynakta hiç yok ise true; küçük ifade farkı ise false") })),
 });
 
-export async function writeScript(ch: Profile, v: Video): Promise<{ script: Script; notes: string[] }> {
+/** Senaristin görmediği kararlar: ses ve kurgu planı, görüntünün kaçıncı seçim olduğu. */
+export const bare = (s: Script): Script => { const { voice, ...o } = s; return { ...o, scenes: s.scenes.map(({ say, cut, take, ...x }) => ({ ...x, shots: x.shots?.map(({ search, show }) => ({ search, show })) })) }; };
+/** Senarist metni yenileyince, dokunmadığı sahnelerin ses, kurgu ve görüntü kararları korunur. */
+export function carry(from: Script, to: Script): Script {
+  return { ...to, ...(from.voice ? { voice: from.voice } : {}), scenes: to.scenes.map((s) => {
+    const said = from.scenes.find((x) => x.narration === s.narration), seen = said?.visual === s.visual ? said : from.scenes.find((x) => x.visual === s.visual && x.search_query === s.search_query && JSON.stringify(x.shots?.map((k) => k.search)) === JSON.stringify(s.shots?.map((k) => k.search)));
+    return {
+      ...s, ...(said?.say ? { say: said.say } : {}), ...(seen?.cut ? { cut: seen.cut } : {}), ...(seen?.take && seen.search_query === s.search_query ? { take: seen.take } : {}),
+      shots: s.shots?.map((k) => { const old = seen?.shots?.find((x) => x.search === k.search && x.take); return old ? { ...k, take: old.take } : k; }),
+    };
+  }) };
+}
+
+/** `plan`: ekip toplantısında çıkan yapım planı. */
+export async function writeScript(ch: Profile, v: Video, plan = ""): Promise<{ script: Script; notes: string[] }> {
   const styles = usableStyles(ch);
   // Seçilen servis webe erişemeyebilir: araştırmayı ve denetimi Claude yapar, senaryoyu servis yazar.
   const writer = ch.text_service ? service(ch.text_service) : undefined;
@@ -165,10 +179,10 @@ export async function writeScript(ch: Profile, v: Video): Promise<{ script: Scri
   const range = target ? `${Math.round(target * WORDS_PER_SECOND * 0.92)}-${Math.round(target * WORDS_PER_SECOND)}` : `${Math.round((lo / 0.85))}-${Math.round(hi * 0.95)}`;
   const demands = (v.requirements.length ? `\nVideoda mutlaka karşılanacak şartlar (sonra gelen, öncekini geçersiz kılabilir):\n${v.requirements.map((r) => `- ${r}`).join("\n")}\n` : "")
     + (v.limits.length ? `\nŞu istekler yapılamaz; en yakın karşılığını kullan, yapılmış gibi davranma:\n${v.limits.map((l) => `- ${l.requirement} (${l.why})`).join("\n")}\n` : "");
-  const base = `${brief(ch)}${seriesContext(v)}\nBugünün tarihi: ${new Date().toLocaleDateString("tr-TR")}\nKonu: ${v.topic}\nAçı: ${v.angle}\n${demands}${givenPrompt(v.given)}` +
+  const base = `${brief(ch)}${seriesContext(v)}\nBugünün tarihi: ${new Date().toLocaleDateString("tr-TR")}\nKonu: ${v.topic}\nAçı: ${v.angle}\n${demands}${plan ? `\nEkip toplantısında kararlaştırılan yapım planı (kanal sahibinin isteğiyle çelişirse istek geçerlidir):\n${plan}\n` : ""}${givenPrompt(v.given)}` +
     `Hedef süre: ${target ? `tam ${target}` : `${ch.min_seconds}-${ch.max_seconds}`} saniye, yani toplam ${range} kelime seslendirme (sayılar okunduğu gibi sayılır: 2011 dört kelimedir). ${v.given.length ? "" : "Her sahne 3-7 saniye, yani en çok 15 kelime; uzun anlatımı iki sahneye böl."}`;
   const revise = v.revision && v.script
-    ? `\n\nBu videonun önceki senaryosu:\n${JSON.stringify({ ...v.script, title: v.title, description: v.description, hashtags: v.hashtags, x_text: v.x_text })}\n\nVideoyu izleyen şunu istedi:\n<istek>\n${v.revision}\n</istek>\nİsteği uygula. İstekle ilgisi olmayan sahnelerin metnini, arama sözünü, görsel tarifini, öndeki nesnesini ve hareketini, ayrıca başlık, açıklama, etiket ve X metnini harfi harfine koru; shots, music, effects, source_line ve flat alanları da korunur. Fotoğrafın veya arkadaki görüntünün değişmesi isteniyorsa o sahnenin search_query veya shots alanını değiştir.`
+    ? `\n\nBu videonun önceki senaryosu:\n${JSON.stringify({ ...bare(v.script), title: v.title, description: v.description, hashtags: v.hashtags, x_text: v.x_text })}\n\nVideoyu izleyen şunu istedi:\n<istek>\n${v.revision}\n</istek>\nİsteği uygula. İstekle ilgisi olmayan sahnelerin metnini, arama sözünü, görsel tarifini, öndeki nesnesini ve hareketini, ayrıca başlık, açıklama, etiket ve X metnini harfi harfine koru; shots, music, effects, source_line ve flat alanları da korunur. Fotoğrafın veya arkadaki görüntünün değişmesi isteniyorsa o sahnenin search_query veya shots alanını değiştir.`
     : "";
   const facts = writer
     ? await askClaude({

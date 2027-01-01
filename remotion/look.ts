@@ -1,3 +1,4 @@
+import type { Enter } from "../src/core/types";
 import type { Palette, Theme } from "../src/core/types";
 
 const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -12,7 +13,6 @@ export const readable = (color: string, bg: string, min = 3.2) => {
 };
 export const textOn = (bg: string, dark = "#0E1116") => (contrast("#ffffff", bg) >= 3 ? "#ffffff" : dark);
 
-export type Enter = "yukari" | "perde" | "itme" | "yakinlas" | "solma";
 export interface Look { font: string; dark: string; radius: number; weight: number; spacing: string; wide: number; enters: Enter[] }
 export const LOOKS: Record<Theme, Look> = {
   enerjik: { font: "'Bricolage Grotesque Variable', sans-serif", dark: "#0E1116", radius: 22, weight: 800, spacing: "-0.03em", wide: 0.6, enters: ["yukari", "perde", "itme", "yakinlas"] },

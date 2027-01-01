@@ -7,7 +7,7 @@ import { organizeVideo } from "./actions-topics";
 import { rejectVideo, restoreVideo, retryVideo, reviewVideo, reviseVideo } from "./actions";
 import { ActionForm, Submit } from "./client";
 import { label } from "./lib";
-import { Checks, Limits, Long, Place } from "./parts";
+import { Checks, Crew, Limits, Long, Place } from "./parts";
 
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
@@ -58,6 +58,7 @@ export function Review({ v }: { v: Video }) {
           {v.status === "sirada" && v.error ? <ActionForm action={retryVideo}>{hidden}<Submit>Şimdi dene</Submit></ActionForm> : null}
           {v.status === "reddedildi" ? <ActionForm action={restoreVideo}>{hidden}<Submit>Reddi geri al</Submit></ActionForm> : null}
         </div>
+        <Crew v={v} />
         <Organize v={v} />
         {v.script?.sources.length ? (
           <details><summary>Bilgilerin kaynakları ({v.script.sources.length})</summary>

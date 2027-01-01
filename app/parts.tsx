@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { channel, channels, series, topic, topics, viewsOf } from "@/src/core/db";
-import { type Limit, STEPS, type Review, type Series, type Topic, type Video } from "@/src/core/types";
+import { type Draft, type Limit, STEPS, type Review, type Role, type Series, type Step, type TeamNote, type Topic, type Video, draftNo } from "@/src/core/types";
 import { requestVideos } from "./actions-topics";
 import { ActionForm, Submit } from "./client";
-import { STATUS, STEP, label, n } from "./lib";
+import { ROLE, STATUS, STEP, label, n } from "./lib";
 
 export const accentOf = (t: Topic) => t.accent ?? channel(t.channel_id).accent;
 export const Dot = ({ t }: { t: Topic }) => <i className="dot" aria-hidden style={{ background: accentOf(t) }} />;
@@ -22,10 +22,12 @@ export function Place({ v }: { v: Video }) {
 
 export function Progress({ v }: { v: Video }) {
   if (v.status !== "uretiliyor") return <span className="soft">{v.error ? "Bekliyor" : "Sırada"}</span>;
-  const at = v.step ? STEPS.indexOf(v.step) : -1;
+  const team = channel(v.channel_id).team, steps: readonly Step[] = team ? STEPS : STEPS.filter((s) => s !== "toplanti" && s !== "inceleme"), at = v.step ? steps.indexOf(v.step) : -1;
+  // Ekip yorumları işledikçe aynı adımlardan yeniden geçilir; kaçıncı taslak olduğu adımın önünde yazar.
+  const draft = team && v.team?.drafts.length && v.step ? `${draftNo(v.team)}. taslak: ${v.step === "senaryo" ? "Yorumlar işleniyor" : STEP[v.step]}` : null;
   return (
-    <span className="progress"><span>{v.repaired && v.revision ? `Son izlemede eksik bulundu, düzeltiliyor (${v.repaired}. tur, en çok 3)` : v.step ? STEP[v.step] : "Başlıyor"}</span>
-      <span className="steps" role="img" aria-label={`Adım ${Math.max(1, at + 1)} / ${STEPS.length}`}>{STEPS.map((s, i) => <i key={s} className={i < at ? "done" : i === at ? "now" : ""} />)}</span></span>
+    <span className="progress"><span>{draft ? draft : !team && v.repaired && v.revision ? `Son izlemede eksik bulundu, düzeltiliyor (${v.repaired}. tur, en çok 3)` : v.step ? STEP[v.step] : "Başlıyor"}</span>
+      <span className="steps" role="img" aria-label={`Adım ${Math.max(1, at + 1)} / ${steps.length}`}>{steps.map((s, i) => <i key={s} className={i < at ? "done" : i === at ? "now" : ""} />)}</span></span>
   );
 }
 
@@ -60,6 +62,25 @@ export function Checks({ list }: { list: Review["requirements"] }) {
         {missing.length ? <ul>{missing.map(row)}</ul> : null}
         {met.length ? <details className="met"><summary>{met.length} şart karşılandı</summary><ul>{met.map(row)}</ul></details> : null}</>)}
     </section>
+  );
+}
+const kindOf = (d: Draft) => (d.kind === "istek" ? "İstediğiniz değişiklik" : `${d.no}. taslak: ${d.kind === "kagit" ? "kağıt üstünde" : "kurgulanmış video"}`);
+/** Videonun hangi taslaklardan ve yorumlardan geçtiği. */
+export function Crew({ v }: { v: Video }) {
+  const t = v.team;
+  if (!t || (!t.plan && !t.drafts.length)) return null;
+  const drafts = t.drafts.filter((d) => d.kind !== "istek").length, notes = t.drafts.reduce((k, d) => k + d.notes.length, 0);
+  const row = (x: TeamNote, i: number) => <li key={i}><b>{ROLE[x.by]} → {ROLE[x.to]}{x.scene ? `, sahne ${x.scene}` : ""}{x.done === undefined ? "" : x.done ? " (yapıldı)" : " (yapılmadı)"}</b><Long text={x.issue} />{x.fix ? <small>{x.fix}</small> : null}</li>;
+  return (
+    <details className="crew"><summary>Ekip çalışması{drafts ? ` (${drafts} taslak, ${notes} yorum)` : ""}</summary>
+      {t.plan ? <><h3>Toplantı</h3><p>{t.plan.summary}</p>
+        <details><summary>Görev dağılımı</summary><ul>{(Object.keys(t.plan.tasks) as Role[]).map((r) => <li key={r}><b>{ROLE[r]}</b>{t.plan!.tasks[r]}</li>)}</ul></details></> : null}
+      {t.drafts.map((d, i) => (
+        <section key={i}><h3>{kindOf(d)}{d.kind === "kurgu" && d.no === t.best ? <span className="chosen">Size gelen hâli</span> : null}</h3>
+          {d.kind === "istek" ? null : <p className="soft small">{d.score ? `İzleyici puanı ${d.score}/10. ` : ""}{d.missing ? `${d.missing} ${d.kind === "kagit" ? "önemli yorum" : "eksik"}.` : d.kind === "kurgu" ? "Eksik bulunmadı." : ""}</p>}
+          {d.notes.length ? <ul>{d.notes.map(row)}</ul> : <p className="soft small">Yorum yok.</p>}
+        </section>))}
+    </details>
   );
 }
 /** Yapılamayacak istekler video bitmeden söylenir. */

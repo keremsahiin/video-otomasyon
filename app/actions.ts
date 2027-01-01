@@ -75,7 +75,7 @@ export const saveChannel = async (f: FormData) => act(() => {
     voice_provider: str(f, "voice_provider") === "elevenlabs" ? "elevenlabs" : "yerel",
     voice_name: /^[MF][1-5]$/.test(str(f, "voice_name")) ? str(f, "voice_name") : c.voice_name,
     accent: /^#[0-9a-fA-F]{6}$/.test(str(f, "accent")) ? str(f, "accent") : c.accent,
-    music_volume: whole(f, "music_volume", "Müzik sesi", 0, 100) / 100, text_service: text, image_service: image, ai_scenes: whole(f, "ai_scenes", "Yapay zeka sahnesi sayısı", 1, 12),
+    music_volume: whole(f, "music_volume", "Müzik sesi", 0, 100) / 100, text_service: text, image_service: image, ai_scenes: whole(f, "ai_scenes", "Yapay zeka sahnesi sayısı", 1, 12), team: f.get("team") === "on",
   });
   return "Ayarlar kaydedildi, sıradaki videodan itibaren geçerli.";
 });
