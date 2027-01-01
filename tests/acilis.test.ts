@@ -45,7 +45,8 @@ test("1.0.0 verisini aynı anda yükselten süreçler düşmez, videolar ve yede
     const file = path.join(dir, "otomasyon.db");
     const old = new DatabaseSync(file);
     old.exec("PRAGMA foreign_keys = OFF; DROP INDEX videos_topic; DROP INDEX videos_series;");
-    for (const c of ["topic_id", "series_id", "part", "tags", "requirements", "review", "repaired"]) old.exec(`ALTER TABLE videos DROP COLUMN ${c}`);
+    for (const c of ["topic_id", "series_id", "part", "tags", "requirements", "review", "repaired", "team"]) old.exec(`ALTER TABLE videos DROP COLUMN ${c}`);
+    old.exec("ALTER TABLE channels DROP COLUMN team");
     old.exec("DROP TABLE series; DROP TABLE topics;");
     for (let v = 1; v <= 20; v++) old.prepare("INSERT INTO videos (channel_id, title, created_at) VALUES (1, ?, '2026-12-31')").run(`Video ${v}`);
     old.exec("PRAGMA journal_mode = DELETE"); old.close();
@@ -54,6 +55,7 @@ test("1.0.0 verisini aynı anda yükselten süreçler düşmez, videolar ve yede
     const d = new DatabaseSync(file);
     assert.equal(d.prepare("SELECT count(*) n FROM videos WHERE topic_id = 1").get()!.n, 20);
     assert.equal(d.prepare("SELECT count(*) n FROM topics").get()!.n, 1);
+    assert.equal(d.prepare("SELECT team FROM channels").get()!.team, 1, "tam ekip açık başlar"); assert.equal(d.prepare("SELECT count(*) n FROM videos WHERE team IS NULL").get()!.n, 20);
     assert.equal(d.prepare("PRAGMA integrity_check").get()!.integrity_check, "ok");
     d.close();
     const copy = new DatabaseSync(path.join(dir, "yedek", "surum-1.0.0-oncesi-1.1.0.db"));

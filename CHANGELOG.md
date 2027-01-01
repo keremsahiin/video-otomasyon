@@ -2,6 +2,18 @@
 
 Numara `ana.özellik.düzeltme` biçimindedir. Her geliştirme tamamlanınca artar ve git etiketi alır.
 
+## 1.4.0 (1 Ocak 2027)
+
+- **Agent ekibi:** Her videoda sekiz agent çalışır: fotoğrafçı, videocu, metin yazarı, seslendirme yönetmeni, kurgucu, iki denetçi ve bir izleyici. Önce isteğinizi birlikte okuyup ortak plan yaparlar.
+- **Taslaklar:** Video size gelmeden en az 3 taslaktan geçer: kağıt üstünde, ilk kurgu, ikinci kurgu. Eksik kalırsa 4. taslak yapılır, en iyi taslak saklanır.
+- **Yorumlar sahibine gider:** Görüntüyle ilgili yorum fotoğrafçıya veya videocuya, okunuş seslendirme yönetmenine, geçiş kurgucuya. "Şunu değiştir" isteği de böyle dağıtılır.
+- **Seslendirme:** Okuyan ses her video için seçilir; hız, duraklama ve yabancı kelimelerin okunuşu ayarlanır. Her cümle üç kez okunur, en canlı ve doğru okuma kalır.
+- **Kurgu:** Geçişler, görüntünün değişme hızı ve müziğin havası videoya göre seçilir. 3D sütun grafik artık 5 maddeyi de gösterir.
+- **Onay ekranı:** "Ekip çalışması" bölümünde plan, her taslağın yorumları ve izleyicinin puanı görünür.
+- **Ayar:** Ekip Kanal ayarlarından kapatılabilir; o zaman önceki tek denetçili kısa yol çalışır.
+
+Ayrıntı: [007](docs/gelistirmeler/007-agent-ekibi/).
+
 ## 1.3.0 (1 Ocak 2027)
 
 - **Gerçek görüntü:** Sayı, liste ve grafik sahnelerinin arkasında da telifsiz video veya fotoğraf akar, 2-3 saniyede bir değişir. Kaynaklar Pexels, Pixabay, Wikimedia ve Openverse; uygun kare yoksa Codex çizer.

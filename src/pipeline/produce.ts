@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { channel, log, profile, series, setStep, updateVideo, video } from "../core/db";
 import { ROOT, videoDir } from "../core/paths";
-import { VOICES, speak, type Spoken } from "../providers/voice";
+import { MAX_STRETCH, VOICES, speak, squeeze, type Spoken } from "../providers/voice";
 import { CODEX, codexBusy } from "../providers/codex";
 import { TemporaryError } from "../core/errors";
 import { notify } from "../core/notify";
@@ -127,7 +127,7 @@ export async function produce(id: number): Promise<void> {
     for (const [f, copy] of files) fs.copyFileSync(f, copy);
     fs.writeFileSync(first, JSON.stringify(made));
     const { script: from, title, description, hashtags, x_text } = made.fields, warn = worse ? `\n\nBir önceki deneme videoyu daha kötü yaptı, aynı yolu deneme. O denemede çıkan sorunlar:\n${worse}` : "";
-    updateVideo(id, { script: from, title, description, hashtags, x_text, repaired: v.repaired + 1, ...(team ? { team: { ...team, drafts, from: made.team!.no, todo: todo.map((n) => ({ ...n, fix: n.fix + warn })) } } : { revision: made.fix + warn }) });
+    updateVideo(id, { script: from, title, description, hashtags, x_text, repaired: v.repaired + 1, ...(team ? { team: { ...team, drafts, from: made.team!.no, todo: todo.map((n, k) => (todo.findIndex((x) => x.to === n.to) === k ? { ...n, fix: n.fix + warn } : n)) } } : { revision: made.fix + warn }) });
     log("bilgi", team ? `${made.team!.no}. taslak izlendi, ${todo.length} yorum işleniyor` : `Son izlemede eksik bulundu, düzeltiliyor (${v.repaired + 1}. tur, en çok ${MAX_REPAIRS}): ${made.fix.slice(0, 160)}`, id);
     return produce(id);
   }
@@ -203,7 +203,17 @@ async function timedVoices(ch: Profile, v: Video, script: Script, dir: string, f
   const most = ch.max_seconds * FPS;
   const need = times.total ? paceFor(lengths(voices), times) : fixed && plan.total > most ? Math.min(MAX_PACE, plan.total / most) : 1;
   // ElevenLabs'te hız değişmez ve her çağrı ücretlidir.
-  if (need > 1 && ch.voice_provider === "yerel") {
+  if (need > 1 && ch.voice_provider === "yerel" && script.scenes.every((s) => s.say)) {
+    // Ekipte üç okumadan seçilen ton korunur: ses baştan okunmaz, tınısı bozulmadan kısaltılır. Çok hızlanacaksa önce hızlı okutulur.
+    if (need > MAX_STRETCH) voices = await say(Math.min(MAX_PACE, Math.ceil(need * 100) / 100));
+    const read = voices, left = () => (times.total ? paceFor(lengths(read), times) : Math.max(1, schedule(lengths(read), times).total / most));
+    for (let k = left() * 1.005, n = 0; k > 1.005 && n < 4; n++, k *= 1.02) {
+      voices = await Promise.all(read.map((x) => squeeze(x, Math.min(MAX_STRETCH, k))));
+      plan = schedule(lengths(voices), times);
+      if (k >= MAX_STRETCH || !(times.total ? plan.over : plan.total > most)) break;
+    }
+    plan = schedule(lengths(voices), times);
+  } else if (need > 1 && ch.voice_provider === "yerel") {
     for (let pace = Math.ceil(need * 102) / 100, k = 0; k < 3; k++, pace = Math.ceil(pace * 104) / 100) {
       pace = Math.min(MAX_PACE, pace);
       voices = await say(pace);

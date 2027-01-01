@@ -200,7 +200,7 @@ const Columns: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, in
   const reveal = useReveal(s.items.length, s), look = useLook(), f = useCurrentFrame();
   const n = s.items.length, max = Math.max(...s.items.map((i) => i.value ?? 0), 1e-9), pitch = 870 / n, w = Math.min(190, pitch * 0.54), room = pitch * 0.9;
   // Büyük harfli yazı geniştir; yan sütunun yazısına girmesin diye punto en uzun kelimeden hesaplanır.
-  const size = (text: string, most: number) => Math.min(most, room / (Math.max(1, ...text.split(/\s+/).map((x) => x.length)) * 0.76));
+  const size = (text: string, most: number) => Math.min(most, room / (Math.max(1, ...text.split(/\s+/).map((x) => x.length)) * (n > 4 && !/\p{Lu}{2}/u.test(text) ? 0.62 : 0.76)));
   const big = Math.min(...s.items.map((it) => size(it.display, 96))), small = Math.min(...s.items.map((it) => size(it.label, 40)));
   const turn = -20 + interpolate(f, [0, s.frames], [0, 8], clamp), plain = mix(ink, look.dark, 0.12);
   const box = (c: string, d: string): React.CSSProperties => ({ position: "absolute", display: "block", background: `linear-gradient(180deg, ${c}, ${d})` });

@@ -142,3 +142,15 @@ export async function speak(ch: Channel, scenes: { text: string; base: string; s
     return { file: it.file, duration, heard, pitch, range, words: alignWords(it.text, words, duration) };
   }));
 }
+
+/** Tınısı değişmeden bundan fazla kısaltılan konuşma yapay duyulur. */
+export const MAX_STRETCH = 1.12;
+/** Okumayı aynı tonla kısaltır; kelime zamanları da aynı oranda kısalır. */
+export async function squeeze(x: Spoken, k: number): Promise<Spoken> {
+  const file = x.file.replace(/\.wav$/, `-k${Math.round(k * 1000)}.wav`);
+  if (!fs.existsSync(file)) {
+    await run("ffmpeg", ["-y", "-v", "error", "-i", x.file, "-af", `atempo=${k.toFixed(3)}`, `${file}.part.wav`]);
+    fs.renameSync(`${file}.part.wav`, file);
+  }
+  return { ...x, file, duration: await mediaDuration(file), words: x.words.map((w) => ({ ...w, start: w.start / k, end: w.end / k })) };
+}

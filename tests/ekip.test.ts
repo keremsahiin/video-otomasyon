@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import { chartOf, shotCount } from "../src/core/timing";
 import { bare, carry } from "../src/pipeline/script";
 import { agree, mark, sameWords } from "../src/pipeline/team";
-import { VOICES, aloud, bestReading } from "../src/providers/voice";
+import { VOICES, aloud, bestReading, squeeze } from "../src/providers/voice";
 import { AT_ONCE } from "../src/providers/claude";
 import { type Scene, type Script, type Team, type TeamNote, draftNo } from "../src/core/types";
 
@@ -48,4 +52,13 @@ test("taslak numarası ve yapıldı işareti", () => {
   const t: Team = { plan: null, todo: [], from: 1, changing: true, best: null, drafts: [{ no: 0, kind: "istek", score: null, missing: 0, notes: [n] }, { no: 1, kind: "kurgu", score: 7, missing: 1, notes: [n, other] }] };
   assert.equal(draftNo(t), 2); const d = mark(t.drafts, 1, [{ ...n, fix: "uyarı eklendi" }], () => true); assert.deepEqual(d[1].notes.map((x) => x.done), [true, undefined]); assert.equal(d[0].notes[0].done, undefined);
   assert.equal(AT_ONCE, 4);
+});
+test("sığmayan ses baştan okunmadan kısaltılır, kelime zamanları birlikte kayar", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ses-")), file = path.join(dir, "ses-a.wav");
+  try {
+    execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=f=120:r=44100", "-t", "3.3", file]);
+    const out = await squeeze({ file, heard: "bir iki", duration: 3.3, pitch: 120, words: [{ text: "bir", start: 0, end: 1.1 }, { text: "iki", start: 1.1, end: 3.3 }] }, 1.1);
+    assert.ok(Math.abs(out.duration - 3) < 0.06, String(out.duration)); assert.ok(Math.abs(out.words[1].start - 1) < 1e-9); assert.equal(out.pitch, 120); assert.ok(fs.existsSync(file));
+    assert.equal((await squeeze({ file, heard: "", duration: 3.3, words: [] }, 1.1)).file, out.file);
+  } finally { fs.rmSync(dir, { recursive: true }); }
 });

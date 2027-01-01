@@ -30,7 +30,7 @@ const CAN = `Düzeltmeyi yapabilecek kişiler (to):
 - video: sahnenin arkasındaki video
 - ses: okuyan ses, sahnenin okunma hızı, duraklamalar, yanlış okunan kelimenin okunuşu (metni değiştiremez)
 - kurgu: sahneye giriş geçişi, görüntünün değişme hızı, grafiğin üç boyutlu sütun veya yatay çubuk olması, müziğin havası, ses efektlerinin açık olması
-Yazı tipi, altyazının yeri, tasarım ve renkler değiştirilemez; bunlar için yorum yazma.`;
+Yazı tipi, yazıların yeri ve boyu, altyazı, tasarım ve renkler değiştirilemez; bunlar için yorum yazma. Video doğrudan ilk sahneyle açılır, ilk sahnede giriş geçişi yoktur.`;
 
 /** Otuzdan çok çağrının birindeki aksama bütün üretimi başa sarmasın; dolan hak ve kopan internet ise beklenir. */
 async function ask<T>(o: Parameters<typeof askClaude<T>>[0]): Promise<T> {
@@ -69,12 +69,12 @@ const noteSchema = z.object({
 });
 const clean = (by: TeamNote["by"], l: z.infer<typeof noteSchema>[], scenes: number): TeamNote[] => l.filter((n) => n.issue.trim() && n.scene >= 0 && n.scene <= scenes).map((n) => ({ by, to: n.to, scene: n.scene, issue: n.issue.trim(), fix: n.fix.trim(), serious: n.serious }));
 const score = z.number().int().min(1).max(10).describe("Videoyu sonuna kadar izleyip birine gönderme isteğin: 10 kesin, 5 kararsız, 1 hemen geçer");
-const listed = (s: Script) => s.scenes.map((x, i) => `Sahne ${i + 1} (${x.visual}): ${JSON.stringify({ seslendirme: x.narration, ekran: x.headline, sayi: x.number_value === null ? undefined : `${x.number_prefix}${x.number_value}${x.number_suffix}`, maddeler: x.items.length ? x.items : undefined, arama: x.search_query || undefined, arkadaki_goruntuler: x.shots?.length ? x.shots.map((k) => `${k.search}: ${k.show}`) : undefined, cizim: x.image_prompt || undefined, harita: x.places?.length ? x.places.map((p) => p.name) : undefined, okunus: x.say && { metin: x.say.text, hiz: x.say.speed }, kurgu: x.cut })}`).join("\n");
+const listed = (s: Script) => s.scenes.map((x, i) => `Sahne ${i + 1} (${x.visual}): ${JSON.stringify({ seslendirme: x.narration, ekran: x.headline, sayi: x.number_value === null ? undefined : `${x.number_prefix}${x.number_value}${x.number_suffix}`, maddeler: x.items.length ? x.items : undefined, arama: x.search_query || undefined, arkadaki_goruntuler: x.shots?.length ? x.shots.map((k) => `${k.search}: ${k.show}`) : undefined, cizim: x.image_prompt || undefined, harita: x.places?.length ? x.places.map((p) => p.name) : undefined, okunus: x.say && { metin: x.say.text, hiz: x.say.speed, soyle_okunur: x.say.respell.length ? x.say.respell.map((r) => `${r.word}: ${r.as}`) : undefined }, kurgu: x.cut && { ...(i ? { giris: x.cut.enter } : {}), goruntu_hizi: x.cut.pace, grafik: x.cut.chart } })}`).join("\n");
 
 /** 1. taslak: video üretilmeden metin, görüntü listesi, ses ve kurgu planı incelenir. */
 export async function reviewPaper(ch: Profile, v: Video, team: Team): Promise<{ notes: TeamNote[]; score: number | null }> {
   const s = v.script!, seconds = spokenLength(s) / WORDS_PER_SECOND;
-  const prompt = `${seriesContext(v)}\n${wanted(v)}${length(ch, v)}\n\nYapım planı:\n${planText(team)}\n\nVideonun kağıt üstündeki ilk taslağı:\nBaşlık: ${s.title}\nAçılış yazısı: ${s.hook}\n${listed(s)}\nMüzik: ${s.music}, efekt: ${s.effects === false ? "yok" : "var"}, okuyan ses: ${voiceText(ch, s)}\nSon sahnedeki kaynak yazısı: ${s.source_line || "yok"}\nMetin normal hızda okununca yaklaşık ${seconds.toFixed(0)} saniye tutar.${v.notes.length ? `\nBilinen sorunlar:\n${v.notes.map((n) => `- ${n}`).join("\n")}` : ""}${v.given.length ? "\nKanal sahibi sahne metinlerini hazır verdi: kelimelerin değişmesini isteme." : ""}`;
+  const prompt = `${seriesContext(v)}\n${wanted(v)}${length(ch, v)}\n\nYapım planı:\n${planText(team)}\n\nVideonun kağıt üstündeki ilk taslağı:\nBaşlık: ${s.title}\nAçılış yazısı: ${s.hook}\n${listed(s)}\nMüzik: ${s.music}, efekt: ${s.effects === false ? "yok" : "var"}, okuyan ses: ${voiceText(ch, s)}\nSon sahnedeki kaynak yazısı: ${s.source_line || "yok"}\nMetin normal hızda okununca yaklaşık ${seconds.toFixed(0)} saniye tutar. Sahne araları ve okuma hızı istenen süreye kurguda kendiliğinden oturtulur; ${v.target_seconds ? `${Math.round(v.target_seconds * 1.15)} saniyeye kadar` : "aralığın biraz dışındaki"} metin için süre yorumu yazma.${v.notes.length ? `\nBilinen sorunlar:\n${v.notes.map((n) => `- ${n}`).join("\n")}` : ""}${v.given.length ? "\nKanal sahibi sahne metinlerini hazır verdi: kelimelerin değişmesini isteme." : ""}`;
   const system = (r: Critic) => `${persona(r)}
 Video henüz üretilmedi; kağıt üstündeki taslağı okuyorsun. Şimdi düzeltmek, video üretildikten sonra düzeltmekten çok daha kolay.
 - Yalnız kağıttan anlaşılan şeylere bak: açılış çarpıcı mı, cümleler konuşur gibi mi, tekrar veya kopukluk var mı, görüntü listesi söyleneni gösteriyor mu, istenen şartlar planda var mı, süre tutuyor mu.
@@ -139,8 +139,8 @@ ${CAN}`;
 /** Kullanıcının "şunu değiştir" isteğini işin sahiplerine dağıtır. */
 export async function assign(v: Video, wish: string): Promise<TeamNote[]> {
   const r = await ask({
-    schema: z.object({ notes: z.array(noteSchema.omit({ serious: true })).min(1) }), effort: "low",
-    system: `Sekiz kişilik bir video ekibinde, kanal sahibinin hazır video için istediği değişikliği işin sahiplerine dağıtıyorsun. İstenenin hepsini dağıt, istenmeyen hiçbir şey ekleme. issue alanına kanal sahibinin sözünü, fix alanına o kişinin yapacağını yaz.\n${CAN}`,
+    schema: z.object({ notes: z.array(noteSchema.omit({ serious: true })).describe("Renk değişikliği kendiliğinden uygulanır, yazma; başka istek yoksa boş liste") }), effort: "low",
+    system: `Sekiz kişilik bir video ekibinde, kanal sahibinin hazır video için istediği değişikliği işin sahiplerine dağıtıyorsun. İstenenin hepsini dağıt, istenmeyen hiçbir şey ekleme. Renkler istekten kendiliğinden alınır, kimseye verilmez; süre değişecekse metin yazarına ver. issue alanına kanal sahibinin sözünü, fix alanına o kişinin yapacağını yaz.\n${CAN}`,
     prompt: `Hazır video:\n${listed(v.script!)}\n\nKanal sahibinin istediği değişiklik:\n<istek>\n${wish}\n</istek>`,
   });
   return clean("siz", r.notes.map((n) => ({ ...n, serious: true })), v.script!.scenes.length);

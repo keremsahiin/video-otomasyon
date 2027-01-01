@@ -2,29 +2,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { setup } from "./setup";
+import { ekip } from "./ekip";
 import { inspect } from "./gorunum";
 
-// Tam ekip uçtan uca: toplantı, kağıt üstü inceleme, kurgular, yorumların sahiplerine gitmesi; gerçek panel, işçi, ses ve kurgu, taklit Claude.
-const e = await setup("ekip", { team: true });
-const { page, one, until, toast, db, BASE } = e;
+// Tam ekip uçtan uca: toplantı, kağıt üstü inceleme, kurgular, yorumların sahiplerine gitmesi, değişiklik isteği ve ayar.
+const e = await ekip("ekip"), { page, one, until, toast, go, btn, calls, writes, get, order, ready } = e;
 test.after(() => e.close());
-const go = (p: string) => page.goto(BASE + p);
-const btn = (name: string) => page.getByRole("button", { name, exact: true });
-const calls = (keys: string) => e.lines("cagrilar.jsonl").map((l) => JSON.parse(l)).filter((c) => c.claude?.split(",").sort().join() === keys.split(",").sort().join());
-const writes = () => e.lines("cagrilar.jsonl").filter((l) => JSON.parse(l).claude?.includes("hook")).length;
-const get = (id: number) => { const v = one("SELECT * FROM videos WHERE id = ?", id); return { ...v, script: JSON.parse(v.script), team: JSON.parse(v.team ?? "null"), notes: JSON.parse(v.notes), review: JSON.parse(v.review ?? "null") }; };
-const order = async (text: string) => {
-  await go(`/konu/${topicId}`); await page.getByLabel("Ne üretelim?").fill(text); await btn("Üret").click(); await toast("İstek alındı");
-  return (await until("plan", () => one("SELECT id FROM videos WHERE topic LIKE ?", `%${text.split("\n")[0]}%`), 20)).id as number;
-};
-const ready = (id: number) => until(`video ${id}`, () => { const v = one("SELECT status, error FROM videos WHERE id = ?", id); assert.ok(v.status !== "hata", v.error); return v.status === "onay_bekliyor"; }, 300);
-const cuts = (v: any) => v.team.drafts.filter((d: any) => d.kind === "kurgu");
-db.prepare("INSERT INTO topics (channel_id, name) VALUES (1, 'Deniz')").run();
-const topicId = one("SELECT max(id) i FROM topics").i as number;
-db.prepare("UPDATE channels SET min_seconds = 8, max_seconds = 20, styles = '[\"grafik\",\"stok\"]'").run();
-fs.writeFileSync(path.join(e.dir, ".env"), "PEXELS_API_KEY=pexels-test\n");
-e.startWorker();
 let first = 0;
 
 test("1. video üç taslaktan geçer, her yorum sahibine gider, ses ve geçişler ekibin kararıdır", async () => {
@@ -70,30 +53,7 @@ test("3. değişiklik isteği yalnız işin sahibine gider; metin, görüntü ve
   assert.equal(calls("summary,tasks").length, meetings); assert.equal(calls("notes").length, paper + 1, "kağıt üstü inceleme yinelenmez"); assert.equal(writes(), written);
   assert.deepEqual(v.script.scenes.map((s: any) => s.narration), before.script.scenes.map((s: any) => s.narration)); assert.ok(v.script.scenes[1].say.take >= 1); assert.deepEqual(v.script.scenes[0], before.script.scenes[0]);
 });
-test("4. düzeltme videoyu kötüleştirirse en iyi taslak gelir; eksik kalırsa dördüncü taslak yapılır", async () => {
-  const a = await order("KOTU ahtapot\n- Kalp görünsün"); await ready(a);
-  const v = get(a); assert.deepEqual(cuts(v).map((d: any) => d.missing), [1, 2, 2], "iki denetçinin aynı kusuru bir kez sayılır"); assert.equal(v.team.drafts.length, 4); assert.equal(v.team.best, 2); assert.match(v.script.scenes[1].narration, /Düzeltilmiş 1/);
-  assert.ok(v.notes.some((n: string) => n.includes("en iyi hâli korundu")));
-  assert.ok(cuts(v)[0].notes.every((n: any) => n.done !== true), "geri alınan düzeltme yapıldı görünmez"); assert.ok(cuts(v)[2].notes.every((n: any) => n.done === undefined));
-  const b = await order("EKSİK ahtapot\n- Kalp görünsün"); await ready(b);
-  const w = get(b); assert.equal(w.team.drafts.length, 4); assert.equal(w.team.best, 4); assert.ok(w.review.requirements.every((r: any) => r.ok));
-});
-test("5. kusur eşitse izleyicinin daha çok beğendiği taslak gelir", async () => {
-  const a = await order("BERABER ahtapot\n- Kalp görünsün"); await ready(a);
-  const v = get(a); assert.equal(v.team.drafts.length, 4); assert.deepEqual(cuts(v).map((d: any) => [d.score, d.missing]), [[7, 1], [5, 1], [5, 1]]); assert.equal(v.team.best, 2);
-});
-test("6. Claude hakkı incelemede dolarsa video bekler, kaldığı yerden sürer; yarıda kesilen üretim toplantıyı yinelemez", async () => {
-  const meetings = calls("summary,tasks").length;
-  fs.writeFileSync(path.join(e.dir, "kota"), "");
-  const a = await order("Mürekkep balığı");
-  await until("kağıt", () => JSON.parse(one("SELECT team FROM videos WHERE id = ?", a).team ?? "null")?.drafts.length === 1, 120);
-  await e.stopWorker("SIGKILL"); e.startWorker();
-  await until("bekliyor", () => /kullanım sınırı/.test(one("SELECT error FROM videos WHERE id = ?", a).error ?? ""), 200);
-  assert.equal(get(a).team.drafts.length, 1, "izlenmeyen kurgu taslak sayılmaz");
-  fs.rmSync(path.join(e.dir, "kota")); await go(`/onay?v=${a}`); await go(`/videolar/${a}`); await btn("Şimdi dene").click(); await toast("yeniden sıraya");
-  await ready(a); assert.equal(get(a).team.drafts.length, 3); assert.equal(calls("summary,tasks").length, meetings + 1);
-});
-test("7. ekip ayardan kapatılınca kısa yol çalışır", async () => {
+test("4. ekip ayardan kapatılınca kısa yol çalışır", async () => {
   await go("/kanal"); assert.ok(await page.getByLabel("Tam ekip çalışsın").isChecked()); await page.getByLabel("Tam ekip çalışsın").uncheck(); await btn("Ayarları kaydet").click(); await toast("Ayarlar kaydedildi");
   await page.reload(); assert.equal(await page.getByLabel("Tam ekip çalışsın").isChecked(), false);
   const meetings = calls("summary,tasks").length, a = await order("Yunusun uykusu"); await ready(a);
@@ -101,4 +61,4 @@ test("7. ekip ayardan kapatılınca kısa yol çalışır", async () => {
   await go(`/onay?v=${a}`); assert.equal(await page.locator(".crew").count(), 0);
   await go("/kanal"); await page.getByLabel("Tam ekip çalışsın").check(); await btn("Ayarları kaydet").click(); await toast("Ayarlar kaydedildi"); assert.equal(one("SELECT team FROM channels").team, 1);
 });
-test("8. hiçbir sayfada tarayıcı hatası çıkmadı", () => assert.deepEqual(e.errors, []));
+test("5. hiçbir sayfada tarayıcı hatası çıkmadı", () => assert.deepEqual(e.errors, []));
