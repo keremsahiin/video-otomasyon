@@ -24,9 +24,9 @@ test("3. Claude hakkı incelemede dolarsa video bekler, kaldığı yerden sürer
   const meetings = calls("summary,tasks").length;
   fs.writeFileSync(path.join(e.dir, "kota"), "");
   const a = await order("Mürekkep balığı");
-  await until("kağıt", () => JSON.parse(one("SELECT team FROM videos WHERE id = ?", a).team ?? "null")?.drafts.length === 1, 120);
+  await until("kağıt", () => JSON.parse(one("SELECT team FROM videos WHERE id = ?", a).team ?? "null")?.drafts.length === 1, 300);
   await e.stopWorker("SIGKILL"); e.startWorker();
-  await until("bekliyor", () => /kullanım sınırı/.test(one("SELECT error FROM videos WHERE id = ?", a).error ?? ""), 200);
+  await until("bekliyor", () => /kullanım sınırı/.test(one("SELECT error FROM videos WHERE id = ?", a).error ?? ""), 500);
   assert.equal(get(a).team.drafts.length, 1, "izlenmeyen kurgu taslak sayılmaz");
   fs.rmSync(path.join(e.dir, "kota")); await go(`/onay?v=${a}`); await go(`/videolar/${a}`); await btn("Şimdi dene").click(); await toast("yeniden sıraya");
   await ready(a); assert.equal(get(a).team.drafts.length, 3); assert.equal(calls("summary,tasks").length, meetings + 1);

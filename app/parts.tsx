@@ -76,10 +76,10 @@ export function Crew({ v }: { v: Video }) {
       {t.plan ? <><h3>Toplantı</h3><p>{t.plan.summary}</p>
         <details><summary>Görev dağılımı</summary><ul>{(Object.keys(t.plan.tasks) as Role[]).map((r) => <li key={r}><b>{ROLE[r]}</b>{t.plan!.tasks[r]}</li>)}</ul></details></> : null}
       {t.drafts.map((d, i) => (
-        <section key={i}><h3>{kindOf(d)}{d.kind === "kurgu" && d.no === t.best ? <span className="chosen">Size gelen hâli</span> : null}</h3>
-          {d.kind === "istek" ? null : <p className="soft small">{d.score ? `İzleyici puanı ${d.score}/10. ` : ""}{d.missing ? `${d.missing} ${d.kind === "kagit" ? "önemli yorum" : "eksik"}.` : d.kind === "kurgu" ? "Eksik bulunmadı." : ""}</p>}
-          {d.notes.length ? <ul>{d.notes.map(row)}</ul> : <p className="soft small">Yorum yok.</p>}
-        </section>))}
+        <details key={i} className="draft"><summary><b>{kindOf(d)}</b>{d.kind === "kurgu" && d.no === t.best ? <span className="chosen">Size gelen hâli</span> : null}
+          <span className="soft small">{[d.score ? `İzleyici puanı ${d.score}/10` : "", d.kind === "kurgu" ? (d.missing ? `${d.missing} eksik` : "eksik yok") : "", d.notes.length ? `${d.notes.length} yorum` : "yorum yok"].filter(Boolean).join(", ")}</span></summary>
+          {d.notes.length ? <ul>{d.notes.map(row)}</ul> : null}
+        </details>))}
     </details>
   );
 }

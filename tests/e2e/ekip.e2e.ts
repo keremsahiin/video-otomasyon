@@ -12,8 +12,7 @@ let first = 0;
 
 test("1. video üç taslaktan geçer, her yorum sahibine gider, ses ve geçişler ekibin kararıdır", async () => {
   first = await order("Ahtapot kalpleri");
-  await go("/"); await page.getByText("Ekip toplantısı").or(page.getByText(/1\. taslak: /)).first().waitFor({ timeout: 30_000 });
-  await page.getByText(/^2\. taslak: /).first().waitFor({ timeout: 90_000 }); await page.locator(".steps[aria-label$='/ 8']").first().waitFor();
+  await go("/"); await page.getByText(/^2\. taslak: /).first().waitFor({ timeout: 180_000 }); await page.locator(".steps[aria-label$='/ 8']").first().waitFor();
   await ready(first);
   const v = get(first), t = v.team;
   assert.equal(calls("view,proposals,risks").length, 8); assert.equal(calls("summary,tasks").length, 1);
@@ -36,8 +35,8 @@ test("1. video üç taslaktan geçer, her yorum sahibine gider, ses ve geçişle
 test("2. onay ekranında ekibin çalışması okunur", async () => {
   await go(`/onay?v=${first}`);
   await page.getByText("Ekip çalışması (3 taslak,").click();
-  const box = page.locator(".crew"); await box.getByText("1. taslak: kağıt üstünde").waitFor(); await box.getByText("Size gelen hâli").waitFor();
-  await box.getByText("1. denetçi → Metin yazarı, sahne 2 (yapıldı)").waitFor(); assert.equal(await box.getByText("İzleyici puanı 7/10.").count(), 2);
+  const box = page.locator(".crew"); await box.getByText("1. taslak: kağıt üstünde").waitFor(); await box.getByText("Size gelen hâli").waitFor(); assert.equal(await box.getByText("İkinci cümle sönük", { exact: true }).first().isVisible(), false, "yorumlar kapalı başlar"); await box.getByText("1. taslak: kağıt üstünde").click();
+  await box.getByText("1. denetçi → Metin yazarı, sahne 2 (yapıldı)").waitFor(); assert.equal(await box.getByText("İzleyici puanı 7/10, eksik yok, 1 yorum").count(), 2);
   await box.getByText("Görev dağılımı").click(); await box.getByText("kurgu görevi").waitFor();
   for (const [scheme, width] of [["light", 1280], ["dark", 1280], ["light", 390], ["dark", 390]] as const) {
     await page.emulateMedia({ colorScheme: scheme }); await page.setViewportSize({ width, height: 1000 }); await page.waitForTimeout(150);

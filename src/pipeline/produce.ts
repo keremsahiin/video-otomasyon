@@ -128,7 +128,7 @@ export async function produce(id: number): Promise<void> {
     fs.writeFileSync(first, JSON.stringify(made));
     const { script: from, title, description, hashtags, x_text } = made.fields, warn = worse ? `\n\nBir önceki deneme videoyu daha kötü yaptı, aynı yolu deneme. O denemede çıkan sorunlar:\n${worse}` : "";
     updateVideo(id, { script: from, title, description, hashtags, x_text, repaired: v.repaired + 1, ...(team ? { team: { ...team, drafts, from: made.team!.no, todo: todo.map((n, k) => (todo.findIndex((x) => x.to === n.to) === k ? { ...n, fix: n.fix + warn } : n)) } } : { revision: made.fix + warn }) });
-    log("bilgi", team ? `${made.team!.no}. taslak izlendi, ${todo.length} yorum işleniyor` : `Son izlemede eksik bulundu, düzeltiliyor (${v.repaired + 1}. tur, en çok ${MAX_REPAIRS}): ${made.fix.slice(0, 160)}`, id);
+    log("bilgi", team ? `${draftNo(team)}. taslak izlendi${worse ? `, ${made.team!.no}. taslak daha iyi olduğundan ondan sürülüyor` : ""}; ${todo.length} yorum işleniyor` : `Son izlemede eksik bulundu, düzeltiliyor (${v.repaired + 1}. tur, en çok ${MAX_REPAIRS}): ${made.fix.slice(0, 160)}`, id);
     return produce(id);
   }
   if (worse) {
