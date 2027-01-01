@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { ekip } from "./ekip";
 
@@ -27,4 +29,10 @@ test("2. iki videonun geçmişi karışmaz; kayıtsız ve bilinmeyen adres düzg
   assert.equal((await fetch(`${e.BASE}/videolar/99999/ekip`)).status, 404); assert.equal((await fetch(`${e.BASE}/api/is/99999`)).status, 404); assert.equal((await fetch(`${e.BASE}/api/mac`, { method: "POST" })).status, 403);
   await until("uyanık tutma", () => e.lines("uyanik.txt").some((l) => /^-i -w \d+$/.test(l)), 5);
 });
-test("3. hiçbir sayfada tarayıcı hatası çıkmadı", () => assert.deepEqual(e.errors.filter((x) => !/404/.test(x)), []));
+test("3. toplantı sırasında durdurulan video sıradakini bekletmez, sürdürülünce toplantıdan başlar", async () => {
+  const f = path.join(e.dir, "claude-bekle"); fs.writeFileSync(f, "view,proposals,risks"); const a = await order("Mercan"); await until("toplantı", () => runs(a).filter((r) => r.status === "calisiyor").length === 4, 30);
+  await go(`/videolar/${a}/ekip`); await btn("Durdur").click(); await toast("Durduruluyor"); await until("durdu", () => status(a) === "durduruldu", 15);
+  assert.equal(runs(a).filter((r) => r.agent !== "siz" && r.status === "durduruldu").length, 8, "sırada bekleyenler de kesilir"); fs.rmSync(f); const b = await order("Yunus"); await until("sıradaki", () => status(b) === "plan_bekliyor", 60);
+  assert.equal(status(a), "durduruldu"); await go(`/videolar/${a}/ekip`); await btn("Sürdür").click(); await until("plan", () => status(a) === "plan_bekliyor", 60);
+});
+test("4. hiçbir sayfada tarayıcı hatası çıkmadı", () => assert.deepEqual(e.errors.filter((x) => !/404/.test(x)), []));

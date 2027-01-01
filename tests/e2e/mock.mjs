@@ -102,7 +102,7 @@ globalThis.__claude = (prompt, schema, images) => {
     scenes: [
       s("Ahtapotların tam üç kalbi var.", "stok", { search_query: "octopus reef" }),
       s(turn ? `Düzeltilmiş ${turn} cümle burada okunuyor${mood ? `, ${mood}` : ""}.` : "Yüzerken bu kalplerden biri duruyor.", "stok", { search_query: "octopus swimming", headline: "Biri duruyor" }),
-      s("Kollarında ise 2 yüz milyondan fazla sinir hücresi bulunuyor.", "buyuk_sayi", { number_value: 200, number_suffix: " milyon", headline: "Kollardaki sinir hücresi" }),
+      s("Kollarında ise 2 yüz milyondan fazla sinir hücresi bulunuyor ve hepsi birbiriyle konuşuyor.", "buyuk_sayi", { number_value: 200, number_suffix: " milyon", headline: "Kollardaki sinir hücresi" }),
     ],
     description: "Açıklama metni.", hashtags: ["ahtapot"], x_text: "X", sources: [{ claim: "Üç kalp", url: "https://kaynak.example/a" }],
   };
