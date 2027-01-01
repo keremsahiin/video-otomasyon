@@ -21,5 +21,5 @@ Sonraya bırakılan işler. Yapılınca işaretlenir.
 - [x] **Ekranda veri kaynağı (005, v1.3.0):** Video sonunda "Kaynak: FIFA" gibi küçük yazı.
 - [ ] **3D sahne:** Dönen dünya küresi gibi sahneler (3D sütun grafik 005 ile geldi). Bilgisayarda ücretsiz kurulabilir.
 - [ ] **Codex yedek yazar:** Claude sınırı dolunca senaryoyu Codex'in yazması. Kullanıcı 004'te seçmedi.
-- [ ] **Pexels ve Pixabay gerçek denemesi:** Kullanıcı ücretsiz anahtarları sonra girecek (005). Girilince gerçek arama, seçim ve indirme denenecek.
+- [ ] **Pexels anahtarı:** Pexels 1 Ocak 2027'de yeni anahtar vermiyordu. Açılınca kullanıcı girecek, gerçek arama ve indirme denenecek. Pixabay anahtarı girildi (006).
 - [ ] **Openverse üyeliği:** Üyeliksiz günlük arama hakkı az ve çabuk doluyor. Ücretsiz kayıt anahtarı eklenirse arşiv fotoğrafı araması sürer. Pexels ve Pixabay girilince önemi azalır.
