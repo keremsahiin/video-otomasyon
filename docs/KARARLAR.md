@@ -36,6 +36,7 @@
 | 1 Ocak 2027 | Müzik ve efekt | `data/muzik` doluysa o çalar, boşsa videoya özel müzik üretilir; whoosh ve bass her durumda üretilir |
 | 1 Ocak 2027 | Eksik şart | En çok 3 düzeltme turu; yine eksikse video nedeniyle birlikte onaya gelir. Yapılamayacak istek üretimden önce söylenir |
 | 1 Ocak 2027 | Kanıtsız şart | Kareden ve ölçümden anlaşılamayan şart karşılanmış sayılmaz, "Emin olunamadı" diye gösterilir; düzeltme başlatmaz |
+| 1 Ocak 2027 | Stok görüntü | Pixabay tek başına kullanılır, Pexels anahtar vermeye başlayınca eklenir. Pixabay'in yapay zeka görselleri elenir; "düşük kalite" işaretine güvenilmez, kareyi Claude değerlendirir |
 | 1 Ocak 2027 | Agent ekibi | Her videoda 8 agent: fotoğrafçı, videocu, metin yazarı, seslendirme yönetmeni, kurgucu, 2 denetçi, izleyici. Görevler sabit, model aynı; Kanal ayarlarından kapatılabilir |
 | 1 Ocak 2027 | Taslaklar | 3 zorunlu (kağıt üstü, ilk kurgu, ikinci kurgu), eksik kalırsa 4. taslak; en iyi taslak onaya gelir. Ekip kapalıyken önceki 3 turluk düzeltme geçerlidir |
 | 1 Ocak 2027 | Okuyan ses | Ekip açıkken her videoda sesi seslendirme yönetmeni seçer; kapalıyken kanal veya konu ayarı |

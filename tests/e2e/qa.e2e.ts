@@ -158,7 +158,8 @@ test("takvim ve gönderi satırları: her durumun düğmesi, yanlış linkler, b
   await btn("Planı iptal et").click(); await page.waitForTimeout(450); await btn("Eminim, iptal et").click(); await toast("Bekleyen paylaşımlar iptal edildi. Yayına çıkanlar duruyor.");
   await go(`/videolar/${id}`); await page.getByText("Linki düzelt").click();
   await page.getByLabel("YouTube gönderi linki").fill("https://youtu.be/yeni99"); await btn("Linki kaydet").click(); await toast("Link kaydedildi.");
-  assert.equal(await page.getByRole("link", { name: "Gönderiyi aç" }).getAttribute("href"), "https://youtu.be/yeni99");
+  // Bildirim sayfa içeriğinden önce çıkar; linkin tazelenmesi beklenir.
+  await page.locator('a[href="https://youtu.be/yeni99"]', { hasText: "Gönderiyi aç" }).waitFor();
 });
 test("paylaşımlar, yorumlar, grafik ve sayfalama çok kayıtla doğru toplar", async () => {
   wipe();

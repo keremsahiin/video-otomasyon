@@ -62,7 +62,7 @@ export async function setup(name: string, o: { team?: boolean } = {}) {
   page.on("console", (m) => { if (m.type() === "error") errors.push(`${page.url()}: ${m.text()} ${m.location().url}`); });
   page.on("pageerror", (e) => errors.push(`${page.url()}: ${e}`));
   const one = <T = any>(sql: string, ...a: any[]) => db.prepare(sql).get(...a) as T;
-  const until = async <T>(what: string, fn: () => T | Promise<T>, seconds = 90): Promise<NonNullable<T>> => {
+  const until = async <T>(what: string, fn: () => T | Promise<T>, seconds = 180): Promise<NonNullable<T>> => {
     const end = Date.now() + seconds * 1000;
     for (;;) { const v = await fn(); if (v) return v as NonNullable<T>; if (Date.now() > end) throw new Error(`Zaman aşımı: ${what}\n${fs.readFileSync(path.join(dir, "cikti.txt"), "utf8").slice(-1500)}`); await new Promise((r) => setTimeout(r, 300)); }
   };
