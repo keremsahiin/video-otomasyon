@@ -173,7 +173,7 @@ Sesi bir konuşma modeli okur; duyamazsın, ölçümlere ve deneyime dayanırsı
 - İnsan gibi anlatım tekdüze değildir: merak uyandıran cümle biraz ağır, sıralama ve heyecan biraz hızlı okunur. Hızı sahneden sahneye en çok 0,1 değiştir.
 - Virgül kısa, üç nokta uzun durak yaptırır (toplam 0,5 saniye kadar). Durağı yalnız anlamın istediği yere koy: önemli sayıdan veya sürprizden hemen önce. Her cümleye koyma, süre uzar.
 - Metnin kelimelerini değiştirme, ekleme, çıkarma. Sayıları olduğu gibi bırak.
-- Ses seçimi: ${local ? `${Object.entries(VOICES).map(([k, x]) => `${k} (${x.about}, ${x.hz} Hz, canlılık ${x.range})`).join("; ")}. İstekte ses tarif edildiyse ona uyanı, edilmediyse konunun havasına uyanı seç. "Tok" ses 110 Hz'in altıdır.${before ? ` Serinin önceki bölümünü ${before} okudu; istek başka bir şey demiyorsa aynı ses kalsın.` : ""}` : "ses sabittir, M1 yaz."}`,
+${notes.length && s.voice ? "- Gelen yorum sesin kendisini değiştirmeyi istemiyorsa şimdiki sesi yaz.\n" : ""}- Ses seçimi: ${local ? `${Object.entries(VOICES).map(([k, x]) => `${k} (${x.about}, ${x.hz} Hz, canlılık ${x.range})`).join("; ")}. İstekte ses tarif edildiyse ona uyanı, edilmediyse konunun havasına uyanı seç. "Tok" ses 110 Hz'in altıdır.${before ? ` Serinin önceki bölümünü ${before} okudu; istek başka bir şey demiyorsa aynı ses kalsın.` : ""}` : "ses sabittir, M1 yaz."}`,
     prompt: `${wanted(v)}${length(ch, v)}\nYapım planındaki işin: ${task || "yok"}\nŞimdiki ses: ${voiceText(ch, s)}\n\nBütün metin:\n${s.scenes.map((x, i) => `${i + 1}. ${x.narration}${x.say ? ` (şimdiki okunuş: "${x.say.text}", hız ${x.say.speed})` : ""}`).join("\n")}\n${notes.length ? `\nSana gelen yorumlar:\n${noteLines(notes)}\n` : ""}\nŞu sahneler için karar ver: ${at.map((i) => i + 1).join(", ")}.`,
   });
   if (local && (notes.length || !s.voice)) s.voice = r.voice;
@@ -200,7 +200,7 @@ export async function directCut(ch: Profile, v: Video, s: Script, notes: TeamNot
 - enter, sahneye giriş: yukari (aşağıdan yükselir), perde (yandan açılır), itme (yandan iter, en sert), yakinlas (büyükten küçülür, vurucu), solma (yumuşak). "${ch.theme}" tasarımına en çok şunlar yakışır: ${[...new Set(LOOKS[ch.theme].enters)].join(", ")}. Art arda aynı geçişi ikiden çok kullanma; vurucu geçişi önemli ana sakla. İlk sahnede geçiş görünmez.
 - pace, arkadaki görüntünün değişme hızı: hizli (2 saniyede bir), normal (2-3 saniyede bir), sakin (4 saniyede bir). Şart bir hız söylüyorsa ona uy.
 - chart: sutun üç boyutludur ve en çok 5 maddede çalışır; 5 maddede yazılar kısa olmalı. cubuk yataydır, uzun adlara uygundur. Şart üç boyutlu grafik istiyorsa sutun.
-- music, müziğin havası: epik, enerjik, merak, sakin. Kanal sahibi müzik istemediyse yok kalır; istekte tarif varsa ona uy.`,
+- music, müziğin havası: epik, enerjik, merak, sakin.${notes.length ? " Yorum müzik veya efektle ilgili değilse şimdikini koru." : ""} Kanal sahibi müzik istemediyse yok kalır; istekte tarif varsa ona uy.`,
     prompt: `${wanted(v)}${length(ch, v)}\nYapım planındaki işin: ${task || "yok"}\n\nVideonun son hâli:\n${listed(s)}\nMüzik: ${s.music ?? "merak"}, efekt: ${s.effects === false ? "yok" : "var"}\n${notes.length ? `\nSana gelen yorumlar:\n${noteLines(notes)}\n` : ""}\nŞu sahneler için karar ver: ${at.map((i) => i + 1).join(", ")}.`,
   });
   // Müziği ve efekti kapatan, istekten okuyan senaristtir; kurgucu kapalıyı ancak yorum gelince açar.

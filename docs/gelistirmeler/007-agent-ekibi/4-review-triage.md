@@ -21,3 +21,24 @@ Durum: sürüyor
 | 4 | Düşük | "Önceki deneme kötüleştirdi" uyarısı her yoruma ekleniyor | `produce.ts` | Düzelt | Her agent'a bir kez yazılır |
 | 5 | Orta | 5 sütunlu grafikte isimler telefonda küçük | `Short.tsx` | Düzelt | Yazı büyütüldü |
 | 6 | Orta | e2e testi stok anahtarı olmadan koştuğu için fotoğrafçı ve videocuyu sınamıyordu | `ekip.e2e.ts` | Düzelt | Anahtar ve görüntü denetimi eklendi |
+| 7 | Orta | Denetçiler ilk sahnenin geçişi, kendiliğinden ayarlanan süre ve zaten düzeltilmiş okunuş için boşa yorum yazıyor (gerçek deneme 1) | `team.ts` | Düzelt | Bu bilgiler onlara verildi; deneme 2'de yinelenmedi |
+| 8 | Orta | Metin süreye sığdırılırken her cümle üç ayrı hızda, üçer kez baştan okunuyor: 6 dakikadan uzun sürdü (gerçek deneme 1) | `produce.ts`, `voice.ts` | Düzelt | Seçilen okuma korunup kısaltılıyor |
+| 9 | Orta | Tek cümlelik ses yorumunda bütün videonun sesi değişebilir | `team.ts` | Düzelt | Yorum sesi istemiyorsa ses ve müzik korunur |
+| 10 | Düşük | Test, ayar formunun kabul etmediği süreyi kullanıyordu | `ekip.ts` | Düzelt | Test verisi düzeltildi |
+| 11 | Orta | Tarih çizgisinin iki yanındaki yerler haritanın iki ucuna düşüyor (eski sorun, deneme 2'de denetçiler buldu) | `map.ts` | Backlog | Plan dışı |
+
+### Gerçek deneme
+Ayrı veri kopyasında, gerçek Claude, Codex, Pixabay ve Wikimedia ile iki video üretildi.
+
+| | 1. video: en zengin 5 kulüp | 2. video: Samoa'nın yaşanmamış günü |
+|---|---|---|
+| Süre | 30,0 sn (istenen tam 30) | 54,5 sn (istenen 30-60) |
+| Üretim | Temiz ölçülemedi: testlerle aynı anda koştu, ortasında yeni koda geçildi | 16,9 dakika |
+| Claude çağrısı | 51 (bir kısmı yarıda kalan koşudan) | 48 |
+| Taslaklar | 4 | 4 |
+| Kurgulardaki eksik | 7, 3, 3 | 3, 1, 1 |
+| İzleyici puanı | 6, 6, 6 | 7, 8, 7 |
+| Onaya gelen | 4. taslak | 3. taslak (4. daha düşük puan aldı, geri alındı) |
+| Okuyan ses | M2, istekteki "tok erkek sesi"; ölçülen 85-97 Hz | M4 |
+
+Kalan eksikler onay ekranında nedeniyle görünür: 1. videoda Real Madrid sahnesindeki bayrak ve skorbord yazısı, 2. videoda kenardan kesilen ada çizimi. Ses dinlenerek değil, ölçümle denetlendi.
