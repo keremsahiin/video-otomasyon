@@ -1,6 +1,6 @@
 # 005 Şartlar ve gerçek görüntü: Plan
 
-Durum: onay bekliyor
+Durum: bitti, 1 Ocak 2027
 
 ## Yapılacaklar
 
@@ -40,3 +40,5 @@ Durum: onay bekliyor
 - "Yalnız CC0, kamu malı ve CC BY" kararı, Pexels ve Pixabay lisanslarını kapsayacak biçimde güncellenecek.
 
 ## Onay
+
+Kullanıcı 1 Ocak 2027'de onayladı: "Evet, onaylıyorum". Pexels ve Pixabay anahtarlarını sonra girecek; o zamana kadar ikisi taklit yanıtlarla test edilir, gerçek denemede görüntüler Wikimedia, Openverse ve Codex'ten gelir.

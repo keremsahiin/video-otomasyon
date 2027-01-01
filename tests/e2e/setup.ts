@@ -45,7 +45,7 @@ export async function setup(name: string) {
       const props = Object.keys(JSON.parse(body).response_format.json_schema.schema.properties);
       fs.appendFileSync(path.join(dir, "servis.jsonl"), JSON.stringify({ props, auth: q.headers.authorization, body: body.slice(0, 6000) }) + "\n");
       if (props.includes("tamam")) return send({ choices: [{ message: { content: '{"tamam":true}' } }] });
-      const sc = (narration: string) => ({ narration, visual: "vurgu", headline: "Servis yazdı", number_value: null, number_prefix: "", number_suffix: "", items: [], search_query: "", image_prompt: "" });
+      const sc = (narration: string) => ({ narration, visual: "vurgu", headline: "Servis yazdı", number_value: null, number_prefix: "", number_suffix: "", items: [], search_query: "", image_prompt: "", shots: [{ search: `servis ${narration.slice(0, 9)}`, show: "a desk" }] });
       send({ choices: [{ message: { content: JSON.stringify({ title: "Servisin başlığı", hook: "Servis", scenes: [sc("Bu metni başka bir servis yazdı ve ses bunu okudu."), sc("Araştırma notları ise yine aynı yerden geldi."), sc("Sonunda her şey düzgün biçimde bir araya geldi.")], description: "d", hashtags: ["a"], x_text: "x", sources: [{ claim: "a", url: "https://kaynak.example/a" }] }) } }] });
     });
   });

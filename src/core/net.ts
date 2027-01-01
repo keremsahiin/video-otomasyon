@@ -7,26 +7,26 @@ import { pipeline } from "node:stream/promises";
 export const agent = (url: string) => (/(^|\.)(wikimedia|wikipedia|wikidata)\.org$/.test(new URL(url).hostname) ? "video-otomasyon/1.1 (https://github.com/keremsahiin/video-otomasyon)" : "video-tool/1.0");
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Açık veri kaynaklarına peş peşe değil, sırayla ve aralıklı gidilir. */
-let last = 0;
-async function turn(gap: number) {
-  const at = Math.max(Date.now(), last + gap);
-  last = at;
-  await wait(at - Date.now());
+const last = new Map<string, number>();
+async function turn(host: string, gap: number) {
+  const at = Math.max(Date.now(), (last.get(host) ?? 0) + gap);
+  last.set(host, at);
+  await wait(Math.max(0, at - Date.now()));
 }
 
 /** Günlük hakkı dolan kaynak, söylediği süre geçene kadar yeniden sorulmaz. */
 const closed = new Map<string, number>();
 
 /** Ücretsiz kaynaklar yoğunken 429 veya geçici hata verir; birkaç kez aralıkla denenir. */
-export async function openJson(url: string, tries = 3): Promise<any> {
+export async function openJson(url: string, tries = 3, headers: Record<string, string> = {}): Promise<any> {
   const host = new URL(url).hostname;
   if ((closed.get(host) ?? 0) > Date.now()) throw new Error(`${host} yanıt vermedi (kullanım sınırı)`);
   let why = "", pause = 0;
   for (let i = 0; i < tries; i++) {
     if (i) await wait(Math.max(pause, i * 2500));
-    await turn(900);
+    await turn(host, 900);
     try {
-      const res = await fetch(url, { headers: { "user-agent": agent(url) }, signal: AbortSignal.timeout(20_000) });
+      const res = await fetch(url, { headers: { "user-agent": agent(url), ...headers }, signal: AbortSignal.timeout(20_000) });
       const text = await res.text();
       if (!res.ok) { why = String(res.status); pause = (Number(res.headers.get("retry-after")) || 0) * 1000; if (pause > 45_000) { closed.set(host, Date.now() + pause); break; } if (res.status < 500 && res.status !== 429) break; continue; }
       const r = JSON.parse(text);

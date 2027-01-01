@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ v
         <section key={tid}><h2><Dot t={t} />{t.name}</h2>{l.map((v) => (
           <Link key={v.id} href={`/onay?v=${v.id}`} aria-current={v.id === at.id ? "true" : undefined} scroll={false}>
             <span className="mini" style={v.thumb ? { backgroundImage: `url(/api/dosya/${v.id}/kapak?s=${v.duration ?? 0})` } : undefined} />
-            <span><b>{label(v)}</b><small>{v.duration ? `${Math.round(v.duration)} sn` : ""}{v.review?.requirements.some((r) => !r.ok) || v.notes.some((x) => /^DOĞRULUK|SORUN:/.test(x)) ? <span className="bad"> Kontrol edin</span> : null}</small></span>
+            <span><b>{label(v)}</b><small>{v.duration ? `${Math.round(v.duration)} sn` : ""}{v.review?.requirements.some((r) => !r.ok && !r.state) || v.notes.some((x) => /^DOĞRULUK|SORUN:/.test(x)) ? <span className="bad"> Kontrol edin</span> : null}</small></span>
           </Link>))}</section>); })}</nav>
       <Review key={at.id} v={at} />
     </div>

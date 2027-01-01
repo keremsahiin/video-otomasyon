@@ -7,7 +7,7 @@ import { organizeVideo } from "./actions-topics";
 import { rejectVideo, restoreVideo, retryVideo, reviewVideo, reviseVideo } from "./actions";
 import { ActionForm, Submit } from "./client";
 import { label } from "./lib";
-import { Checks, Long, Place } from "./parts";
+import { Checks, Limits, Long, Place } from "./parts";
 
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
@@ -30,7 +30,7 @@ export function Review({ v }: { v: Video }) {
         {busy && v.revision ? <div className="soft">İstenen değişiklik: <Long text={v.revision} /></div> : null}
         {v.review?.requirements.length && !busy ? (
           <Checks list={v.review.requirements} />
-        ) : null}
+        ) : <Limits list={v.limits} />}
         {v.notes.length ? <ul className={`notes ${serious ? "serious" : ""}`}>{v.notes.map((x, i) => <li key={i}>{x.replace(/^Üretim: (SORUN: )?/, "").replace(/^DOĞRULUK/, "Doğruluk sorunu")}</li>)}</ul> : null}
         {v.script && !busy ? (
           <ActionForm action={reviewVideo} className="form" key={`metin-${v.id}-${v.duration}`}>

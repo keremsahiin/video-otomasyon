@@ -71,6 +71,15 @@ export interface Service { id: number; name: string; kind: "metin" | "gorsel"; b
 
 export interface Word { text: string; start: number; end: number }
 
+/** Sahnenin arkasında akan gerçek görüntü: stok aramasında kullanılacak söz ve karede görülmesi gereken. */
+export interface Shot { search: string; show: string }
+export const MOODS = ["epik", "enerjik", "merak", "sakin", "yok"] as const;
+export type Mood = (typeof MOODS)[number];
+/** İstekte söylenen renkler. `mute`: palet bütün görüntüyü bağlıyorsa çekimlerin kendi renkleri kısılır. */
+export interface Palette { background: string | null; accent: string | null; number: string | null; text: string | null; mute: boolean }
+/** Yapılması mümkün olmayan şart ve nedeni; üretimden önce belirlenir. */
+export interface Limit { requirement: string; why: string }
+
 /** Senaryodaki bir sahne. Görsel türü sahneye göre değişir; tarz videoda karışabilir. */
 export interface Scene {
   narration: string;
@@ -90,6 +99,7 @@ export interface Scene {
   air?: Air;
   places?: Place[];
   route?: "yuruyus" | "cizgi" | "yok";
+  shots?: Shot[];
 }
 export const CAMERAS = ["yaklas", "uzaklas", "sag", "sol", "yukari"] as const;
 export type Camera = (typeof CAMERAS)[number];
@@ -102,7 +112,7 @@ export interface Layer { file: string; w: number; h: number; bottom: boolean }
 export interface Place { name: string; lat: number; lon: number }
 
 /** Kullanıcının hazır yazdığı sahne: seslendirmesi, ekran yazıları ve görüntü tarifi. */
-export interface Given { narration: string; texts: string[]; visual: string }
+export interface Given { narration: string; texts: string[]; visual: string; /** İstekte söylenen saniyeler. */ start?: number | null; end?: number | null }
 
 export interface Script {
   title: string;
@@ -113,6 +123,12 @@ export interface Script {
   x_text: string;
   sources: { claim: string; url: string }[];
   tags?: string[];
+  music?: Mood;
+  effects?: boolean;
+  /** Son sahnede küçük yazıyla görünen veri kaynağı. */
+  source_line?: string;
+  /** Kanal sahibi düz renkli zemin istediyse sahnelerin arkasına görüntü konmaz. */
+  flat?: boolean;
 }
 
 export interface Video {
@@ -132,8 +148,12 @@ export interface Video {
   /** İstekte söylenen süre. Boşsa konu ve kanal ayarı geçerlidir. */
   min_seconds: number | null;
   max_seconds: number | null;
+  /** "Tam 30 saniye" gibi tek süre; video bu uzunlukta biter. */
+  target_seconds: number | null;
+  palette: Palette | null;
+  limits: Limit[];
   review: Review | null;
-  /** Son izlemenin otomatik düzeltmesi en çok bir kez yapılır. */
+  /** Son izlemeden sonra yapılan otomatik düzeltme turu sayısı. */
   repaired: number;
   status: VideoStatus;
   step: Step | null;
@@ -155,7 +175,8 @@ export interface Video {
   scheduled_at: string | null;
 }
 
-export interface Review { requirements: { requirement: string; ok: boolean; note: string }[]; defects: string[] }
+/** `state` yoksa şart karşılandı veya eksik. belirsiz: kareden ve ölçümden anlaşılamadı. olamaz: baştan yapılamaz denmişti. */
+export interface Review { requirements: { requirement: string; ok: boolean; note: string; state?: "belirsiz" | "olamaz" }[]; defects: string[] }
 
 export interface Post {
   id: number;
@@ -177,7 +198,20 @@ export interface Post {
   stats_at: string | null;
 }
 
+/** Sahnenin arkasındaki bir çekim. Kareler sahnenin başına göredir. */
+export interface Clip {
+  file: string; kind: "video" | "image"; from: number; frames: number; seconds: number | null;
+  focus: [number, number]; credit: string | null; screen: string | null; framed?: boolean; light?: number;
+}
+
 export interface TimedScene extends Scene {
+  /** Sahnenin videodaki ilk karesi ve uzunluğu. Ses, görüntüden ayrı olarak `voice` karesinde başlar. */
+  from: number;
+  frames: number;
+  voice: number;
+  clips?: Clip[];
+  /** Arkadaki görüntüyü yapay zeka çizdi. */
+  drawn?: boolean;
   audio: string;
   duration: number;
   words: Word[];

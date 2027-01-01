@@ -7,11 +7,30 @@ import json
 import os
 import subprocess
 import sys
+import wave
 
 import numpy as np
 
 req = json.load(sys.stdin)
 models = os.environ["OTOMASYON_MODELLER"]
+
+
+
+def trim(path):
+    """Model her cümlenin başına ve sonuna yarım saniyeye yakın sessizlik koyar; kısa bir pay bırakılıp kırpılır."""
+    with wave.open(path) as w:
+        p, a = w.getparams(), np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
+    loud = np.flatnonzero(np.abs(a) > 327)
+    if p.sampwidth != 2 or p.nchannels != 1 or not len(loud):
+        return
+    a = a[max(0, loud[0] - int(0.05 * p.framerate)):loud[-1] + int(0.12 * p.framerate)].copy()
+    n = int(0.01 * p.framerate)
+    a[:n] = a[:n] * np.linspace(0, 1, n)
+    a[-n:] = a[-n:] * np.linspace(1, 0, n)
+    with wave.open(path, "wb") as w:
+        w.setparams(p)
+        w.writeframes(a.astype("<i2").tobytes())
+
 
 if any(j["synth"] for j in req["jobs"]):
     from supertonic import TTS
@@ -23,6 +42,7 @@ if any(j["synth"] for j in req["jobs"]):
             wav, _ = tts.synthesize(j["text"], voice_style=style, lang="tr", speed=req["speed"])
             # Yarıda kesilirse eksik ses dosyası bitmiş sanılmasın.
             tts.save_audio(wav, j["wav"] + ".part.wav")
+            trim(j["wav"] + ".part.wav")
             os.replace(j["wav"] + ".part.wav", j["wav"])
 
 from faster_whisper import WhisperModel

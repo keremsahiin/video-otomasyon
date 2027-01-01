@@ -32,9 +32,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
       <fieldset><legend>Video tarzı</legend><div className="row" style={{ gap: 20 }}>
         <label className="check"><input type="checkbox" name="styles" value="grafik" defaultChecked={c.styles.includes("grafik")} />Hareketli yazı, grafik ve harita</label>
         <label className="check"><input type="checkbox" name="styles" value="foto" defaultChecked={c.styles.includes("foto")} />Telifsiz arşiv fotoğrafı</label>
-        <label className="check"><input type="checkbox" name="styles" value="stok" defaultChecked={c.styles.includes("stok")} />Stok görüntü{has("PEXELS_API_KEY") ? "" : " (Pexels anahtarı bekliyor)"}</label>
+        <label className="check"><input type="checkbox" name="styles" value="stok" defaultChecked={c.styles.includes("stok")} />Telifsiz stok video ve fotoğraf{has("PEXELS_API_KEY") || has("PIXABAY_API_KEY") ? "" : " (Pexels veya Pixabay anahtarı girilene kadar az bulunur)"}</label>
         <label className="check"><input type="checkbox" name="styles" value="gorsel" defaultChecked={c.styles.includes("gorsel")} />Yapay zeka sahnesi{canDraw(c) ? "" : c.image_service === CODEX ? " (Codex girişi bekliyor)" : " (OpenAI anahtarı bekliyor)"}</label>
       </div></fieldset>
+      <p className="soft small" style={{ margin: "-8px 0 0" }}>Stok veya arşiv açıkken sayı, liste ve grafiklerin arkasında da gerçek görüntü akar. İkisi de kapalıysa zemin düz renk olur.</p>
       <fieldset><legend>Paylaşılacak yerler</legend><div className="row" style={{ gap: 20 }}>{PLATFORMS.map((p) => <label className="check" key={p}><input type="checkbox" name="platforms" value={p} defaultChecked={c.platforms.includes(p)} />{PLATFORM[p]}</label>)}</div></fieldset>
       <div className="cols">
         <label>Senaryoyu yazan<select name="text_service" defaultValue={c.text_service}><option value={0}>Claude</option>{sv.filter((s) => s.kind === "metin").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
@@ -48,7 +49,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
         <label>Müzik sesi (%)<input name="music_volume" inputMode="numeric" defaultValue={Math.round(c.music_volume * 100)} /></label>
         <label>Vurgu rengi<input name="accent" type="color" defaultValue={c.accent} /></label>
       </div>
-      <p className="soft small" style={{ margin: 0 }}>Müzik için kullanım hakkı sizde olan dosyaları data/muzik klasörüne koyun. Klasör boşsa videolar müziksiz olur.</p>
+      <p className="soft small" style={{ margin: 0 }}>Her videoya özgün müzik üretilir; telif doğurmaz. data/muzik klasörüne kullanım hakkı sizde olan dosyaları koyarsanız onlar çalar. Müzik istemiyorsanız sesi 0 yapın.</p>
       <div><Submit className="main">Ayarları kaydet</Submit></div>
     </ActionForm>
     {all.length > 1 && empty ? <ActionForm action={removeChannel} style={{ marginTop: 16 }}><input type="hidden" name="id" value={c.id} /><Submit confirm="Eminim, kanalı sil">Kanalı sil</Submit></ActionForm> : null}

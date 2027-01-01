@@ -21,3 +21,4 @@ Sonraya bırakılan işler. Yapılınca işaretlenir.
 - [ ] **Ekranda veri kaynağı:** Video sonunda "Kaynak: FIFA" gibi küçük yazı.
 - [ ] **3D sahne:** Dönen dünya küresi, 3D grafik gibi sahneler. Bilgisayarda ücretsiz kurulabilir.
 - [ ] **Codex yedek yazar:** Claude sınırı dolunca senaryoyu Codex'in yazması. Kullanıcı 004'te seçmedi.
+- [ ] **Pexels ve Pixabay gerçek denemesi:** Kullanıcı ücretsiz anahtarları sonra girecek (005). Girilince gerçek arama, seçim ve indirme denenecek.

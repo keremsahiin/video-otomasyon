@@ -29,7 +29,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
       <p className="small soft">Terminalde “claude setup-token” çalıştırıp çıkan değeri yapıştırın. Boşsa bu bilgisayardaki Claude Code oturumu kullanılır.</p>
       <Suspense fallback={<p className="soft">Codex durumu soruluyor…</p>}><CodexPanel /></Suspense>
       <Key k="OPENAI_API_KEY" label="OpenAI API anahtarı (isteğe bağlı, görsel başına ücretli)" />
-      <Key k="PEXELS_API_KEY" label="Pexels API anahtarı (stok görüntü, ücretsiz)" />
+      <Key k="PEXELS_API_KEY" label="Pexels API anahtarı (telifsiz video ve fotoğraf, ücretsiz)" />
+      <Key k="PIXABAY_API_KEY" label="Pixabay API anahtarı (telifsiz video ve fotoğraf, ücretsiz)" />
+      <p className="small soft">Ücretsiz üye olup anahtarı <a href="https://www.pexels.com/api/" target="_blank" rel="noreferrer">pexels.com/api</a> ve <a href="https://pixabay.com/api/docs/" target="_blank" rel="noreferrer">pixabay.com/api/docs</a> sayfalarından alın. Biri yeter, ikisi birlikte daha çok görüntü bulur. Anahtar yoksa Wikimedia ve Openverse aranır.</p>
       <Key k="ELEVENLABS_API_KEY" label="ElevenLabs API anahtarı (sonra etkinleştirilecek)" />
       <Key k="ELEVENLABS_VOICE_ID" label="ElevenLabs ses kimliği (Voice ID)" />
     </div>

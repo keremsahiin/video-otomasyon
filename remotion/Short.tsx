@@ -3,15 +3,16 @@ import "@fontsource-variable/fraunces/index.css";
 import "@fontsource-variable/instrument-sans/index.css";
 import React from "react";
 import {
-  AbsoluteFill, Audio, Easing, Img, Loop, OffthreadVideo, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig,
+  AbsoluteFill, Audio, Easing, Img, OffthreadVideo, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig,
 } from "remotion";
-import { FPS, sceneFrames } from "../src/core/timing";
-import type { Theme, TimedScene } from "../src/core/types";
+import { countUp, numberWords } from "../src/core/count";
+import { FPS } from "../src/core/timing";
+import type { Clip, Palette, Theme, TimedScene } from "../src/core/types";
 import { Living } from "./Living";
-import { LOOKS, mix, readable, surface, textOn, type Look, type Surface } from "./look";
+import { LOOKS, lum, mix, readable, surface, textOn, type Look, type Surface } from "./look";
 
 export type ShortProps = {
-  scenes: TimedScene[]; hook: string; accent: string; theme: Theme; seed: number; channel: string; music: string | null; musicVolume: number;
+  scenes: TimedScene[]; hook: string; accent: string; theme: Theme; seed: number; channel: string; palette: Palette | null; source: string;
 } & Record<string, unknown>;
 
 const ENTER = 10;
@@ -19,7 +20,9 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const out = { ...clamp, easing: Easing.out(Easing.cubic) };
 /** Platform düğmeleri sağda ve altta yer kaplar; yazılar bu alanın dışında kalır. */
 const SAFE = { left: 80, right: 130 };
-const LookContext = React.createContext<Look & { theme: Theme }>({ ...LOOKS.enerjik, theme: "enerjik" });
+/** `over`: yazı gerçek görüntünün üstünde duruyor. */
+type FullLook = Look & { theme: Theme; mute: boolean; over?: boolean; /** İstekte sayılar için söylenen renk; bütün rakamlar bu renkte olur. */ num?: string };
+const LookContext = React.createContext<FullLook>({ ...LOOKS.enerjik, theme: "enerjik", mute: false });
 const useLook = () => React.useContext(LookContext);
 
 const usePop = (delay = 0, damping = 15) => {
@@ -95,13 +98,20 @@ const Backdrop: React.FC<{ s: Surface; accent: string; index: number }> = ({ s, 
   );
 };
 
+/** Sayı, sahnenin başında hızla sıfırdan kendi değerine çıkar. */
+const Count: React.FC<{ text: string; delay?: number }> = ({ text, delay = 0 }) => {
+  const p = interpolate(useCurrentFrame() - delay, [2, 30], [0, 1], out);
+  return <span style={{ fontVariantNumeric: "tabular-nums" }}>{countUp(text, p)}</span>;
+};
 const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, top: 260, height: 1010, display: "flex", flexDirection: "column", justifyContent: "center", gap: 48, fontFamily: useLook().font }}>{children}</div>
+  <div style={{ textShadow: useLook().over ? "0 4px 26px rgba(0,0,0,.75)" : undefined, position: "absolute", left: SAFE.left, right: SAFE.right, top: 260, height: 1010, display: "flex", flexDirection: "column", justifyContent: "center", gap: 48, fontFamily: useLook().font }}>{children}</div>
 );
 const Heading: React.FC<{ text: string; color: string; size?: number }> = ({ text, color, size = 104 }) => {
   const p = usePop(0), look = useLook();
   if (!text) return null;
-  return <div style={{ color, fontSize: fit(text, size, 870), fontWeight: look.weight - 40, lineHeight: 1.05, letterSpacing: look.spacing, opacity: p, transform: `translateY(${(1 - p) * 40}px)` }}>{text}</div>;
+  const words = text.split(/\s+/), hot = numberWords(words);
+  const body = look.num && hot.some(Boolean) ? words.map((w, i) => <span key={i} style={hot[i] ? { color: look.num } : undefined}>{i ? " " : ""}{hot[i] && countUp(text, 0) !== text ? <Count text={w} /> : w}</span>) : <Count text={text} />;
+  return <div style={{ color, fontSize: fit(text, size, 870), fontWeight: look.weight - 40, lineHeight: 1.05, letterSpacing: look.spacing, opacity: p, transform: `translateY(${(1 - p) * 40}px)` }}>{body}</div>;
 };
 
 const BigNumber: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
@@ -128,10 +138,10 @@ const BigNumber: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, 
 };
 
 /** Madde, sahnenin süresine yayılır; yaklaşık olarak söylendiği sırada belirir. */
+const revealAt = (i: number, count: number, s: TimedScene) => 8 + (Math.max(12, Math.min(s.duration * FPS, s.frames) * 0.6) / count) * i;
 const useReveal = (count: number, s: TimedScene) => {
   const f = useCurrentFrame();
-  const span = Math.max(12, s.duration * FPS * 0.6);
-  return (i: number) => spring({ frame: f - 8 - (span / count) * i, fps: FPS, config: { damping: 16, stiffness: 150 } });
+  return (i: number) => spring({ frame: f - revealAt(i, count, s), fps: FPS, config: { damping: 16, stiffness: 150 } });
 };
 const List: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
   const reveal = useReveal(s.items.length, s);
@@ -144,7 +154,7 @@ const List: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, 
           return (
             <div key={i} style={{ opacity: p, transform: `translateX(${(1 - p) * -70}px)`, borderTop: `6px solid ${mark}`, paddingTop: 24, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 30, color: ink }}>
               <span style={{ fontSize: fit(it.label, 84, it.display && it.display !== it.label ? 520 : 870), fontWeight: 650, lineHeight: 1.1, letterSpacing: "-0.02em" }}>{it.label}</span>
-              {it.display && it.display !== it.label ? <span style={{ fontSize: fit(it.display, 66, 330), fontWeight: 800, color: mark, textAlign: "right", flexShrink: 0, maxWidth: 380 }}>{it.display}</span> : null}
+              {it.display && it.display !== it.label ? <span style={{ fontSize: fit(it.display, 66, 330), fontWeight: 800, color: mark, textAlign: "right", flexShrink: 0, maxWidth: 380 }}><Count text={it.display} delay={revealAt(i, s.items.length, s)} /></span> : null}
             </div>
           );
         })}
@@ -160,11 +170,11 @@ const Versus: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink
       <div style={{ display: "flex", flexDirection: "column", gap: 30 }}>
         {s.items.slice(0, 2).map((it, i) => {
           const p = reveal(i);
-          const solid = i === 1;
+          const solid = i === 1 && !look.num;
           return (
-            <div key={i} style={{ opacity: Math.min(1, p * 1.5), transform: `translateX(${(1 - p) * (i ? 120 : -120)}px)`, background: solid ? mark : "transparent", border: `6px solid ${mark}`, color: solid ? textOn(mark) : ink, borderRadius: look.radius + 6, padding: "38px 44px" }}>
+            <div key={i} style={{ opacity: Math.min(1, p * 1.5), transform: `translateX(${(1 - p) * (i ? 120 : -120)}px)`, background: solid ? mark : look.over ? "rgba(6,9,12,.62)" : "transparent", textShadow: solid ? "none" : undefined, border: `6px solid ${mark}`, color: solid ? textOn(mark) : ink, borderRadius: look.radius + 6, padding: "38px 44px" }}>
               <div style={{ fontSize: fit(it.label, 62, 760), fontWeight: 600, lineHeight: 1.1 }}>{it.label}</div>
-              <div style={{ fontSize: Math.max(78, Math.min(150, 760 / (Math.max(1, it.display.length) * 0.56))), fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1.05, marginTop: 10 }}>{it.display}</div>
+              <div style={{ fontSize: Math.max(78, Math.min(150, 760 / (Math.max(1, it.display.length) * 0.56))), fontWeight: 800, color: look.num, letterSpacing: "-0.04em", lineHeight: 1.05, marginTop: 10 }}><Count text={it.display} delay={revealAt(i, 2, s)} /></div>
             </div>
           );
         })}
@@ -172,7 +182,41 @@ const Versus: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink
     </Stage>
   );
 };
-const Bars: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
+/** Dört değere kadar derinliği olan sütunlar; en büyüğü vurgu rengindedir. Yazılar izleyiciye dönük durur. */
+const Columns: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
+  const reveal = useReveal(s.items.length, s), look = useLook(), f = useCurrentFrame();
+  const n = s.items.length, max = Math.max(...s.items.map((i) => i.value ?? 0), 1e-9), pitch = 870 / n, w = Math.min(190, pitch * 0.54), room = pitch * 0.9;
+  // Büyük harfli yazı geniştir; yan sütunun yazısına girmesin diye punto en uzun kelimeden hesaplanır.
+  const size = (text: string, most: number) => Math.min(most, room / (Math.max(1, ...text.split(/\s+/).map((x) => x.length)) * 0.76));
+  const big = Math.min(...s.items.map((it) => size(it.display, 96))), small = Math.min(...s.items.map((it) => size(it.label, 40)));
+  const turn = -20 + interpolate(f, [0, s.frames], [0, 8], clamp), plain = mix(ink, look.dark, 0.12);
+  const box = (c: string, d: string): React.CSSProperties => ({ position: "absolute", display: "block", background: `linear-gradient(180deg, ${c}, ${d})` });
+  return (
+    <Stage>
+      <Heading text={s.headline} color={ink} size={88} />
+      <div style={{ position: "relative", height: 720, perspective: 1500, perspectiveOrigin: "50% 10%" }}>
+        <div style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", transform: `rotateX(-12deg) rotateY(${turn}deg)` }}>
+          {s.items.map((it, i) => {
+            const p = reveal(i), top = (it.value ?? 0) === max, c = top ? mark : plain, h = Math.max(10, ((it.value ?? 0) / max) * 400 * p);
+            return (
+              <div key={i} style={{ position: "absolute", bottom: 40, left: pitch * i + (pitch - w) / 2 - 14, width: w, height: h, transformStyle: "preserve-3d", opacity: Math.min(1, p * 3) }}>
+                <i style={{ ...box(mix(c, "#000000", 0.45), mix(c, "#000000", 0.68)), top: 0, height: h, left: w, width: w, transformOrigin: "0 0", transform: "rotateY(90deg)" }} />
+                <i style={{ ...box(mix(c, "#ffffff", 0.35), mix(c, "#ffffff", 0.2)), top: 0, left: 0, width: w, height: w, transformOrigin: "0 0", transform: "rotateX(-90deg)" }} />
+                <i style={{ ...box(c, mix(c, "#000000", 0.5)), top: 0, left: 0, width: w, height: h }} />
+                <div style={{ position: "absolute", left: (w - room) / 2 + 12, width: room, bottom: "100%", marginBottom: 26 + w * 0.34, transform: `rotateY(${-turn}deg) rotateX(12deg)`, transformOrigin: "50% 100%" }}>
+                  <div style={{ color: top ? mark : look.num ?? ink, fontSize: big, fontWeight: look.weight, lineHeight: 0.95, letterSpacing: "-0.04em" }}><Count text={it.display} delay={revealAt(i, n, s)} /></div>
+                  <div style={{ color: ink, fontSize: small, fontWeight: 650, lineHeight: 1.1, marginTop: 8 }}>{it.label}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Stage>
+  );
+};
+const Bars: React.FC<{ s: TimedScene; ink: string; mark: string }> = (o) => (o.s.items.length <= 4 ? <Columns {...o} /> : <Rows {...o} />);
+const Rows: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
   const reveal = useReveal(s.items.length, s), look = useLook();
   const max = Math.max(...s.items.map((i) => i.value ?? 0), 1e-9);
   const dense = s.items.length > 3;
@@ -186,7 +230,7 @@ const Bars: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, 
           return (
             <div key={i} style={{ opacity: Math.min(1, p * 2) }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 20, color: ink, fontSize: fit(it.label, dense ? 46 : 58, 580), fontWeight: 650, marginBottom: dense ? 6 : 12, lineHeight: 1.1 }}>
-                <span style={{ overflowWrap: "anywhere" }}>{it.label}</span><span style={{ fontWeight: 800, fontSize: dense ? 54 : 72, whiteSpace: "nowrap" }}>{it.display}</span>
+                <span style={{ overflowWrap: "anywhere" }}>{it.label}</span><span style={{ fontWeight: 800, color: look.num, fontSize: dense ? 54 : 72, whiteSpace: "nowrap" }}><Count text={it.display} delay={revealAt(i, s.items.length, s)} /></span>
               </div>
               <div style={{ height: dense ? 50 : 84, width: `${Math.max(1.5, ((it.value ?? 0) / max) * 100 * p)}%`, background: mark, opacity: top ? 1 : 0.5, borderRadius: Math.min(10, look.radius) }} />
             </div>
@@ -199,13 +243,13 @@ const Bars: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, 
 const Emphasis: React.FC<{ s: TimedScene; ink: string; mark: string }> = ({ s, ink, mark }) => {
   const f = useCurrentFrame();
   const words = s.headline.split(/\s+/).filter(Boolean);
-  const size = fit(s.headline, 176, 860);
+  const size = fit(s.headline, 176, 860), hot = numberWords(words), digits = hot.some(Boolean);
   return (
     <Stage>
       <div style={{ display: "flex", flexWrap: "wrap", gap: `0 ${size * 0.24}px`, fontSize: size, fontWeight: 800, lineHeight: 1.02, letterSpacing: "-0.04em" }}>
         {words.map((w, i) => {
           const p = spring({ frame: f - i * 3, fps: FPS, config: { damping: 14, stiffness: 190 } });
-          return <span key={i} style={{ color: i === words.length - 1 ? mark : ink, opacity: Math.min(1, p * 1.4), transform: `translateY(${(1 - p) * 70}px) rotate(${(1 - p) * 4}deg)`, display: "inline-block" }}>{w}</span>;
+          return <span key={i} style={{ color: (digits ? hot[i] : i === words.length - 1) ? mark : ink, opacity: Math.min(1, p * 1.4), transform: `translateY(${(1 - p) * 70}px) rotate(${(1 - p) * 4}deg)`, display: "inline-block" }}>{/\d/.test(w) && countUp(s.headline, 0) !== s.headline ? <Count text={w} delay={i * 3} /> : w}</span>;
         })}
       </div>
     </Stage>
@@ -293,35 +337,59 @@ const RouteMap: React.FC<{ s: TimedScene; frames: number; accent: string; hook: 
   );
 };
 
-const Footage: React.FC<{ s: TimedScene; index: number; frames: number }> = ({ s, index, frames }) => {
-  const f = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const look = useLook();
-  const p = f / frames;
-  const zoom = index % 2 ? 1.16 - p * 0.12 : 1.04 + p * 0.12;
-  const pan = s.asset_kind === "image" ? (index % 4 < 2 ? 1 : -1) * (p - 0.5) * 46 : 0;
-  const at = s.focus ? `${s.focus[0]}% ${s.focus[1]}%` : "50% 50%";
-  const tone = look.theme === "arsiv" ? "sepia(.28) contrast(1.04) saturate(.9)" : undefined;
+const toneOf = (look: FullLook) => [look.theme === "arsiv" ? "sepia(.28) contrast(1.04) saturate(.9)" : "", look.mute ? "saturate(.12) contrast(1.08)" : ""].join(" ").trim() || undefined;
+const CUT = 5;
+/** Tek çekim: video kendi hareketiyle, fotoğraf yavaş kamera hareketiyle akar. */
+const ClipView: React.FC<{ c: Clip; n: number; frames: number; framed: boolean; dim: boolean }> = ({ c, n, frames, framed, dim }) => {
+  // Gece çekimi gibi koyu görüntü grafiğin arkasında kaybolmasın.
+  const lift = dim && (c.light ?? 0.3) < 0.3 ? ` brightness(${1 + (0.3 - c.light!) * 2.4})` : "";
+  const f = useCurrentFrame(), look = useLook(), tone = `${toneOf(look) ?? ""}${lift}`.trim() || undefined, card = usePop(2, 18), p = f / frames;
+  const zoom = c.kind === "video" ? 1 + p * 0.05 : n % 2 ? 1.16 - p * 0.12 : 1.04 + p * 0.12, pan = c.kind === "image" ? (n % 4 < 2 ? 1 : -1) * (p - 0.5) * 46 : 0;
+  const at = `${c.focus[0]}% ${c.focus[1]}%`;
   const fill: React.CSSProperties = { width: "100%", height: "100%", objectFit: "cover", objectPosition: at, transform: `scale(${zoom}) translateX(${pan}px)`, transformOrigin: at, filter: tone };
-  const head = usePop(4), card = usePop(2, 18);
+  return (
+    <AbsoluteFill style={{ opacity: c.from ? interpolate(f, [0, CUT], [0, 1], clamp) : 1, overflow: "hidden", background: look.dark }}>
+      {c.kind === "video" ? <OffthreadVideo src={c.file} muted style={fill} /> : framed ? (
+        <>
+          {/* Zemindeki bulanık kopya küçük çizilip büyütülür: her karede tam boy bulanıklık kurguyu yavaşlatır. */}
+          <div style={{ position: "absolute", width: 270, height: 480, transform: "scale(4.3)", transformOrigin: "0 0", left: -40, top: -72, filter: `blur(11px) brightness(.5) ${tone ?? ""}` }}><Img src={c.file} style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>
+          <div style={{ position: "absolute", left: 0, right: 0, top: 440, height: 860, display: "grid", placeItems: "center", opacity: Math.min(1, card * 1.6), transform: `scale(${0.94 + card * 0.06 + p * 0.05}) rotate(${look.theme === "arsiv" ? (n % 2 ? 1.4 : -1.6) : 0}deg)` }}>
+            <Img src={c.file} style={{ maxWidth: look.theme === "arsiv" ? 940 : 1010, maxHeight: 850, minWidth: 700, objectFit: "contain", borderRadius: look.theme === "arsiv" ? 0 : look.radius, border: look.theme === "arsiv" ? "22px solid #FBF6EA" : 0, boxShadow: "0 30px 80px rgba(0,0,0,.5)", filter: tone }} />
+          </div>
+        </>
+      ) : <Img src={c.file} style={fill} />}
+    </AbsoluteFill>
+  );
+};
+/** Sahnenin çekimleri art arda. `dim`: önünde grafik var, görüntü karartılır. */
+const Clips: React.FC<{ s: TimedScene; index: number; frames: number; dim: boolean }> = ({ s, index, frames, dim }) => {
+  const f = useCurrentFrame(), list = s.clips!;
+  const now = list.findLast((c) => f >= c.from) ?? list[0], framed = !dim && Boolean(now.framed);
+  const k = interpolate(now.light ?? 0.3, [0.08, 0.5, 0.8], [0.45, 1, 1.35], clamp);
+  return (
+    <AbsoluteFill>
+      {list.map((c, k) => {
+        const last = k === list.length - 1, n = last ? frames - c.from : c.frames + CUT;
+        return <Sequence key={k} from={c.from} durationInFrames={Math.max(1, n)}><ClipView c={c} n={index + k} frames={n} framed={!dim && Boolean(c.framed)} dim={dim} /></Sequence>;
+      })}
+      <AbsoluteFill style={{ background: dim ? `linear-gradient(180deg, rgba(5,8,11,${0.66 * k}) 0%, rgba(5,8,11,${0.42 * k}) 45%, rgba(5,8,11,${0.7 * k}) 100%)` : framed ? "linear-gradient(180deg, transparent 60%, rgba(8,10,14,.5) 100%)" : s.title_low ? "linear-gradient(180deg, rgba(8,10,14,.18) 0%, rgba(8,10,14,.04) 35%, rgba(8,10,14,.5) 62%, rgba(8,10,14,.74) 100%)" : "linear-gradient(180deg, rgba(8,10,14,.62) 0%, rgba(8,10,14,.12) 34%, rgba(8,10,14,.05) 55%, rgba(8,10,14,.72) 100%)" }} />
+      <Credit text={now.screen} />
+    </AbsoluteFill>
+  );
+};
+/** Görüntünün üstünde kısa başlık. */
+const Title: React.FC<{ s: TimedScene }> = ({ s }) => {
+  const look = useLook(), head = usePop(4), framed = Boolean(s.clips?.[0]?.framed);
+  return s.headline ? (
+    <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, ...(framed ? { top: 200, height: 220, display: "flex", alignItems: "flex-end" } : s.title_low ? { bottom: 640 } : { top: 270 }), fontFamily: look.font, fontWeight: look.weight - 20, fontSize: fit(s.headline, framed ? 84 : 96, 860), lineHeight: 1.05, letterSpacing: look.spacing, color: "#fff", textShadow: "0 4px 30px rgba(0,0,0,.55)", opacity: head, transform: `translateY(${(1 - head) * 30}px)` }}><Count text={s.headline} /></div>
+  ) : null;
+};
+const Drawn: React.FC<{ s: TimedScene; index: number; frames: number }> = ({ s, index, frames }) => {
+  const look = useLook();
   return (
     <AbsoluteFill style={{ background: look.dark, overflow: "hidden" }}>
-      {s.visual === "gorsel" ? <Living s={s} index={index} frames={frames} tone={tone} /> : s.asset_kind === "video"
-        ? <Loop durationInFrames={Math.max(30, Math.floor((s.asset_seconds ?? 5) * fps) - 2)}><OffthreadVideo src={s.asset!} muted style={fill} /></Loop>
-        : s.framed ? (
-          <>
-            {/* Zemindeki bulanık kopya küçük çizilip büyütülür: her karede tam boy bulanıklık kurguyu yavaşlatır. */}
-            <div style={{ position: "absolute", width: 270, height: 480, transform: "scale(4.3)", transformOrigin: "0 0", left: -40, top: -72, filter: `blur(11px) brightness(.5) ${tone ?? ""}` }}><Img src={s.asset!} style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>
-            <div style={{ position: "absolute", left: 0, right: 0, top: 440, height: 860, display: "grid", placeItems: "center", opacity: Math.min(1, card * 1.6), transform: `scale(${0.94 + card * 0.06 + p * 0.05}) rotate(${look.theme === "arsiv" ? (index % 2 ? 1.4 : -1.6) : 0}deg)` }}>
-              <Img src={s.asset!} style={{ maxWidth: look.theme === "arsiv" ? 940 : 1010, maxHeight: 850, minWidth: 700, objectFit: "contain", borderRadius: look.theme === "arsiv" ? 0 : look.radius, border: look.theme === "arsiv" ? "22px solid #FBF6EA" : 0, boxShadow: "0 30px 80px rgba(0,0,0,.5)", filter: tone }} />
-            </div>
-          </>
-        ) : <Img src={s.asset!} style={fill} />}
-      <AbsoluteFill style={{ background: s.framed ? "linear-gradient(180deg, transparent 60%, rgba(8,10,14,.5) 100%)" : s.title_low ? "linear-gradient(180deg, rgba(8,10,14,.18) 0%, rgba(8,10,14,.04) 35%, rgba(8,10,14,.5) 62%, rgba(8,10,14,.74) 100%)" : "linear-gradient(180deg, rgba(8,10,14,.62) 0%, rgba(8,10,14,.12) 34%, rgba(8,10,14,.05) 55%, rgba(8,10,14,.72) 100%)" }} />
-      {s.headline && index > 0 ? (
-        <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, ...(s.framed ? { top: 200, height: 220, display: "flex", alignItems: "flex-end" } : s.title_low ? { bottom: 640 } : { top: 270 }), fontFamily: look.font, fontWeight: look.weight - 20, fontSize: fit(s.headline, s.framed ? 84 : 96, 860), lineHeight: 1.05, letterSpacing: look.spacing, color: "#fff", textShadow: "0 4px 30px rgba(0,0,0,.55)", opacity: head, transform: `translateY(${(1 - head) * 30}px)` }}>{s.headline}</div>
-      ) : null}
-      <Credit text={s.screen_credit} />
+      <Living s={s} index={index} frames={frames} tone={toneOf(look)} />
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(8,10,14,.62) 0%, rgba(8,10,14,.12) 34%, rgba(8,10,14,.05) 55%, rgba(8,10,14,.72) 100%)" }} />
     </AbsoluteFill>
   );
 };
@@ -333,13 +401,15 @@ const Hook: React.FC<{ text: string; accent: string; low?: boolean }> = ({ text,
   return <AbsoluteFill style={{ transform: `scale(${scale})`, transformOrigin: low ? "80px 1280px" : "80px 300px" }}><Strip text={text} accent={accent} size={fit(text, low ? 112 : 128, 800)} {...(low ? { bottom: 640 } : { top: 300 })} /></AbsoluteFill>;
 };
 
+const IMAGES: TimedScene["visual"][] = ["foto", "stok", "gorsel", "harita"];
 const GRAPHICS = { buyuk_sayi: BigNumber, liste: List, karsilastirma: Versus, cubuk_grafik: Bars, zaman: Timeline, vurgu: Emphasis, harita: Emphasis, foto: Emphasis, stok: Emphasis, gorsel: Emphasis };
-const SceneView: React.FC<{ s: TimedScene; index: number; frames: number; accent: string; hook: string; seed: number }> = ({ s, index, frames, accent, hook, seed }) => {
+const SceneView: React.FC<{ s: TimedScene; index: number; frames: number; accent: string; palette: Palette | null; hook: string; seed: number; source: string }> = ({ s, index, frames, accent, palette, hook, seed, source }) => {
   const f = useCurrentFrame();
   const look = useLook();
-  const sf = surface(look.theme, accent, index);
-  const image = Boolean(s.asset);
-  const showHook = Boolean(index === 0 && hook && (image || s.visual === "vurgu"));
+  const sf = surface(look.theme, accent, index, palette), clips = Boolean(s.clips?.length);
+  const picture = IMAGES.includes(s.visual);
+  const showHook = Boolean(index === 0 && hook && (picture || s.visual === "vurgu"));
+  const ink = clips ? readable(palette?.text ?? "#ffffff", look.dark, 7) : sf.ink, mark = clips ? readable(palette?.number ?? accent, look.dark, 5) : sf.mark;
   const e = index === 0 ? 1 : interpolate(f, [0, ENTER], [0, 1], out);
   const kind = look.enters[(seed + index) % look.enters.length];
   const move: React.CSSProperties = e >= 1 ? {} : {
@@ -351,36 +421,39 @@ const SceneView: React.FC<{ s: TimedScene; index: number; frames: number; accent
   }[kind];
   return (
     <AbsoluteFill style={move}>
-      {s.map ? <RouteMap s={s} frames={frames} accent={accent} hook={showHook} /> : image ? <Footage s={s} index={index} frames={frames} /> : (
-        <><Backdrop s={sf} accent={accent} index={index} />{showHook ? null : React.createElement(GRAPHICS[s.visual], { s, ink: sf.ink, mark: sf.mark })}</>
-      )}
+      {s.map ? <RouteMap s={s} frames={frames} accent={accent} hook={showHook} /> : s.visual === "gorsel" && s.asset ? <Drawn s={s} index={index} frames={frames} />
+        : clips ? <Clips s={s} index={index} frames={frames} dim={!picture} /> : <Backdrop s={sf} accent={accent} index={index} />}
+      {s.map || showHook ? null : picture ? <Title s={s} /> : <LookContext.Provider value={{ ...look, over: clips, num: palette?.number ? mark : undefined }}>{React.createElement(GRAPHICS[s.visual], { s, ink, mark })}</LookContext.Provider>}
       {showHook ? <Hook text={hook} accent={accent} low={s.title_low} /> : null}
-      <Caption scene={s} accent={accent} s={image ? null : sf} />
-      <Audio src={s.audio} />
+      {source ? <div style={{ position: "absolute", left: SAFE.left, right: SAFE.right, bottom: 604, textAlign: "center", lineHeight: 1.2, textWrap: "balance", fontFamily: "'Instrument Sans Variable', sans-serif", fontWeight: 600, fontSize: 31, color: clips || picture ? "#fff" : sf.ink, textShadow: clips || picture ? "0 2px 12px #000" : undefined, opacity: interpolate(f, [8, 18], [0, 1], clamp) }}>{source}</div> : null}
     </AbsoluteFill>
   );
 };
 
-export const Short: React.FC<ShortProps> = ({ scenes, hook, accent, theme, seed, music, musicVolume }) => {
+export const Short: React.FC<ShortProps> = ({ scenes, hook, accent: own, theme, seed, palette, source }) => {
   const { durationInFrames } = useVideoConfig();
   const f = useCurrentFrame();
-  const look = React.useMemo(() => ({ ...LOOKS[theme], theme }), [theme]);
-  let at = 0;
+  const accent = palette?.accent ?? palette?.number ?? own, ground = palette?.background;
+  const look = React.useMemo(() => ({ ...LOOKS[theme], theme, mute: Boolean(palette?.mute), ...(ground && lum(ground) < 0.06 ? { dark: ground } : {}) }), [theme, palette?.mute, ground]);
   return (
     <LookContext.Provider value={look}>
       <AbsoluteFill style={{ background: look.dark }}>
         {scenes.map((s, i) => {
-          const from = at, frames = sceneFrames(s);
-          at += frames;
           // Giriş geçişinin altında önceki sahne birkaç kare daha görünür kalır.
-          const tail = i < scenes.length - 1 ? ENTER : 0;
+          const last = i === scenes.length - 1, frames = s.frames + (last ? 0 : ENTER);
           return (
-            <Sequence key={i} from={from} durationInFrames={frames + tail}>
-              <SceneView s={s} index={i} frames={frames + tail} accent={accent} hook={hook} seed={seed} />
+            <Sequence key={i} from={s.from} durationInFrames={frames}>
+              <SceneView s={s} index={i} frames={frames} accent={accent} palette={palette} hook={hook} seed={seed} source={last ? source : ""} />
             </Sequence>
           );
         })}
-        {music ? <Audio src={music} loop volume={(k) => musicVolume * interpolate(k, [0, 10, durationInFrames - 30, durationInFrames], [0, 1, 1, 0], clamp)} /> : null}
+        {/* Ses görüntüden ayrı durur: sahne istenen saniyede değişirken cümle birkaç kare daha sürebilir. */}
+        {scenes.map((s, i) => (
+          <Sequence key={`ses-${i}`} from={s.voice} durationInFrames={Math.max(1, (scenes[i + 1]?.voice ?? durationInFrames) - s.voice)}>
+            <Caption scene={s} accent={accent} s={s.asset || s.clips?.length ? null : surface(theme, accent, i, palette)} />
+            <Audio src={s.audio} />
+          </Sequence>
+        ))}
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 12, background: look.dark }}><div style={{ height: 12, width: `${(f / durationInFrames) * 100}%`, background: accent }} /></div>
       </AbsoluteFill>
     </LookContext.Provider>

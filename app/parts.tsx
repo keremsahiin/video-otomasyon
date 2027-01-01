@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { channel, channels, series, topic, topics, viewsOf } from "@/src/core/db";
-import { STEPS, type Review, type Series, type Topic, type Video } from "@/src/core/types";
+import { type Limit, STEPS, type Review, type Series, type Topic, type Video } from "@/src/core/types";
 import { requestVideos } from "./actions-topics";
 import { ActionForm, Submit } from "./client";
 import { STATUS, STEP, label, n } from "./lib";
@@ -24,7 +24,7 @@ export function Progress({ v }: { v: Video }) {
   if (v.status !== "uretiliyor") return <span className="soft">{v.error ? "Bekliyor" : "Sırada"}</span>;
   const at = v.step ? STEPS.indexOf(v.step) : -1;
   return (
-    <span className="progress"><span>{v.repaired && v.revision ? "Son izlemede eksik bulundu, düzeltiliyor" : v.step ? STEP[v.step] : "Başlıyor"}</span>
+    <span className="progress"><span>{v.repaired && v.revision ? `Son izlemede eksik bulundu, düzeltiliyor (${v.repaired}. tur, en çok 3)` : v.step ? STEP[v.step] : "Başlıyor"}</span>
       <span className="steps" role="img" aria-label={`Adım ${Math.max(1, at + 1)} / ${STEPS.length}`}>{STEPS.map((s, i) => <i key={s} className={i < at ? "done" : i === at ? "now" : ""} />)}</span></span>
   );
 }
@@ -49,10 +49,11 @@ export function Tiles({ list, part, children }: { list: Video[]; part?: boolean;
 export const Long = ({ text }: { text: string }) => text.length <= 320 ? <>{text}</> : (
   <details className="long"><summary><span className="short">{text.slice(0, 220).trimEnd()}… </span><span className="more" /></summary><span className="full">{text}</span></details>
 );
-/** Karşılanmayan şartlar hep açık durur; karşılananlar çoksa onay düğmesini aşağı itmesin diye tek satırda toplanır. */
+/** Karşılanmayan, yapılamayan ve anlaşılamayan şartlar nedeniyle birlikte hep açık durur; karşılananlar çoksa onay düğmesini aşağı itmesin diye tek satırda toplanır. */
 export function Checks({ list }: { list: Review["requirements"] }) {
-  const row = (r: Review["requirements"][number], i: number) => <li key={i} className={r.ok ? "yes" : "no"}><span className="sr">{r.ok ? "Karşılandı: " : "Karşılanmadı: "}</span><Long text={r.requirement} />{r.note ? <small>{r.note}</small> : null}</li>;
-  const met = list.filter((r) => r.ok), missing = list.filter((r) => !r.ok);
+  const state = (r: Review["requirements"][number]) => (r.ok ? ["yes", "Karşılandı"] : r.state === "olamaz" ? ["cannot", "Yapılamaz"] : r.state === "belirsiz" ? ["unsure", "Emin olunamadı"] : ["no", "Karşılanmadı"]);
+  const row = (r: Review["requirements"][number], i: number) => <li key={i} className={state(r)[0]}>{r.ok ? <span className="sr">Karşılandı: </span> : <b className="state">{state(r)[1]}: </b>}<Long text={r.requirement} />{r.note ? <small>{r.note}</small> : null}</li>;
+  const met = list.filter((r) => r.ok), rank = (r: Review["requirements"][number]) => (!r.state ? 0 : r.state === "olamaz" ? 1 : 2), missing = list.filter((r) => !r.ok).sort((a, b) => rank(a) - rank(b));
   return (
     <section className="checks" aria-label="İstek denetimi"><h3>İstediğiniz şartlar</h3>
       {list.length <= 8 ? <ul>{list.map(row)}</ul> : (<>
@@ -60,6 +61,11 @@ export function Checks({ list }: { list: Review["requirements"] }) {
         {met.length ? <details className="met"><summary>{met.length} şart karşılandı</summary><ul>{met.map(row)}</ul></details> : null}</>)}
     </section>
   );
+}
+/** Yapılamayacak istekler video bitmeden söylenir. */
+export function Limits({ list }: { list: Limit[] }) {
+  const all = [...new Map(list.map((l) => [l.requirement, l])).values()];
+  return all.length ? <section className="checks" aria-label="Yapılamayacak istekler"><h3>Yapılamayacak istekler</h3><ul>{all.map((l) => <li key={l.requirement} className="cannot"><Long text={l.requirement} /><small>{l.why}</small></li>)}</ul></section> : null;
 }
 export const PlanState = ({ s }: { s: Series }) =>
   s.plan === "hazir" ? null : <p className={s.plan === "hata" ? "bad" : "soft"} style={{ margin: 0 }}>{s.plan === "hata" ? `İstek planlanamadı: ${s.error}` : s.error ? `Yeniden denenecek: ${s.error}` : "İstek okunuyor, bölümlerine ayrılıyor…"}</p>;

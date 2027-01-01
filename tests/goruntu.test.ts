@@ -1,0 +1,91 @@
+/** Zaman planı, sayaç, çekim dağıtımı ve istekteki renkler. */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "otomasyon-goruntu-birim-"));
+process.env.OTOMASYON_KOK = tmp; process.env.OTOMASYON_VERI = path.join(tmp, "data"); process.env.OTOMASYON_GIZLI = path.join(tmp, ".env");
+const { FPS, MAX_PACE, paceFor, schedule, shotCount, splitShots } = await import("../src/core/timing");
+const { countUp, numberWords } = await import("../src/core/count");
+const { arrange } = await import("../src/pipeline/footage");
+const { timesOf } = await import("../src/pipeline/produce");
+const { scriptProblems, wordRange } = await import("../src/pipeline/script");
+const { contrast, surface } = await import("../remotion/look");
+const { commonsVideos, pexelsPhotos, pexelsVideos, pixabayVideos } = await import("../src/providers/stock");
+const { setSecret } = await import("../src/core/secrets");
+test.after(() => fs.rmSync(tmp, { recursive: true }));
+
+test("tek süre istenince video tam o sürede biter, boşluk sahnelere dağılır", () => {
+  const s = schedule([4, 5, 6], { total: 20 });
+  assert.equal(s.total, 20 * FPS); assert.equal(s.over, 0);
+  assert.equal(s.slots.reduce((n, x) => n + x.frames, 0), s.total);
+  s.slots.forEach((x, i) => assert.equal(x.from, i ? s.slots[i - 1].from + s.slots[i - 1].frames : 0));
+  const free = schedule([4, 5, 6]); assert.ok(free.total > 15 * FPS && free.total < 16.5 * FPS);
+  assert.ok(schedule([10, 10], { total: 15 }).over > 0);
+});
+test("istenen saniyelerde görüntü değişir, uzun cümle taşar ama üst üste binmez", () => {
+  const s = schedule([5, 3, 4], { starts: [0, 4, 9], total: 14 });
+  assert.deepEqual(s.slots.map((x) => x.from), [0, 4 * FPS, 9 * FPS]); assert.equal(s.total, 14 * FPS);
+  assert.ok(s.slots[1].voice >= 5 * FPS); assert.ok(s.lag > FPS);
+  // Ses, görüntüden bir saniyeden çok geri kalmasın diye hızlanır.
+  const p = paceFor([5, 3, 4], { starts: [0, 4, 9], total: 14 }); assert.ok(p > 1 && p < MAX_PACE);
+  const t = schedule([5 / p, 3 / p, 4 / p], { starts: [0, 4, 9], total: 14 }); assert.ok(t.lag <= FPS && !t.over);
+  assert.equal(paceFor([40, 40], { total: 30 }), MAX_PACE);
+});
+test("sahne saniyeleri yalnız hepsi sırayla yazıldıysa kullanılır", () => {
+  const g = (...l: [number | null, number | null][]) => l.map(([start, end]) => ({ narration: "a", texts: [], visual: "", start, end }));
+  assert.deepEqual(timesOf({ given: g([0, 4], [4, 10]), target_seconds: null }), { starts: [0, 4], total: 10 });
+  assert.deepEqual(timesOf({ given: g([0, 4], [null, null]), target_seconds: 30 }), { starts: null, total: 30 });
+  assert.deepEqual(timesOf({ given: g([0, 4], [3, 2], [2, 9]), target_seconds: 30 }), { starts: null, total: 30 });
+  assert.deepEqual(timesOf({ given: [], target_seconds: null }), { starts: null, total: null });
+});
+test("sayaç sayıyı sayar; yıl, tarih, skor ve çok sayılı yazı olduğu gibi kalır", () => {
+  assert.equal(countUp("6,81 MİLYON", 0.5), "3,41 MİLYON"); assert.equal(countUp("6,81 MİLYON", 1), "6,81 MİLYON");
+  assert.equal(countUp("%99,7", 0), "%0,0"); assert.equal(countUp("1.250.000 kişi", 0.5), "625.000 kişi"); assert.equal(countUp("+%730 ARTIŞ", 0), "+%0 ARTIŞ");
+  for (const x of ["1453", "29 Mayıs", "3-1", "2026'da 48 takım", "Kalp", "F16", "4K", "1.05.2026"]) assert.equal(countUp(x, 0.4), x);
+});
+test("rakam ve hemen ardındaki ölçü birlikte vurgulanır", () => {
+  assert.deepEqual(numberWords("YAKLAŞIK 6 MİLYAR KİŞİ".split(" ")), [false, true, true, false]); assert.deepEqual(numberWords("+%730 VİDEO ARTIŞI".split(" ")), [true, false, false]); assert.deepEqual(numberWords(["Kalp"]), [false]);
+});
+test("uzun sahnede görüntü değişir; kısa klip kendi payından uzun sürmez", () => {
+  assert.deepEqual([2, 3.5, 5.2, 8, 20].map((s) => shotCount(s * FPS)), [1, 1, 2, 3, 4]);
+  assert.equal(splitShots(100, 3).reduce((n, x) => n + x.frames, 0), 100);
+  const film = (seconds: number, id: string) => ({ file: `${id}.mp4`, kind: "video" as const, id, focus: [50, 50] as [number, number], width: 1080, height: 1920, seconds, query: "", credit: "a" });
+  assert.deepEqual(arrange(180, 2, [film(7, "a")]).map((c) => c.frames), [180]);
+  const short = arrange(180, 2, [film(3.5, "a")]); assert.deepEqual(short.map((c) => [c.from, c.frames]), [[0, 90], [90, 90]]);
+  const wide = arrange(90, 1, [{ ...film(0, "b"), kind: "image", width: 1600, height: 800, seconds: null }]); assert.equal(wide[0].framed, true);
+});
+test("grafik sahnesi gerçek görüntü ister; düz zemin yalnız istenirse", () => {
+  const sc = (visual: string, o = {}) => ({ narration: "Bir iki üç dört beş altı yedi sekiz dokuz on.", visual, headline: "a", number_value: 3, number_prefix: "", number_suffix: "", items: [], search_query: "", image_prompt: "", ...o });
+  const script = (o = {}) => ({ title: "t", hook: "h", scenes: [sc("vurgu"), sc("buyuk_sayi"), sc("vurgu", { shots: [{ search: "sea", show: "sea" }] })], description: "", hashtags: [], x_text: "", sources: [{ claim: "a", url: "b" }], ...o }) as any;
+  const ch = { min_seconds: 10, max_seconds: 20 };
+  assert.equal(scriptProblems(script(), ch, ["grafik", "stok"]).filter((p) => p.includes("shots")).length, 2);
+  assert.deepEqual(scriptProblems(script({ flat: true }), ch, ["grafik", "stok"]), []); assert.deepEqual(scriptProblems(script(), ch, ["grafik"]), []);
+  const r = wordRange(ch, 30); assert.ok(r.lo > 50 && r.hi < 75);
+});
+test("istekteki zemin rengi kullanılır, yazı ve sayı okunur kalır", () => {
+  const s = surface("enerjik", "#39FF14", 1, { background: "#FFFFFF", accent: null, number: "#39FF14", text: null, mute: false });
+  assert.equal(s.bg, "#FFFFFF"); assert.ok(contrast(s.ink, s.bg) >= 4); assert.ok(contrast(s.mark, s.bg) >= 3);
+});
+test("stok kaynaklarından yalnız yeterince büyük ve açık lisanslı görüntü alınır", async () => {
+  const real = globalThis.fetch, calls: string[] = [];
+  const json = (o: unknown) => new Response(JSON.stringify(o));
+  assert.deepEqual(await pexelsVideos("sea"), []); assert.deepEqual(await pixabayVideos("sea"), []);
+  setSecret("PEXELS_API_KEY", "px-gizli"); setSecret("PIXABAY_API_KEY", "pb-gizli");
+  globalThis.fetch = (async (u: any, init: any) => {
+    const url = String(u); calls.push(url);
+    if (url.includes("pexels.com/videos")) { assert.equal(new Headers(init.headers).get("authorization"), "px-gizli"); return json({ videos: [{ id: 5, duration: 9, url: "https://www.pexels.com/video/big-waves-5/", image: "i", user: { name: "Ada" }, video_files: [{ file_type: "video/mp4", width: 2160, height: 3840, link: "4k" }, { file_type: "video/mp4", width: 1080, height: 1920, link: "hd" }, { file_type: "video/mp4", width: 540, height: 960, link: "sd" }] }, { id: 6, duration: 9, url: "x", image: "i", user: { name: "B" }, video_files: [{ file_type: "video/mp4", width: 1920, height: 1080, link: "yatay" }] }] }); }
+    if (url.includes("pexels.com/v1")) return json({ photos: [{ id: 1, width: 400, height: 600, src: {} }] });
+    if (url.includes("pixabay")) return json({ hits: [{ id: 7, tags: "sea", duration: 8, user: "U", pageURL: "p", videos: { small: { url: "s", width: 960, height: 540 }, medium: { url: "m", width: 1920, height: 1080, thumbnail: "t" } } }] });
+    const info = (lic: string, o = {}) => ({ url: "o.webm", width: 1920, height: 1080, size: 9e8, duration: 60, thumburl: "t", extmetadata: { License: { value: lic }, Artist: { value: "<b>Can</b>" } }, derivatives: [{ src: "1080.webm", width: 1920, height: 1080, bandwidth: 4e6 }, { src: "480.webm", width: 854, height: 480, bandwidth: 1e6 }], ...o });
+    return json({ query: { pages: { 1: { pageid: 1, index: 1, title: "File:Sea.webm", videoinfo: [info("cc-by-4.0")] }, 2: { pageid: 2, index: 2, title: "File:B.webm", videoinfo: [info("cc-by-sa-4.0")] }, 3: { pageid: 3, index: 3, title: "File:C.webm", videoinfo: [info("cc0", { width: 640, height: 360 })] } } } });
+  }) as any;
+  try {
+    const px = await pexelsVideos("sea"); assert.deepEqual(px.map((c) => [c.id, c.url, c.title]), [["px:v5", "hd", "big waves"]]); assert.deepEqual(await pexelsPhotos("sea"), []);
+    assert.equal((await pixabayVideos("sea"))[0].url, "m"); await pixabayVideos("Sea "); assert.equal(calls.filter((u) => u.includes("pixabay")).length, 1, "aynı arama 24 saat yeniden sorulmaz");
+    const wm = await commonsVideos("sea"); assert.deepEqual(wm.map((c) => [c.id, c.url, c.author]), [["wm:1", "1080.webm", "Can"]]);
+    assert.ok(!JSON.stringify([px, wm]).includes("gizli")); assert.ok(!fs.readdirSync(path.join(tmp, "data/onbellek")).some((f) => fs.readFileSync(path.join(tmp, "data/onbellek", f), "utf8").includes("gizli")));
+  } finally { globalThis.fetch = real; }
+});

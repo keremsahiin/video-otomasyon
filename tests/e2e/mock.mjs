@@ -10,13 +10,15 @@ const record = (o) => fs.appendFileSync(path.join(dir, "cagrilar.jsonl"), JSON.s
 const wishOf = (wish) => {
   const scenes = [];
   for (const line of wish.split("\n")) {
-    if (/^SAHNE \d/.test(line)) scenes.push({ narration: "", texts: [], visual: "" });
+    if (/^SAHNE \d/.test(line)) { const t = line.match(/(\d+)-(\d+)\. saniye/); scenes.push({ narration: "", texts: [], visual: "", start: t ? Number(t[1]) : null, end: t ? Number(t[2]) : null }); }
     const say = line.match(/^Seslendirme: “(.*)”/)?.[1], text = line.match(/^Ekran yazısı: (.*)/)?.[1];
     if (say) scenes.at(-1).narration = /ÇARPIT/.test(wish) ? `${say} uydurma` : say;
     if (text) scenes.at(-1).texts.push(text);
   }
   const sec = Number(wish.match(/(\d+) saniye/)?.[1]) || null;
-  return { scenes, min_seconds: sec, max_seconds: sec, requirements: [...wish.matchAll(/^- (.*)$/gm)].map((m) => m[1]) };
+  const palette = /neon yeşil/.test(wish) ? { background: "#050607", accent: "#39FF14", number: "#39ff14", text: null, mute: true } : null;
+  const impossible = [...wish.matchAll(/^! (.*)$/gm)].map((m) => ({ requirement: m[1], kind: "telifli_goruntu" }));
+  return { scenes, palette, impossible, min_seconds: sec, max_seconds: sec, requirements: [...wish.matchAll(/^- (.*)$/gm)].map((m) => m[1]) };
 };
 globalThis.__claude = (prompt, schema, images) => {
   const keys = Object.keys(schema.properties);
@@ -35,25 +37,25 @@ globalThis.__claude = (prompt, schema, images) => {
     const wish = prompt.match(/<istek>\n([\s\S]*)\n<\/istek>/)[1], own = wishOf(wish), change = prompt.startsWith("Hazır videonun");
     return { ...own, topic: wish.slice(0, 200), angle: "Merak", text_change: own.scenes.length > 1 ? "tamami" : own.scenes.length || /metni değiştir/.test(wish) ? "bir_kismi" : "yok", requirements: change ? [] : [`Bu bölümde istenen: ${wish.slice(0, 200)}`, ...own.requirements] };
   }
-  if (keys.includes("picks")) return { picks: [...prompt.matchAll(/^SAHNE (\d+)/gm)].map((m) => ({ scene: Number(m[1]), photo: 1, focus_x: 30, focus_y: 60 })) };
+  if (keys.includes("picks")) return { picks: [...prompt.matchAll(/^SAHNE (\d+)/gm)].map((m) => ({ scene: Number(m[1]), choices: [1, 2, 3].map((no) => ({ no, focus_x: 30, focus_y: 60 })) })) };
   if (keys.includes("defects")) {
-    const wanted = [...prompt.split("İstenen şartlar:")[1].matchAll(/^(\d+)\. (.*)$/gm)], fixed = /Düzeltilmiş cümle/.test(prompt);
+    const wanted = [...prompt.split("İstenen şartlar:")[1].matchAll(/^(\d+)\. (.*)$/gm)], tries = Number(prompt.match(/Düzeltilmiş cümle (\d)/)?.[1] ?? 0), fixed = tries > 0, mark = (ok) => (ok ? "karsilandi" : "eksik");
     // "KOTU" istenince düzeltme videoyu kötüleştirir: önce bir, sonra iki eksik.
-    if (/KOTU/.test(prompt)) return { requirements: wanted.map((m, i) => ({ no: Number(m[1]), ok: !fixed && i > 0, note: "" })), defects: [], fix: "DÜZELT: ikinci sahneyi değiştir" };
+    if (/KOTU/.test(prompt)) return { requirements: wanted.map((m, i) => ({ no: Number(m[1]), state: mark(!fixed && i > 0), note: "" })), defects: [], fix: "DÜZELT: ikinci sahneyi değiştir" };
     // "EKSİK" istenince ilk izlemede harita yok sayılır; düzeltmeden sonra kabul edilir.
-    return { requirements: wanted.map((m) => { const ok = !/IMKANSIZ/.test(prompt) && (fixed || !/EKSİK/.test(prompt)); return { no: Number(m[1]), ok, note: ok ? "" : "Karelerde görünmüyor" }; }), defects: [], fix: /IMKANSIZ|EKSİK/.test(prompt) && !fixed ? "DÜZELT: ikinci sahneyi değiştir" : "" };
+    return { requirements: wanted.map((m) => { const ok = !/IMKANSIZ/.test(prompt) && (/UCTUR/.test(prompt) ? tries >= 3 : fixed || !/EKSİK/.test(prompt)); return { no: Number(m[1]), state: /ANLAŞILMAZ/.test(m[2]) ? "belirsiz" : mark(ok), note: ok ? "" : "Karelerde görünmüyor" }; }), defects: [], fix: /IMKANSIZ/.test(prompt) || (/UCTUR/.test(prompt) && tries < 3) || (/EKSİK/.test(prompt) && !fixed) ? "DÜZELT: ikinci sahneyi değiştir" : "" };
   }
   if (keys.includes("topic") && /Deneme rotaları/.test(prompt)) return { topic: "ROTA seçilen", angle: "Merak" };
   if (keys.includes("topic")) return { topic: `Seçilen konu ${Date.now()}`, angle: "Merak" };
   if (keys.includes("problems")) return { problems: [] };
   if (keys.includes("facts")) return { facts: [1, 2, 3].map((i) => ({ claim: `Bilgi ${i}`, url: "https://kaynak.example/a" })) };
-  const s = (narration, visual, o = {}) => ({ narration, visual, headline: "", number_value: null, number_prefix: "", number_suffix: "", items: [], search_query: "", image_prompt: "", ...o });
-  const changed = /<istek>/.test(prompt), repair = /DÜZELT:/.test(prompt);
+  const s = (narration, visual, o = {}) => ({ narration, visual, headline: "", number_value: null, number_prefix: "", number_suffix: "", items: [], search_query: "", image_prompt: "", shots: [{ search: `${visual || "sea"} ${narration.split(" ").slice(0, 2).join(" ")}`, show: "waves at night" }], ...o });
+  const changed = /<istek>/.test(prompt), repair = /DÜZELT:/.test(prompt) ? Number(prompt.match(/Düzeltilmiş cümle (\d)/)?.[1] ?? 0) + 1 : 0;
   if (/ROTA/.test(topic)) return {
     title: `Rota ${/ikinci/.test(topic) ? "iki" : "bir"}`, hook: "Yürüyerek gezin", tags: ["yedek"],
     scenes: [
-      s(`Bu saray suyun hemen kıyısında duruyor${/IMKANSIZ/.test(topic) ? ", IMKANSIZ" : /KOTU/.test(topic) ? ", KOTU" : ""}.`, "foto", { search_query: /FOTO2/.test(prompt) ? "Test Palace dış" : "Test Palace", headline: "Saray" }),
-      s(repair ? "Düzeltilmiş cümle burada okunuyor ve bitiyor." : `Buradan çarşıya on dakikada yürünüyor${/EKSİK/.test(topic) ? ", EKSİK" : ""}.`, "zaman", { headline: "Tarihi", items: [{ display: "1861", label: "Yapıldı", value: null }, { display: "1984", label: "Müze oldu", value: null }] }),
+      s(`Bu saray suyun hemen kıyısında duruyor${/IMKANSIZ/.test(topic) ? ", IMKANSIZ" : /KOTU/.test(topic) ? ", KOTU" : /UCTUR/.test(topic) ? ", UCTUR" : ""}.`, "foto", { search_query: /FOTO2/.test(prompt) ? "Test Palace dış" : "Test Palace", headline: "Saray" }),
+      s(repair ? `Düzeltilmiş cümle ${repair} burada okunuyor ve bitiyor.` : `Buradan çarşıya on dakikada yürünüyor${/EKSİK/.test(topic) ? ", EKSİK" : ""}.`, "zaman", { headline: "Tarihi", items: [{ display: "1861", label: "Yapıldı", value: null }, { display: "1984", label: "Müze oldu", value: null }] }),
       s("Haritada gördüğünüz bu iki durak birbirine çok yakın duruyor.", "harita", { headline: "Rota", route: "yuruyus", places: [{ name: "Birinci Durak", lat: 41.03, lon: 29.01 }, { name: "İkinci Durak", lat: 41.036, lon: 29.02 }] }),
     ],
     description: "Rota açıklaması.", hashtags: ["rota"], x_text: "X", sources: [{ claim: "Yer", url: "https://kaynak.example/a" }],
@@ -96,9 +98,10 @@ registerHooks({
 const jpg = path.join(dir, "g.jpg"), mp4 = path.join(dir, "s.mp4");
 if (!fs.existsSync(mp4)) {
   execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1024x1536", "-frames:v", "1", jpg]);
-  execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30", "-t", "2", "-pix_fmt", "yuv420p", mp4]);
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30", "-t", "10", "-pix_fmt", "yuv420p", mp4]);
 }
 const real = globalThis.fetch;
+const no = (q) => [...q].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) * 10;
 const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), { status, headers });
 let views = 100;
 // Tek bir su alanı ve yolu olan küçük harita parçası (Mapbox Vector Tile).
@@ -116,8 +119,21 @@ globalThis.fetch = async (url, init = {}) => {
   if (h === "127.0.0.1" || h === "localhost") return real(url, init);
   record({ url: u, method: init.method ?? "GET", auth: new Headers(init.headers).get("authorization")?.slice(0, 40), body: typeof init.body === "string" ? init.body.slice(0, 2000) : undefined });
   if (h === "api.openai.com") return json({ data: [{ b64_json: fs.readFileSync(jpg).toString("base64") }] });
-  if (h === "api.pexels.com") return json({ videos: [{ id: 1, duration: 2, user: { name: "Ada" }, video_files: [{ link: "https://dosya.example/s.mp4", width: 1080, height: 1920, file_type: "video/mp4" }] }] });
-  if (h === "commons.wikimedia.org") return fs.existsSync(path.join(dir, "foto-yok")) ? json({ error: { code: "yogun" } }) : json({ query: { pages: Object.fromEntries([["1", "cc-by-sa-4.0", ""], ["2", "cc-by-4.0", ""], ["3", "cc0", "personality"], ["4", "cc0", ""]].map(([id, lic, rest]) => [id, { pageid: Number(id), index: Number(id), title: `File:Foto ${id}.jpg`, imageinfo: [{ width: 1024, height: 1536, mime: "image/jpeg", thumburl: `https://foto.example/${id}.jpg?utm=1`, extmetadata: { License: { value: lic }, Artist: { value: '<a href="x">Ayşe &amp; Can</a>' }, Restrictions: { value: rest } } }] }])) } });
+  const ask = new URL(u).searchParams;
+  if (h === "api.pexels.com") {
+    const n = no(ask.get("query"));
+    if (fs.existsSync(path.join(dir, "pexels-bos"))) return json({ videos: [], photos: [] });
+    return u.includes("/videos/") ? json({ videos: [1, 2].map((i) => ({ id: n + i, duration: 10, url: `https://www.pexels.com/video/waves-${n + i}/`, image: "https://foto.example/o.jpg", user: { name: "Ada" }, video_files: [{ link: "https://dosya.example/s.mp4", width: 1080, height: 1920, file_type: "video/mp4" }] })) })
+      : json({ photos: [{ id: n + 3, width: 2000, height: 3000, url: "https://www.pexels.com/photo/a-1/", alt: "dalga", photographer: "Ece", src: { large2x: "https://foto.example/p.jpg", medium: "https://foto.example/p.jpg" } }] });
+  }
+  if (h === "pixabay.com") {
+    const n = no(ask.get("q")), one = (id) => ({ id, tags: "deniz, dalga", pageURL: `https://pixabay.com/x-${id}/`, user: "Umut" });
+    if (fs.existsSync(path.join(dir, "pixabay-bos"))) return json({ hits: [] });
+    return u.includes("/videos/") ? json({ hits: [1, 2].map((i) => ({ ...one(n + i), duration: 10, videos: { medium: { url: "https://dosya.example/s.mp4", width: 1920, height: 1080, thumbnail: "https://foto.example/o.jpg" }, small: { url: "x", width: 960, height: 540 } } })) })
+      : json({ hits: [{ ...one(n + 3), imageWidth: 2000, imageHeight: 3000, largeImageURL: "https://foto.example/p.jpg", webformatURL: "https://foto.example/p.jpg" }] });
+  }
+  if (h === "commons.wikimedia.org" && /filetype:video/.test(ask.get("gsrsearch"))) return json({});
+  if (h === "commons.wikimedia.org") return fs.existsSync(path.join(dir, "foto-yok")) ? json({ error: { code: "yogun" } }) : json({ query: { pages: Object.fromEntries([["1", "cc-by-sa-4.0", ""], ["2", "cc-by-4.0", ""], ["3", "cc0", "personality"], ["4", "cc0", ""]].map(([k, lic, rest]) => [String((/Test Palace/.test(ask.get("gsrsearch")) ? 0 : no(ask.get("gsrsearch"))) + Number(k)), lic, rest]).map(([id, lic, rest]) => [id, { pageid: Number(id), index: Number(id), title: `File:Foto ${id}.jpg`, imageinfo: [{ width: 1024, height: 1536, mime: "image/jpeg", thumburl: `https://foto.example/${id}.jpg?utm=1`, extmetadata: { License: { value: lic }, Artist: { value: '<a href="x">Ayşe &amp; Can</a>' }, Restrictions: { value: rest } } }] }])) } });
   if (h === "api.openverse.org") return json({ results: [] });
   if (h === "foto.example") return new Response(fs.readFileSync(jpg));
   if (h.endsWith("wikipedia.org") || h === "www.wikidata.org") { const q = new URL(u).searchParams.get("gsrsearch"); return json({ query: { pages: { 1: { index: 1, title: q, coordinates: [/Birinci/.test(q) ? { lat: 41.0301, lon: 29.0101 } : { lat: 41.0361, lon: 29.0201 }] } } } }); }

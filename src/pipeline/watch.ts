@@ -4,37 +4,42 @@ import path from "node:path";
 import { z } from "zod";
 import { askClaude, type Part } from "../providers/claude";
 import { run } from "../core/run";
-import { FPS, sceneFrames } from "../core/timing";
+import { FPS } from "../core/timing";
 import type { Review, TimedScene, Video } from "../core/types";
 
 const schema = z.object({
-  requirements: z.array(z.object({ no: z.number().int(), ok: z.boolean(), note: z.string().describe("Karşılanmadıysa nedeni, tek kısa cümle. Karelerden anlaşılamıyorsa bunu yaz. Açıkça karşılandıysa boş.") })),
+  requirements: z.array(z.object({ no: z.number().int(), state: z.enum(["karsilandi", "eksik", "belirsiz"]), note: z.string().describe("Eksikse nedeni, belirsizse neyin anlaşılamadığı; tek kısa cümle. Karşılandıysa boş.") })),
   defects: z.array(z.object({ scene: z.number().int(), issue: z.string().describe("Tek kısa cümle"), serious: z.boolean().describe("İzleyiciyi yanıltan, okunmayan veya videoyu amatör gösteren kusur") })),
   fix: z.string().describe("Karşılanmayan şart veya ciddi kusur varsa senariste verilecek düzeltme: hangi sahnede ne değişecek. Yoksa boş."),
 });
 
-/** Bitmiş videonun her sahnesinden bir kareye bakar; istenen şartları ve göze çarpan kusurları denetler. */
-export async function watchVideo(file: string, v: Video, scenes: TimedScene[], usable: string, problems: string[], o: { fixedText: boolean; music: boolean }): Promise<Review & { fix: string }> {
+/** Bitmiş videonun her çekiminden bir kareye bakar; istenen şartları ve göze çarpan kusurları denetler. */
+export async function watchVideo(file: string, v: Video, scenes: TimedScene[], usable: string, problems: string[], o: { fixedText: boolean; facts: string[] }): Promise<Review & { fix: string }> {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "izle-"));
   try {
     const content: Part[] = [];
-    let at = 0;
-    const shots = scenes.map((s, i) => { const n = sceneFrames(s), t = (at + n * 0.82) / FPS; at += n; return { i, s, t, jpg: path.join(tmp, `${i}.jpg`) }; });
+    const total = Math.max(...scenes.map((s) => s.from + s.frames)) / FPS;
+    // Görüntü değiştikçe yeni kare alınır; son kare sahnenin sonuna yakındır ki yazı ve sayılar tamamlanmış olsun.
+    const shots = scenes.map((s, i) => {
+      const cuts = (s.clips?.length ?? 0) > 1 ? s.clips!.slice(0, -1).map((c) => c.from + c.frames * 0.7) : s.frames > FPS * 4 ? [s.frames * 0.3] : [];
+      return { i, s, frames: [...cuts, s.frames * 0.86].map((f, k) => ({ t: (s.from + f) / FPS, jpg: path.join(tmp, `${i}-${k}.jpg`) })) };
+    });
     const first = path.join(tmp, "ilk.jpg");
-    await Promise.all([[0.4, first] as const, ...shots.map((x) => [x.t, x.jpg] as const)].map(([t, jpg]) => run("ffmpeg", ["-y", "-v", "error", "-ss", t.toFixed(2), "-i", file, "-frames:v", "1", "-vf", "scale=432:-2", "-q:v", "3", jpg])));
-    content.push({ text: `Video: ${v.title}\nToplam ${(at / FPS).toFixed(0)} saniye, ${scenes.length} sahne.\n\nİlk kare (0,4. saniye):` }, { image: first });
-    for (const { i, s, jpg } of shots) content.push({ text: `Sahne ${i + 1} (${s.visual}${s.screen_credit ? `, ${s.screen_credit}` : ""}). Söylenen: ${s.narration}` }, { image: jpg });
-    content.push({ text: `\nSes: Türkçe seslendirme${o.music ? " ve arka planda kısık müzik" : ", müzik yok"}. Ses efekti (whoosh, bass, vuruş) hiç yok.${scenes.some((s) => s.visual === "gorsel") ? "\nHareket: gorsel sahnelerde kamera, öndeki nesne ve ortamdaki parçacıklar hareket eder; kareler bunun tek anıdır." : ""}\n\nİstenen şartlar:\n${v.requirements.map((r, i) => `${i + 1}. ${r}`).join("\n") || "yok"}\n\nÜretimde bilinen sorunlar:\n${problems.join("\n") || "yok"}\n\nSenaristin kullanabildiği sahne türleri: ${usable}${o.fixedText ? "\nSeslendirmeyi ve ekran yazılarını kanal sahibi hazır verdi; fix alanında bunların değişmesini isteme." : ""}` });
+    await Promise.all([[0.4, first] as const, ...shots.flatMap((x) => x.frames.map((f) => [f.t, f.jpg] as const))].map(([t, jpg]) => run("ffmpeg", ["-y", "-v", "error", "-ss", t.toFixed(2), "-i", file, "-frames:v", "1", "-vf", "scale=432:-2", "-q:v", "3", jpg])));
+    content.push({ text: `Video: ${v.title}\nToplam ${total.toFixed(1)} saniye, ${scenes.length} sahne.\n\nİlk kare (0,4. saniye):` }, { image: first });
+    for (const { i, s, frames } of shots) content.push({ text: `Sahne ${i + 1} (${s.visual}, ${(s.from / FPS).toFixed(1)}-${((s.from + s.frames) / FPS).toFixed(1)}. saniye${s.screen_credit ? `, ${s.screen_credit}` : ""}). Söylenen: ${s.narration}` }, ...frames.flatMap((f) => [{ text: `${f.t.toFixed(1)}. saniye:` }, { image: f.jpg }]));
+    content.push({ text: `\nDosyadan ve kurgudan ölçülenler (kesin bilgi):\n${o.facts.map((f) => `- ${f}`).join("\n")}${scenes.some((s) => s.visual === "gorsel") ? "\nHareket: gorsel sahnelerde kamera, öndeki nesne ve ortamdaki parçacıklar hareket eder; kareler bunun tek anıdır." : ""}\n\nİstenen şartlar:\n${v.requirements.map((r, i) => `${i + 1}. ${r}`).join("\n") || "yok"}\n\nÜretimde bilinen sorunlar:\n${problems.join("\n") || "yok"}\n\nSenaristin kullanabildiği sahne türleri: ${usable}${o.fixedText ? "\nSeslendirmeyi ve ekran yazılarını kanal sahibi hazır verdi; fix alanında bunların değişmesini isteme." : ""}` });
     const r = await askClaude({
       schema, effort: "medium", prompt: content,
       system: `Yayın öncesi son izlemeyi yapan titiz bir video denetçisisin. Yalnızca gördüğün kareye ve söylenen metne dayanırsın.
-- Her şart için karar ver. Şart yalnız sesle veya yalnız görüntüyle karşılanabiliyorsa ona göre bak. "Fotoğraflar telifsiz olsun" gibi şartlarda ekrandaki lisans yazısı (CC0, CC BY, Kamu malı) yeterli kanıttır. Müzik ve ses efekti şartlarında "Ses:" satırına bak; olmayan ses istendiyse şart karşılanmamıştır, bunun için fix yazma. Bunların dışında karelerden anlaşılamayan şartı, aksine bir işaret yoksa karşılanmış say ve notta belirt.
+- Her şart için karar ver. Şart yalnız sesle veya yalnız görüntüyle karşılanabiliyorsa ona göre bak. Süre, çözünürlük, kare hızı, sahne saniyeleri, müzik, ses efekti, renk ve görüntülerin lisansı için "ölçülenler" listesi kesindir; kareden tahmin etme.
+- "karsilandi" yalnız gördüğün, duyulan metinde okuduğun veya ölçülenler listesinde bulduğun şey içindir. Kanıt yoksa karşılandı deme: kareden de ölçümden de anlaşılamıyorsa "belirsiz", yapılmadığı görülüyorsa "eksik" yaz. Hareket ve geçişte ölçülenler listesindeki kurgu bilgisi kanıttır.
 - Listede birbiriyle çelişen şart varsa sonra gelen geçerlidir.
-- Kusur ararken: kesilmiş veya üst üste binmiş yazı, okunmayan yazı, söylenenle ilgisiz görüntü, yanlış yer veya kişi, boş görünen sahne, yazım hatası. Alt kısımdaki kelime kelime altyazının yarım cümle olması, ekrandaki küçük kaynak yazısı ve alttaki ilerleme çizgisi kusur değildir. Zevk meselesi olan şeyleri yazma; kusur yoksa boş liste döndür.
-- fix alanında yalnız senaristin yapabileceği şeyi iste: sahnenin türü, metni, ekran yazısı, arama sözü, harita yerleri. Tasarım veya yazı tipi isteme. Sorunsuz sahnelere dokundurma.`,
+- Kusur ararken: kesilmiş veya üst üste binmiş yazı, okunmayan yazı, söylenenle ilgisiz görüntü, yanlış yer, kişi, olay veya yıl gösteren görüntü, arkasında görüntü olmayan boş sahne, yazım hatası. Alt kısımdaki kelime kelime altyazının yarım cümle olması, ekrandaki küçük kaynak yazısı ve alttaki ilerleme çizgisi kusur değildir. Zevk meselesi olan şeyleri yazma; kusur yoksa boş liste döndür.
+- fix alanında yalnız senaristin yapabileceği şeyi iste: sahnenin türü, metni, ekran yazısı, arkadaki görüntülerin arama sözü (shots, İngilizce), müziğin havası, kaynak yazısı, harita yerleri. Belirsiz şart için fix yazma. Tasarım veya yazı tipi isteme. Sorunsuz sahnelere dokundurma.`,
     });
     return {
-      requirements: v.requirements.map((requirement, i) => { const x = r.requirements.find((k) => k.no === i + 1); return { requirement, ok: x?.ok ?? false, note: x ? x.note : "Denetlenemedi" }; }),
+      requirements: v.requirements.map((requirement, i) => { const x = r.requirements.find((k) => k.no === i + 1), state = x?.state ?? "belirsiz"; return { requirement, ok: state === "karsilandi", note: x ? x.note : "Denetlenemedi", ...(state === "belirsiz" ? { state } : {}) }; }),
       defects: r.defects.filter((d) => d.serious).map((d) => `Sahne ${d.scene}: ${d.issue}`), fix: r.fix.replace(/\\"/g, '"').trim(),
     };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
