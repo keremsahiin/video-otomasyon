@@ -40,6 +40,15 @@ const NAMES: Partial<Record<Agent, string>> = { fotograf: "Fotoğrafçıya", vid
 export const OPEN = ["sirada", "uretiliyor", "durduruldu", "plan_bekliyor", "hata", "onay_bekliyor"];
 const DIFFERENT = "Bu işi beğenmedim, belirgin biçimde farklı yap.";
 
+/** Notun şart listesindeki hâli; denetçiler buna bakar. */
+const asWish = (scene: number, text: string) => `Değişiklik isteği: ${scene ? `Sahne ${scene}: ` : ""}${text}`;
+/** Notun sonucu: iletilmesi uygulandığı anlamına gelmez, kararı son izlemedeki denetçiler verir. */
+export function outcome(v: Video, n: AgentNote): { state: "sirada" | "iletildi" | "uygulandi" | "eksik" | "belirsiz"; why: string } {
+  if (!n.used_at) return { state: "sirada", why: "" };
+  const r = isWorker(n.agent) ? v.review?.requirements.findLast((x) => x.requirement === asWish(n.scene, n.text)) : undefined;
+  return r ? { state: r.ok ? "uygulandi" : r.state === "belirsiz" ? "belirsiz" : "eksik", why: r.ok ? "" : r.note } : { state: "iletildi", why: "" };
+}
+
 /** Agent'a not. Üretim sürüyorsa sıradaki taslakta uygulanır; video hazırsa yalnız o agent'la yeni tur başlatır. */
 export const noteAgent = (videoId: number, agent: Role, scene: number, text: string, redo = false): string => atomic(() => {
   const v = video(videoId);
@@ -53,7 +62,7 @@ export const noteAgent = (videoId: number, agent: Role, scene: number, text: str
   const said = text || DIFFERENT;
   db().prepare("INSERT INTO agent_notes (video_id, agent, scene, text, at) VALUES (?, ?, ?, ?, ?)").run(videoId, agent, scene, said, now());
   // Denetçiler notun uygulandığına da baksın. Yalnız "beğenmedim" denince bakılacak bir şart yoktur.
-  if (isWorker(agent) && text) updateVideo(videoId, { requirements: [...v.requirements, `Değişiklik isteği: ${scene ? `Sahne ${scene}: ` : ""}${text}`] });
+  if (isWorker(agent) && text) updateVideo(videoId, { requirements: [...v.requirements, asWish(scene, text)] });
   event(videoId, `${NAMES[agent]} ${redo ? "işi yeniden yaptırdınız" : "not yazdınız"}${scene ? ` (sahne ${scene})` : ""}`, said, ready);
   if (ready) updateVideo(videoId, { status: "sirada", repaired: 0, attempts: 0, retry_at: null, error: null, hold: null });
   return ready ? "Not iletildi, video bu agent'ın işiyle yeniden üretiliyor." : isWorker(agent) ? "Not iletildi, sıradaki taslakta uygulanacak." : "Not iletildi, sonraki izlemelerde göz önünde tutulacak.";

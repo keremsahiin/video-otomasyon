@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { channel, db, video } from "@/src/core/db";
-import { OPEN, isRole, isWorker, notesOf } from "@/src/core/crew";
+import { OPEN, isRole, isWorker, notesOf, outcome } from "@/src/core/crew";
 import { type Agent, CRITICS, type Role, type Run, type Video, WORKERS } from "@/src/core/types";
 import { decidePlan, meetAgain, redoWork, resumeWork, sendNote, stopWork } from "./actions-crew";
 import { ActionForm, FullText, Since, Submit } from "./client";
@@ -84,9 +84,9 @@ export function PlanForm({ v }: { v: Video }) {
 
 export function Notes({ v }: { v: Video }) {
   const list = notesOf(v.id);
-  return list.length ? (<><h2>Notlarınız</h2><ul className="parts">{list.map((n) => (
-    <li key={n.id}><div className="grow"><b>{ROLE[n.agent]}{n.scene ? `, sahne ${n.scene}` : ""}</b><div>{n.text}</div></div><span className="small soft">{when(n.at)}</span>
-      <span className={`badge ${n.used_at ? "yayinda" : ""}`}>{n.used_at ? "Uygulandı" : "Sırada"}</span></li>))}</ul></>) : null;
+  return list.length ? (<><h2>Notlarınız</h2><ul className="parts">{list.map((n) => { const o = outcome(v, n); return (
+    <li key={n.id}><div className="grow"><b>{ROLE[n.agent]}{n.scene ? `, sahne ${n.scene}` : ""}</b><div>{n.text}</div>{o.why ? <div className="small soft">{o.why}</div> : null}</div><span className="small soft">{when(n.at)}</span>
+      <span className={`badge ${{ uygulandi: "yayinda", eksik: "hata", sirada: "", iletildi: "", belirsiz: "" }[o.state]}`}>{{ sirada: "Sırada", iletildi: "İletildi", uygulandi: "Uygulandı", eksik: "Eksik kaldı", belirsiz: "Emin olunamadı" }[o.state]}</span></li>); })}</ul></>) : null;
 }
 
 function Row({ r, v, team }: { r: Run; v: Video; team: boolean }) {

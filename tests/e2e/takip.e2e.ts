@@ -20,12 +20,12 @@ test("1. ekip sayfası kimin çalıştığını canlı gösterir; çalışan iş
   await card("Fotoğrafçı").getByText("Kes ve yeniden yaptır").click(); await card("Fotoğrafçı").getByLabel("Neyi farklı yapsın?").fill("Gece çekimi istiyorum"); await card("Fotoğrafçı").getByRole("button", { name: "Yeniden yaptır" }).click(); await toast("İş kesiliyor");
   await until("kesildi", () => runs(first).filter((r) => r.agent === "fotograf").map((r) => r.status).join() === "durduruldu,sirada" || runs(first).filter((r) => r.agent === "fotograf").length === 2, 10);
 });
-test("2. üretim sürerken yazılan not sahibine gider ve uygulanır", async () => {
+test("2. üretim sürerken yazılan not sahibine gider", async () => {
   await go(`/videolar/${first}/ekip`); await card("Kurgucu").getByText("Not yaz").click(); await card("Kurgucu").getByRole("button", { name: "Gönder" }).click(); await alert("Notunuzu yazın.");
   await card("Kurgucu").getByLabel("Kurgucu için not").fill("Geçişler çok sert olsun"); await card("Kurgucu").getByRole("button", { name: "Gönder" }).click(); await toast("sıradaki taslakta uygulanacak");
   await card("İzleyici").getByText("Not yaz").click(); await card("İzleyici").getByLabel("İzleyici için not").fill("Acemi gibi izle"); await card("İzleyici").getByRole("button", { name: "Gönder" }).click(); await toast("sonraki izlemelerde");
   const note = page.locator(".parts li", { hasText: "Geçişler çok sert olsun" }); await note.getByText("Sırada", { exact: true }).waitFor();
-  hold(null); await until("not uygulandı", () => one("SELECT used_at FROM agent_notes WHERE agent = 'kurgu'").used_at, 60); await note.getByText("Uygulandı").waitFor();
+  hold(null); await until("not iletildi", () => one("SELECT used_at FROM agent_notes WHERE agent = 'kurgu'").used_at, 60); await note.getByText("İletildi").waitFor();
   assert.ok(calls("view,proposals,risks").some((c) => c.prompt.includes("Gece çekimi istiyorum")), "kesilen iş kullanıcının sözünü görür");
   assert.ok(calls("music,effects,scenes").some((c) => c.prompt.includes("Geçişler çok sert olsun"))); assert.ok(get(first).requirements.includes("Geçişler çok sert olsun"));
 });
@@ -45,6 +45,7 @@ test("4. geçmiş taslak taslak okunur, tam metin açılır, her çağrı kayıt
   await go(`/videolar/${first}`); await page.getByRole("link", { name: /^Ekip geçmişi \(\d+ iş\)$/ }).click(); await page.waitForURL(/\/ekip$/);
   const row = (await turn("1. taslak")).locator("li", { hasText: "Araştırıyor ve metni yazıyor" }); await row.locator("summary").first().click(); await row.getByText("1. Ahtapotların tam üç kalbi var.").waitFor();
   await row.getByText("Tam metni göster").click(); await row.getByText("Web'de arıyor: ahtapot kalbi").waitFor(); await row.getByText("senaristisin").waitFor(); await (await turn("2. taslak")).locator(".mine", { hasText: "Üretimi durdurdunuz" }).waitFor();
+  await page.locator(".parts li", { hasText: "Geçişler çok sert olsun" }).getByText("Uygulandı").waitFor();
   await look("ekip-gecmis");
 });
 test("5. hazır videoda bir iş yeniden yaptırılınca yalnız o agent çalışır; eski geçmiş durur", async () => {

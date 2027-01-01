@@ -75,6 +75,12 @@ test("durdurma isteği başka bir hatayla aynı ana denk gelse de duyulur; ekip 
   const b = make(); for (const s of [-1, 1.5]) assert.throws(() => C.noteAgent(b, "ses", s, "x"), /2 sahne var/);
   D.db().exec("UPDATE channels SET team = 0"); try { assert.throws(() => C.noteAgent(b, "ses", 0, "x"), /Tam ekip kapalı/); } finally { D.db().exec("UPDATE channels SET team = 1"); }
 });
+test("notun sonucunu denetçiler söyler: iletilen not uygulanmış sayılmaz", () => {
+  const id = make(); C.noteAgent(id, "kurgu", 1, "kesme olmasın"); C.noteAgent(id, "izleyici", 0, "acemi gibi izle");
+  const state = () => C.notesOf(id).map((n) => C.outcome(D.video(id)!, n)), requirement = "Değişiklik isteği: Sahne 1: kesme olmasın", said = (r: object) => D.updateVideo(id, { review: { requirements: [{ requirement, ok: false, note: "", ...r }], defects: [] } });
+  assert.deepEqual(state().map((x) => x.state), ["sirada", "sirada"]); C.usedNotes(C.notesOf(id).map((n) => n.id)); assert.deepEqual(state().map((x) => x.state), ["iletildi", "iletildi"]);
+  said({ note: "16. saniyede kesme var" }); assert.deepEqual(state()[0], { state: "eksik", why: "16. saniyede kesme var" }); said({ state: "belirsiz" }); assert.equal(state()[0].state, "belirsiz"); said({ ok: true }); assert.deepEqual(state().map((x) => x.state), ["uygulandi", "iletildi"]);
+});
 test("plan düzeltilip onaylanır veya toplantı yinelenir", () => {
   const roles = ["fotograf", "video", "metin", "ses", "kurgu", "denetci1", "denetci2", "izleyici"], tasks = Object.fromEntries(roles.map((r) => [r, "iş"])) as any, plan = { summary: "özet", tasks, views: [] };
   const id = make("plan_bekliyor", { team: { plan, drafts: [], todo: [], from: 0, changing: false, best: null } });
