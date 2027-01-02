@@ -38,7 +38,7 @@ const crewAnswer = (keys, prompt, images, self) => {
     const said = prompt.match(/<soz>\n([\s\S]*)\n<\/soz>/)[1], n = Number(said.match(/sahne (\d+)/)?.[1] ?? 0);
     if (/KOTA/.test(said) && fs.existsSync(path.join(dir, "kota"))) return { hata: "usage limit reached" };
     if (/BOZUK/.test(said)) return { hata: "deneme hatası" };
-    return { replies: [{ by: "ses", say: `Duydum: ${said}` }], changes: /DEĞİŞSİN/.test(said) ? [{ to: "ses", scene: n, text: said }, ...(/Videonun durumu: hazır/.test(prompt) ? [] : [{ to: "izleyici", scene: 0, text: "izleyiciye" }])] : [] };
+    return { replies: [{ by: "ses", say: `Duydum: ${said}` }, ...(/Videonun durumu: hazır/.test(prompt) && /DEĞİŞSİN/.test(said) ? [{ by: "metin", say: "Metne dokunmuyorum" }] : [])], changes: /DEĞİŞSİN/.test(said) ? [{ to: "ses", scene: n, text: said }, ...(/Videonun durumu: hazır/.test(prompt) ? [] : [{ to: "izleyici", scene: 0, text: "izleyiciye" }])] : [] };
   }
   if (has("lessons")) return { lessons: [{ agent: "kurgu", text: `Ders ${(prompt.match(/^\d+\. Mert: /gm) ?? []).length + 1}`, replaces: 0, say: "Bunu aklımda tutarım" }, { agent: "kurgu", text: "ikinci ders sayılmaz", replaces: 0, say: "" }, { agent: "metin", text: "Açılış kısa olsun", replaces: 0, say: "" }] };
   if (has("view", "proposals", "risks")) return { view: "Ahtapotu anlatan kısa video", proposals: ["Deniz altı görüntüsü"], risks: [] };

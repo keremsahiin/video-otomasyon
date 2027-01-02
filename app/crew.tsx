@@ -114,7 +114,7 @@ export function History({ v, list }: { v: Video; list: Run[] }) {
 /** Bütün videoların son işleri; her satır kendi videosuna gider. */
 export function Recent({ list }: { list: Run[] }) {
   return list.length ? <div className="table"><table><tbody>{list.map((r) => { const v = video(r.video_id)!; return (
-    <tr key={r.id}><td className="soft small" style={{ whiteSpace: "nowrap" }}>{when(r.started_at ?? r.at)}</td><td><b>{fullName(r.agent)}:</b> {r.task}{r.status === "bitti" ? null : <> <span className={`badge ${r.status === "hata" ? "hata" : ""}`}>{RUN[r.status]}</span></>}<div className="small"><Link href={`/videolar/${v.id}/ekip`}>{label(v)}</Link></div></td><td className="num soft small">{r.ended_at ? span(r) : ""}</td></tr>); })}</tbody></table></div>
+    <tr key={r.id}><td className="soft small" style={{ whiteSpace: "nowrap", width: 1 }}>{when(r.started_at ?? r.at)}</td><td><b>{fullName(r.agent)}:</b> {r.task}{r.status === "bitti" ? null : <> <span className={`badge ${r.status === "hata" ? "hata" : ""}`}>{RUN[r.status]}</span></>}<div className="small"><Link href={`/videolar/${v.id}/ekip`}>{label(v)}</Link></div></td><td className="num soft small">{r.ended_at ? span(r) : ""}</td></tr>); })}</tbody></table></div>
     : <p className="soft">Henüz kayıtlı agent işi yok. Yeni bir video üretilince burada sıralanır.</p>;
 }
 export const runCount = (id: number) => (db().prepare("SELECT count(*) n FROM agent_runs WHERE video_id = ? AND agent <> 'siz'").get(id) as { n: number }).n;

@@ -35,7 +35,7 @@ export const CAN = `Düzeltmeyi yapabilecek kişiler (to):
 - fotograf: sahnenin arkasındaki fotoğraf
 - video: sahnenin arkasındaki video
 - ses: okuyan ses, sahnenin okunma hızı, duraklamalar, yanlış okunan kelimenin okunuşu (metni değiştiremez)
-- kurgu: sahneye giriş geçişi, görüntünün değişme hızı, grafiğin üç boyutlu sütun veya yatay çubuk olması, müziğin havası, ses efektlerinin açık olması
+- kurgu: sahneye giriş geçişi, görüntünün değişme hızı, grafiğin üç boyutlu sütun veya yatay çubuk olması; müziğin havası ve ses efektlerinin açık olması (ikisi de bütün videoda birdir, sahneye göre değişmez)
 Yazı tipi, yazıların yeri ve boyu, altyazı, tasarım ve renkler değiştirilemez; bunlar için yorum yazma. Video doğrudan ilk sahneyle açılır, ilk sahnede giriş geçişi yoktur.`;
 
 /** Otuzdan çok çağrının birindeki aksama bütün üretimi başa sarmasın; dolan hak ve kopan internet ise beklenir. */

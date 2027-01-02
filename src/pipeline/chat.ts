@@ -33,17 +33,20 @@ export async function chatNext(): Promise<boolean> {
 ${ROLES.map(person).join("\n")}
 ${MANNER}
 - Yalnız aşağıda yazanlara dayan: bilmediğini bilmediğini söyle, yapılmamış işi yapıldı gösterme.
+- Yalnız aşağıdaki kişilerin yapabildiği değişikliğin sözünü ver. İstenen yapılamıyorsa bunu söyle ve yapılabilecek en yakın şeyi öner.
 - ${!open ? "Ekip bu videoda artık çalışmıyor; değişiklik isteniyorsa bunun artık yapılamayacağını söyle ve changes alanını boş bırak." : ready ? "Video hazır. Değişiklik isteniyorsa ne yapılacağını söyle ve changes alanına yaz; kanal sahibi düğmeyle onaylayınca başlanacak." : "Değişiklik isteniyorsa changes alanına yaz; sıradaki taslakta uygulanacak. Cevabında bunu söyle, hemen yapıldı deme."}
 ${asked ? `- Kanal sahibi ${nameOf(asked)} adlı kişiye yazdı; cevabı o versin.\n` : ""}${CAN}`,
-      prompt: `${around(v.id)}\nVideonun durumu: ${STATE[v.status]}${v.step ? `, ${STEPS.indexOf(v.step) + 1}. adım (${v.step})` : ""}${v.review ? `\nSon denetim: ${v.review.requirements.filter((x) => !x.ok).map((x) => `${x.requirement}: ${x.note}`).concat(v.review.defects).join("; ") || "eksik yok"}` : ""}\n\nSohbetin son bölümü:\n${lastMessages(v.id, 30).filter((x) => x.id !== m.id).map(line).join("\n") || "(henüz söz yok)"}\n\nKanal sahibinin yeni sözü:\n<soz>\n${m.text}\n</soz>`,
+      prompt: `${around(v.id)}\nVideonun durumu: ${STATE[v.status]}${v.step ? `, ${STEPS.indexOf(v.step) + 1}. adım (${v.step})` : ""}${v.review ? `\nSon denetim: ${v.review.requirements.filter((x) => !x.ok).map((x) => `${x.requirement}: ${x.note}`).concat(v.review.defects).join("; ") || "eksik yok"}` : ""}${v.script?.sources.length ? `\nVideodaki bilgilerin kaynakları:\n${v.script.sources.map((x) => `- ${x.claim}: ${x.url}`).join("\n")}` : ""}\n\nSohbetin son bölümü:\n${lastMessages(v.id, 30).filter((x) => x.id !== m.id).map(line).join("\n") || "(henüz söz yok)"}\n\nKanal sahibinin yeni sözü:\n<soz>\n${m.text}\n</soz>`,
     });
     // Yanıt gelene kadar video onaylanmış veya üretime dönmüş olabilir.
     const now = video(v.id)!, scenes = now.script?.scenes.length ?? 0;
     const changes = (OPEN.includes(now.status) ? r.changes : []).filter((c) => c.text.trim()).map((c) => ({ to: c.to as Role, text: c.text.trim(), scene: c.scene > 0 && c.scene <= scenes ? c.scene : 0 }));
     const wait = now.status === "onay_bekliyor", proposed = wait ? changes.filter((c) => isWorker(c.to)) : [];
-    const said = r.replies.filter((x) => x.say.trim()), last = said.length - 1;
+    const said = r.replies.filter((x) => x.say.trim());
     if (asked && said.length && !said.some((x) => x.by === asked)) said[0].by = asked;
-    said.forEach((x, i) => post(v.id, { by_agent: x.by, to_agent: "siz", kind: "cevap", text: x.say, reply_to: m.id, ...(i === last ? { changes: proposed } : {}) }));
+    // Öneri ve düğmesi, işi yapacak kişinin sözünün altında durur.
+    const owner = Math.max(0, said.findIndex((x) => proposed.some((c) => c.to === x.by)));
+    said.forEach((x, i) => post(v.id, { by_agent: x.by, to_agent: "siz", kind: "cevap", text: x.say, reply_to: m.id, ...(i === owner ? { changes: proposed } : {}) }));
     if (!wait) for (const c of changes) try { noteAgent(v.id, c.to, c.scene, c.text); } catch (e) { if (!(e instanceof UserError)) throw e; post(v.id, { by_agent: c.to, to_agent: "siz", kind: "cevap", text: `Bunu işe ekleyemedim: ${e.message}`, reply_to: m.id }); }
     answered(m.id);
   } catch (e) { unansweredBecause(m, (e as Error).message, e instanceof TemporaryError); }

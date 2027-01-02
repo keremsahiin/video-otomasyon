@@ -42,3 +42,9 @@ Bütün kod farkı baştan okundu, başarısız testlerin nedeni arandı.
 | 5 | Orta | Ekibin sekiz Claude yeri doluyken kullanıcının yeni isteği okunmuyor, panelde planlanmayı bekliyordu | `plan.ts`, `claude.ts` | Düzelt | İstek okuma, sohbet cevapları gibi ayrı kapıdan geçer |
 | 6 | Düşük | Test: taklit görüntü seçimi bir anda bittiği için "ses okunurken görüntü aranır" karşılaştırması ses sıradayken tutmuyordu | `birlikte.e2e.ts` | Düzelt | Karşılaştırma sesin sıraya girdiği andan yapılır |
 | 7 | Düşük | Test: yüklü bilgisayarda 15 dakikalık bekleme yetmiyordu | `ekip.ts` | Düzelt | Üst sınır 30 dakika |
+| 8 | Orta | Sohbette kurgucu yapılamayacak bir şeyin sözünü verdi: "son sahnenin müziğini sakinleştiririm, ötekilere dokunmam"; oysa videoda tek müzik çalar | `team.ts`, `chat.ts` | Düzelt | Müziğin ve efektin bütün videoda bir olduğu yazıldı, yalnız yapılabilenin sözü verilir. Aynı soruyla gerçek Claude'da doğrulandı |
+| 9 | Orta | "Kaç kaynak kullandınız" sorusuna ekip "bilmiyorum" dedi; kaynak listesi kayıtlıydı ama ona verilmiyordu | `chat.ts` | Düzelt | Kaynaklar sohbete verilir. Aynı soruda altı kaynak adıyla sayıldı |
+| 10 | Düşük | Hazır videodaki değişiklik önerisi, işi yapacak kişinin değil son konuşanın sözünün altında duruyordu | `chat.ts` | Düzelt | Öneri, işi yapacak kişinin sözünün altında durur |
+| 11 | Düşük | Telefonda "Son işler" listesinin tarih sütunu fazla yer kaplıyor, işin yazısı dar kalıyordu | `crew.tsx` | Düzelt | Tarih sütunu içeriği kadar yer tutar |
+
+8 ve 9, deneme verisinin kopyasında gerçek Claude ile çıktı. Aynı denemede onaylanan videodan üç ders çıktı (ses, metin, fotoğraf); üçü de başka konulara uygulanabilir.
