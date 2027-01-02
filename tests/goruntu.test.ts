@@ -8,7 +8,7 @@ import test from "node:test";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "otomasyon-goruntu-birim-"));
 process.env.OTOMASYON_KOK = tmp; process.env.OTOMASYON_VERI = path.join(tmp, "data"); process.env.OTOMASYON_GIZLI = path.join(tmp, ".env");
-const { FPS, MAX_PACE, paceFor, schedule, shotCount, splitShots } = await import("../src/core/timing");
+const { FPS, MAX_PACE, drift, paceFor, schedule, shotCount, splitShots } = await import("../src/core/timing");
 const { footFor, shrink, textHeight } = await import("../src/core/wrap");
 const { countUp, numberWords } = await import("../src/core/count");
 const { arrange } = await import("../src/pipeline/footage");
@@ -131,4 +131,12 @@ test("arşiv yazı tipinde ş, s ile ayrı çengelden kurulmaz", () => {
   const css = fs.readFileSync(path.join(import.meta.dirname, "../remotion/fraunces.css"), "utf8");
   assert.doesNotMatch(css, /U\+0?3\d\d\b/, "birleşen işaretler yazı tipine verilmez");
   for (const f of ["remotion/Short.tsx", "app/globals.css"]) assert.doesNotMatch(fs.readFileSync(path.join(import.meta.dirname, "..", f), "utf8"), /fraunces\/index\.css/);
+});
+test("fotoğraf yana kayarken kenarda boşluk açılmaz; odak ortadaysa kayma kısalmaz", () => {
+  const zooms = [(q: number) => 1.04 + q * 0.12, (q: number) => 1.16 - q * 0.12, (q: number) => 1.5 - q * 0.1];
+  for (const zoom of zooms) for (const way of [1, -1] as const) for (let o = 0; o <= 1; o += 0.05) for (let p = 0; p <= 1; p += 0.02) {
+    const x = drift(p, way, zoom, o), z = zoom(p), left = o * 1080 * (1 - z) + z * x, right = o * 1080 + z * (1080 + x - o * 1080);
+    assert.ok(left <= 1e-6 && right >= 1080 - 1e-6, `odak ${o}, an ${p}, yön ${way}: ${left} ${right}`);
+  }
+  assert.deepEqual([drift(0, 1, zooms[2], 0.5), drift(1, 1, zooms[2], 0.5)], [-23, 23]);
 });

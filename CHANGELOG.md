@@ -9,6 +9,8 @@ Numara `ana.özellik.düzeltme` biçimindedir. Her geliştirme tamamlanınca art
 - **Fikir alışverişi:** Agent'lar toplantıda birbirine yanıt verir, iş ortasında arkadaşına soru sorar, katılmadığı yoruma itiraz eder. Yorumu yazan vazgeçer, ısrar eder veya orta yol bulur.
 - **Ekip sohbeti:** Her agent'ın adı ve huyu var; konuşmaları videonun ekip sayfasında mesajlaşma grubu gibi akar. Siz de yazarsınız, ilgili agent cevap verir. Hazır videoda değişiklik ancak siz düğmeye basınca başlar.
 - **Deneyim:** Onayladığınız veya reddettiğiniz her videodan sonra ekip kısa dersler çıkarır ve sonraki videolarda hatırlar. Dersler Ekip sayfasında okunur ve silinir.
+- **Süre:** Sakin bir bilgisayarda 20 saniyelik iki video birlikte 9,8 dakikada bitti. Önceki sürümde tek video 14,2 dakika sürmüştü.
+- **Düzeltme:** Fotoğraf yana kayarken ekranın kenarında siyah şerit açılmıyor.
 
 Ayrıntı: [009](docs/gelistirmeler/009-es-zamanli-ekip/).
 

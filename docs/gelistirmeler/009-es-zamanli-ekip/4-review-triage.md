@@ -60,3 +60,27 @@ Bütün kod farkı baştan okundu, başarısız testlerin nedeni arandı.
 
 ### Bulgular
 Yok. Sıfır bulguyla bitti.
+
+## Sakin bilgisayarda ikinci gerçek deneme
+2 Ocak 2027, 18.38. Son kodla, ayrı Docker projesinde iki yeni video birlikte üretildi (zürafaların uykusu, Satürn'ün yoğunluğu). Başka ağır iş koşmuyordu; yalnız ilk dakikada öteki oturumun bir testi kapanıyordu.
+
+| Ölçü | 008 (tek video) | 009 (iki video birlikte) |
+|---|---|---|
+| Süre | 14,2 dk | 9,8 dk ve 9,0 dk; ikisi birden 9,8 dk |
+| Claude çağrısı | 48 | 69 ve 68 |
+| Sırada bekleme (seslendirme ve kurgu) | yok | 41 ve 39 sn |
+| En yüksek bellek | 3,6 GB | 3,8 GB |
+| Video süresi | 20,0 sn | 20,0 ve 20,0 sn |
+| Karşılanmayan şart | | 0 |
+
+- İş ortasında soru bu kez kendiliğinden soruldu: metin yazarı ve fotoğrafçı kurgucuya danıştı. Kurgucu görmediği kareyi görmediğini söyledi, uydurmadı.
+- Toplantıda 27 itiraz ve 7 yanıt çıktı.
+
+## Tur 4
+İkinci denemede denetçinin bulduğu kusur incelendi.
+
+| No | Önem | Bulgu | Yer | Triage kararı | Sonuç |
+|---|---|---|---|---|---|
+| 12 | Yüksek | Odağı kenara yakın fotoğraf yana kayarken ekranın kenarında siyah şerit açılıyordu (20 pikselden geniş). v1.0.0'dan beri var, yeni özellikten kaynaklanmıyor | `Short.tsx`, `timing.ts` | Düzelt | Kayma, büyütmenin açtığı payı aşmaz. Aynı fotoğraf eski ve yeni kodla kurgulandı: karanlık kenarlı kare 29'dan 0'a indi. Birim testi eklendi |
+
+Son kodla bütün testler 5. aşamada baştan koşuldu.

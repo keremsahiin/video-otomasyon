@@ -6,7 +6,7 @@ import {
   AbsoluteFill, Audio, Easing, Img, OffthreadVideo, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig,
 } from "remotion";
 import { countUp, numberWords } from "../src/core/count";
-import { FPS, chartOf } from "../src/core/timing";
+import { FPS, chartOf, drift } from "../src/core/timing";
 import { SOURCE, footFor, shrink, textHeight } from "../src/core/wrap";
 import type { Clip, Palette, Theme, TimedScene } from "../src/core/types";
 import { Living } from "./Living";
@@ -362,8 +362,8 @@ const ClipView: React.FC<{ c: Clip; n: number; frames: number; framed: boolean; 
   const lift = dim && (c.light ?? 0.3) < 0.3 ? ` brightness(${1 + (0.3 - c.light!) * 1.2})` : "";
   const f = useCurrentFrame(), look = useLook(), tone = `${toneOf(look) ?? ""}${lift}`.trim() || undefined, card = usePop(2, 18), p = f / frames;
   const near = c.close && !framed;
-  const zoom = near ? 1.5 - p * 0.1 : c.kind === "video" ? 1 + p * 0.05 : n % 2 ? 1.16 - p * 0.12 : 1.04 + p * 0.12, pan = c.kind === "image" ? (n % 4 < 2 ? 1 : -1) * (p - 0.5) * 46 : 0;
-  const at = `${c.focus[0]}% ${c.focus[1]}%`, origin = near ? (n % 2 ? "24% 38%" : "76% 44%") : at;
+  const zoomAt = (q: number) => (near ? 1.5 - q * 0.1 : c.kind === "video" ? 1 + q * 0.05 : n % 2 ? 1.16 - q * 0.12 : 1.04 + q * 0.12), zoom = zoomAt(p);
+  const at = `${c.focus[0]}% ${c.focus[1]}%`, origin = near ? (n % 2 ? "24% 38%" : "76% 44%") : at, pan = c.kind === "image" ? drift(p, n % 4 < 2 ? 1 : -1, zoomAt, parseFloat(origin) / 100) : 0;
   const fill: React.CSSProperties = { width: "100%", height: "100%", objectFit: "cover", objectPosition: at, transform: `scale(${zoom}) translateX(${pan}px)`, transformOrigin: origin, filter: tone };
   return (
     <AbsoluteFill style={{ opacity: c.from ? interpolate(f, [0, CUT], [0, 1], clamp) : 1, overflow: "hidden", background: look.dark }}>

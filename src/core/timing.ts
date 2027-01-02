@@ -49,3 +49,10 @@ export const shotCount = (n: number, pace: Pace = "normal") => Math.min(pace ===
 export function splitShots(n: number, count: number): { from: number; frames: number }[] {
   return Array.from({ length: count }, (_, i) => { const a = Math.round((n * i) / count), b = Math.round((n * (i + 1)) / count); return { from: a, frames: b - a }; });
 }
+
+/** Fotoğrafın yana kayması (piksel). Kayma, o andaki büyütmenin odağın iki yanında açtığı payı aşmaz; aşarsa kenarda zemin görünür.
+ *  İki uç sığıyorsa arası da sığar: büyütme düz değişirken pay, iki ucu birleştiren çizginin altına inmez. */
+export function drift(p: number, way: 1 | -1, zoom: (p: number) => number, origin: number, width = 1080): number {
+  const end = (q: number) => { const room = width * (1 - 1 / zoom(q)); return Math.min(origin * room, Math.max((origin - 1) * room, way * (q - 0.5) * 46)); };
+  return end(0) + (end(1) - end(0)) * p;
+}
