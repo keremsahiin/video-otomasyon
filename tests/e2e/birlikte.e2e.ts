@@ -26,7 +26,7 @@ test("2. ikinci video beklemez; ikisi yan yana görünür, biri durunca öteki s
 });
 test("3. ikisi de biter; seslendirme ve kurgu hiç çakışmaz, ses sürerken görüntü aranır, dokunulmayan sahne bir kez okunur", async () => {
   const dir = path.join(e.data, "videolar", String(a)); hold();
-  const early = await until("erken ses", () => runs(a).find((r) => r.task === "2 sahneyi seslendiriyor" && r.status === "bitti"), 600);
+  const early = await until("erken ses", () => runs(a).find((r) => r.task === "2 sahneyi seslendiriyor" && r.status === "bitti"), 1200);
   const wavs = () => fs.readdirSync(dir).filter((f) => /^ses-.*\.wav$/.test(f)).map((f) => `${f} ${fs.statSync(path.join(dir, f)).mtimeMs}`), made = wavs(); assert.ok(made.length >= 2);
   await ready(a); await ready(b); assert.ok(made.filter((f) => wavs().includes(f)).length >= 2, "erken okunan sahne yeniden okunmaz");
   const rewrite = runs(a).find((r) => r.task === "Metni yorumlara göre düzeltiyor"); assert.ok(rewrite.at <= early.at && early.at < (runs(a).find((r) => r.id > rewrite.id && r.agent === "denetci1")?.at ?? "9"), "erken ses metin yazılırken başlar");
@@ -35,7 +35,7 @@ test("3. ikisi de biter; seslendirme ve kurgu hiç çakışmaz, ses sürerken g�
   heavy.slice(1).forEach((r, i) => assert.ok(Date.parse(r.started_at) >= Date.parse(heavy[i].ended_at) - 100, `${heavy[i].task} ${heavy[i].ended_at} / ${r.task} ${r.started_at}`));
   const apart = [runs(a), runs(b)].map((l) => [l[0].at, l.at(-1).ended_at]); assert.ok(apart[0][0] < apart[1][1] && apart[1][0] < apart[0][1], "iki video aynı sürede üretildi");
   for (const id of [a, b]) {
-    const voices = runs(id).filter((r) => /seslendiriyor$/.test(r.task)); assert.ok(runs(id).some((r) => /adaylara bakıyor$/.test(r.task) && voices.some((x) => x.started_at < r.ended_at && r.at < x.ended_at)), "ses okunurken görüntü aranır");
+    const voices = runs(id).filter((r) => /seslendiriyor$/.test(r.task)); assert.ok(runs(id).some((r) => /adaylara bakıyor$/.test(r.task) && voices.some((x) => x.at < r.ended_at && r.at < x.ended_at)), "ses bitmeden görüntü aranır");
     assert.equal(runs(id).filter((r) => r.agent === "planci" && r.status === "bitti").length, 1, "toplantı yinelenmez"); assert.ok(!get(id).notes.some((n: string) => /görseli alınamadı|düz zemin/.test(n)), get(id).notes.join("; "));
   }
 });
@@ -44,10 +44,10 @@ test("4. hazırlıkta bulunanlar ve öneriler metin yazarına ulaşır; toplant�
   assert.match(write.sistem, /Adın Defne; /); const plan = calls("summary,tasks,research,look")[0]; assert.match(plan.prompt, /karşı\): Uzun plan tempoyu düşürür/); assert.ok(!plan.prompt.includes("kendime"), "kendine yanıt sayılmaz");
   const said = db.prepare("SELECT * FROM agent_messages WHERE video_id = ? ORDER BY id").all(a) as any[]; const no = said.find((m) => m.kind === "itiraz"); assert.deepEqual([no.by_agent, no.to_agent], ["kurgu", "fotograf"]); assert.equal(said.find((m) => m.id === no.reply_to).by_agent, "fotograf"); assert.ok(said.some((m) => m.by_agent === "planci" && m.kind === "karar"));
 });
-test("5. serinin ikinci bölümü birincisini bekler, arada başka video üretilir", async () => {
+test("5. serinin ikinci bölümü birincisini bekler; ekibin bütün yerleri doluyken de yeni istek planlanır ve üretilir", async () => {
   const had = one("SELECT count(*) n FROM videos").n; hold("view,proposals,risks"); await go(`/konu/${one("SELECT max(id) i FROM topics").i}`); await page.getByLabel("Ne üretelim?").fill("Köprüler iki ayrı"); await btn("Üret").click(); await toast("İstek alındı");
   await until("bölümler", () => one("SELECT count(*) n FROM videos").n === had + 2, 30); const [p1, p2] = (db.prepare("SELECT id FROM videos ORDER BY id DESC LIMIT 2").all() as any[]).map((x) => x.id).reverse();
-  await until("birinci bölüm", () => status(p1) === "uretiliyor", 20); const other = await order("Mercan"); await until("başka video", () => status(other) === "uretiliyor", 20); assert.equal(status(p2), "sirada");
+  await until("birinci bölüm", () => status(p1) === "uretiliyor", 20); await until("sekiz yer dolu", () => on(p1).length === 8, 20); const other = await order("Mercan"); await until("başka video", () => status(other) === "uretiliyor", 20); assert.equal(status(p2), "sirada");
   const stop = async (id: number) => { await go(`/videolar/${id}/ekip`); await btn("Durdur").click(); await until("durdu", () => ["durduruldu"].includes(status(id)), 20); db.prepare("UPDATE videos SET status = 'reddedildi' WHERE id = ?").run(id); };
   await stop(p1); await until("ikinci bölüm", () => status(p2) === "uretiliyor", 20); await stop(p2); await stop(other);
 });

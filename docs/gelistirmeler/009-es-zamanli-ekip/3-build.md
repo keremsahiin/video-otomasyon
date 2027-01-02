@@ -1,13 +1,13 @@
 # 009 Eş zamanlı ekip: Build
 
-Durum: sürüyor
+Durum: bitti
 
 ## Yapılanlar
 | Plan maddesi | Sonuç | Dosyalar |
 |---|---|---|
 | 1. İki video birlikte | İşçide iki üretim şeridi; aynı serinin bölümleri ve konu seçimi sıraya girer | `src/worker/index.ts`, `src/core/db.ts`, `produce.ts` |
 | 2. Ağır işler sırayla | Seslendirme ile kurgu tek kapıdan, Codex çizimleri kendi kapısından geçer; bekleyen iş panelde görünür | `src/core/gate.ts`, `trace.ts`, `codex.ts` |
-| 3. 8 Claude oturumu | İş kapısı 8, arkadaşına cevap verenlerin kapısı 4 | `src/providers/claude.ts` |
+| 3. 8 Claude oturumu | İş kapısı 8, birinin beklediği kısa cevapların (arkadaşa cevap, sohbet, yeni isteğin planı) kapısı 4 | `src/providers/claude.ts` |
 | 4. Paylaşılan hazırlık | Yedi iş birlikte yürür, sonucu `team.prep` içinde saklanır ve metin yazarına gider | `team.ts`, `script.ts`, `photos.ts` |
 | 5. Ses ve görüntü birlikte | Görseller metinden hesaplanan süreyle hazırlanır, ses bitince yerleştirilir | `produce.ts`, `footage.ts` |
 | 6. Erken başlama | Metin düzeltilirken yorum almayan sahneler okunur, görüntüleri aranır | `produce.ts`, `team.ts` |

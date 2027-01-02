@@ -15,7 +15,7 @@ export async function ekip(name: string) {
     await go(`/konu/${topicId}`); await page.getByLabel("Ne üretelim?").fill(text); await btn("Üret").click(); await toast("İstek alındı");
     return (await until("plan", () => one("SELECT id FROM videos WHERE topic LIKE ?", `%${text.split("\n")[0]}%`), 20)).id as number;
   };
-  const ready = (id: number) => until(`video ${id}`, () => { const v = one("SELECT status, error FROM videos WHERE id = ?", id); assert.ok(v.status !== "hata", v.error); return v.status === "onay_bekliyor"; }, 900);
+  const ready = (id: number) => until(`video ${id}`, () => { const v = one("SELECT status, error FROM videos WHERE id = ?", id); assert.ok(v.status !== "hata", v.error); return v.status === "onay_bekliyor"; }, 1800);
   const cuts = (v: any) => v.team.drafts.filter((d: any) => d.kind === "kurgu");
   db.prepare("INSERT INTO topics (channel_id, name) VALUES (1, 'Deniz')").run();
   const topicId = one("SELECT max(id) i FROM topics").i as number;

@@ -30,4 +30,15 @@ Ayrı Docker projesinde, gerçek verinin kopyasıyla, gerçek Claude, Codex ve P
 - Hata veren veya kesilen iş olmadı.
 - Toplantıda 24 itiraz ve 8 yanıt çıktı, planı değiştirdi: ahtapot videosunun açılışı ve sahne sayısı, Venüs videosunda "gün" tanımı ve atmosfer sahnesinin görüntüsü.
 - Kullanıcı gibi sohbete yazıldı: soruya iki kişi gerekçeli cevap verdi, değişiklik isteği seslendirme yönetmeninin işine eklendi.
-- İş ortasında kimse arkadaşına soru sormadı, yorumlara itiraz çıkmadı. İki yol da yalnız taklit Claude ile denendi.
+- İş ortasında kimse arkadaşına soru sormadı, yorumlara itiraz çıkmadı. İki yol bu yüzden deneme verisinin kopyasında, gerçek Claude ile ayrıca sınandı (21 saniye): Ozan işinin ortasında Mert'e açılış geçişini sordu ve cevaba göre okuma hızını 0,95'ten 0,92'ye indirdi; bilerek kötü yazılan iki yoruma Mert ve Defne itiraz etti, yorumu yazanlar gerekçesiyle vazgeçti ve yorumlar uygulanmadı.
+
+## Tur 2
+Bütün kod farkı baştan okundu, başarısız testlerin nedeni arandı.
+
+### Bulgular
+
+| No | Önem | Bulgu | Yer | Triage kararı | Sonuç |
+|---|---|---|---|---|---|
+| 5 | Orta | Ekibin sekiz Claude yeri doluyken kullanıcının yeni isteği okunmuyor, panelde planlanmayı bekliyordu | `plan.ts`, `claude.ts` | Düzelt | İstek okuma, sohbet cevapları gibi ayrı kapıdan geçer |
+| 6 | Düşük | Test: taklit görüntü seçimi bir anda bittiği için "ses okunurken görüntü aranır" karşılaştırması ses sıradayken tutmuyordu | `birlikte.e2e.ts` | Düzelt | Karşılaştırma sesin sıraya girdiği andan yapılır |
+| 7 | Düşük | Test: yüklü bilgisayarda 15 dakikalık bekleme yetmiyordu | `ekip.ts` | Düzelt | Üst sınır 30 dakika |

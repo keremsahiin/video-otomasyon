@@ -26,9 +26,9 @@ export interface Consult { /** Sorulabilecek kişiler ve neyi bildikleri */ who:
 export const MAX_QUESTIONS = 2;
 /** Aynı anda en çok bu kadar Claude oturumu açılır; her biri ayrı süreçtir ve bellek tutar. */
 export const AT_ONCE = 8;
-/** Arkadaşına cevap verenlerin yeri ayrıdır: soran, yerini bırakmadan bekler; aynı sıraya girseler bütün yerler soranlarla dolunca kimse ilerleyemezdi. */
+/** Birinin beklediği kısa cevapların yeri ayrıdır. Soran agent yerini bırakmadan bekler; aynı sıraya girseler bütün yerler soranlarla dolunca kimse ilerleyemezdi. Kullanıcının yeni isteği ve sohbete yazdığı da ekibin işini beklemez. */
 const WORK = new Gate(AT_ONCE), ANSWERS = new Gate(4);
-interface Ask<T> extends Omit<Job<T>, "claude" | "wait"> { schema: z.ZodType<T>; system: string; prompt: string | Part[]; web?: boolean; effort?: "low" | "medium" | "high"; consult?: Consult; /** Bekleyen bir arkadaşa cevap */ reply?: boolean }
+interface Ask<T> extends Omit<Job<T>, "claude" | "wait"> { schema: z.ZodType<T>; system: string; prompt: string | Part[]; web?: boolean; effort?: "low" | "medium" | "high"; consult?: Consult; /** Bekleyen bir arkadaşa veya kullanıcıya cevap */ reply?: boolean }
 export async function askClaude<T>(o: Ask<T>): Promise<T> {
   return work({ ...o, claude: true }, (w) => (o.reply ? ANSWERS : WORK).run(() => { checkpoint(); w.start(); return session(o, w); }, w.signal));
 }
