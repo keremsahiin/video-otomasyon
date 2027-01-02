@@ -1,6 +1,6 @@
 # 009 Eş zamanlı ekip: QA + verify + complete
 
-Durum: sürüyor
+Durum: tamamlandı
 
 ## QA
 | Ekran | Öğe (buton, yazı, pencere, hata mesajı) | Beklenen | Sonuç |
@@ -16,12 +16,28 @@ Durum: sürüyor
 | Videonun ekip sayfası | "Ekibe yazın", "Kime", "Gönder" | İlgili kişi cevap verir; boş söz, kapalı ekip, bilinmeyen agent ve silinmiş video nedeniyle reddedilir | Geçti (`sohbet` 2, `qa-ekip` 4) |
 | Videonun ekip sayfası | Cevap durumu | "Ekip cevap yazıyor", "Cevap gecikiyor", "Cevap alınamadı" | Geçti (`sohbet` 2, 5) |
 | Videonun ekip sayfası | "Uygula ve yeniden üret", "Uygula", "Uygulandı" | Basılmadan üretim başlamaz; ikinci kez, geçersiz veya bitmiş videoda nedeni yazar | Geçti (`sohbet` 4, `qa-ekip` 4) |
-| Videonun ekip sayfası | "Bunu işe ekleyemedim" | Değişiklik işe eklenemezse nedeni sohbete yazılır | `sohbet` 6 |
+| Videonun ekip sayfası | "Bunu işe ekleyemedim" | Değişiklik işe eklenemezse nedeni sohbete yazılır | Geçti (`sohbet` 6) |
 | Videonun ekip sayfası | Biten video | Ekip konuşur, iş almaz; düğme çıkmaz | Geçti (`sohbet` 7) |
 | Onay | "Ekip çalışması" | Yorumlarda adlar; itirazın sonucu ve son söz yorumun yanında | Geçti (`sohbet` 3, `qa-ekip` 5) |
 | Hepsi | Açık ve koyu tema, 1280 ve 390 piksel | Taşma, etiketsiz alan, soluk yazı yok | Geçti (`birlikte` 2, `sohbet` 2, 4, 6, `qa-ekip` 3) |
 
+| Video | Yana kayan fotoğraf | Ekranın kenarında boşluk açılmaz | Geçti (`goruntu` birim testi, eski ve yeni kodla aynı fotoğrafın kurgusu) |
+
 ## Verify
-E2e ve QA testlerinin son koşusu.
+Ürün kodu `1c72e41` kaydında dondurulduktan sonra koşuldu (2 Ocak 2027).
+
+| Komut | Sonuç |
+|---|---|
+| `pnpm tipler` | Hatasız |
+| `pnpm test` | 107/107 |
+| Tarayıcı testleri (16 dosya, üç koldan) | 107/107, atlanan yok |
+| Docker testi (ayrı imaj etiketiyle) | 6/6 |
+| Gerçek deneme | İki video birlikte 9,8 dakikada bitti, karşılanmayan şart yok |
+
+## Yapılmayan testler
+- Gerçek denemenin iki videosu siyah şerit düzeltmesinden önce üretildi. Düzeltme, aynı fotoğrafın ayrıca kurgulanmasıyla sınandı; yeni bir gerçek video üretilmedi.
+- Yorumlara itiraz gerçek üretimde kendiliğinden çıkmadı. Gerçek Claude ile, bilerek kötü yazılmış iki yorumla denendi; "ısrar" ve "orta yol" sonuçları yalnız taklit Claude ile sınandı.
+- Claude hakkının iki video birlikte üretilirken dolması yalnız taklitle denendi.
+
 ## Complete
-Tamamlanma tarihi ve backloga kalanlar.
+v1.6.0, 2 Ocak 2027. Backloga kalan: Mac'te Docker'sız kurgunun Remotion tarayıcısıyla hata vermesi.

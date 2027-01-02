@@ -26,3 +26,4 @@ Sonraya bırakılan işler. Yapılınca işaretlenir.
 - [ ] **Tarih çizgisini aşan harita (007 denemesinde görüldü):** Samoa ile Sidney gibi 180. boylamın iki yanındaki yerler haritanın iki ucuna düşüyor. Harita Pasifik'i ortalayarak çizilmeli.
 - [ ] **Kalıcı agent talimatı:** Bir agent'ın her videoda uyacağı kural (ör. kurgucuya "geçişler hep sert olsun"). Kullanıcı 008'de seçmedi.
 - [ ] **Kesmesiz sahne (008 denemesinde görüldü):** Kurgucuya "bu sahnede kesme olmasın" denince yapamıyor; en yavaş hız 4 saniyede bir görüntü değiştiriyor. Tek görüntülü sahne seçeneği eklenmeli. Şimdilik not "Eksik kaldı" diye nedeniyle görünür.
+- [ ] **Docker'sız kurgu (009'da görüldü):** 2 Ocak 2027'de Mac'te `pnpm basla` ile açılan sistemde Remotion'un kendi tarayıcısı ayrı GPU süreciyle kare üretmedi, kurgu hata verdi. Docker etkilenmiyor. Nedeni bulunup kalıcı çözülmeli.
