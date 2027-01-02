@@ -41,3 +41,5 @@ Durum: tamamlandı
 
 ## Complete
 v1.6.0, 2 Ocak 2027. Backloga kalan: Mac'te Docker'sız kurgunun Remotion tarayıcısıyla hata vermesi.
+
+**Canlı geçiş (2 Ocak 2027, kullanıcı onayladı):** İşçi durduruldu, veritabanı `data/yedek/surum-1.5.0-oncesi-1.6.0.db` olarak yedeklendi, iki servis 6 saniyede sağlıklı açıldı. 7 video, 5 seri, 2 konu ve 63 agent işi eksiksiz; bütünlük denetimi temiz. Sayfalar, video dosyası, Mac yardımcısı ve Claude yanıt verdi. Eski imaj `video-otomasyon:1.5.0` etiketiyle duruyor. Ana klasörde başka bir geliştirmenin dalı açık olduğu için imaj yayınlanan koddan derlendi.
