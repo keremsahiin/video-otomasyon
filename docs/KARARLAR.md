@@ -45,3 +45,8 @@
 | 1 Ocak 2027 | Docker | Sistem `video-otomasyon` projesinde iki servisle çalışır (`panel`, `isci`, tek imaj). Terminal penceresi açık durmaz. Panel yalnız bu bilgisayardan açılır |
 | 1 Ocak 2027 | Veritabanı yeri | Docker diski; Mac klasöründe iki konteyner birlikte yazınca SQLite hata veriyor. Anahtarlar `data/gizli/.env` |
 | 1 Ocak 2027 | Mac yardımcısı | Bildirim, uyanık tutma ve oturum açılınca başlatma penceresiz bir betikte |
+| 2 Ocak 2027 | Eş zamanlı ekip | Birbirini beklemeyen işler ve iki video birlikte yürür, anahtarı yok. Seslendirme ve kurgu teker teker; aynı serinin bölümleri sırayla |
+| 2 Ocak 2027 | Fikir alışverişi | Toplantıda yanıt, iş ortasında en çok 2 soru, yoruma itiraz. Son sözü yorumu yazan söyler; kullanıcının notuna ve şartına itiraz edilmez |
+| 2 Ocak 2027 | Kişilik | Agent'ların adı ve üslubu yalnız ekip içinde görünür, videonun metnine geçmez |
+| 2 Ocak 2027 | Ekip sohbeti | Kullanıcı da yazar. Hazır videoda sohbetten çıkan değişiklik ancak düğmeyle başlar |
+| 2 Ocak 2027 | Deneyim | Dersleri ekip yazar, kullanıcı siler; kanal başına agent'ta en çok 10. İstek her dersten önce gelir |

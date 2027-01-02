@@ -29,8 +29,8 @@ Docker'ın yapamadığı üç işi penceresiz bir Mac yardımcısı yapar: bildi
 |---|---|
 | Ana sayfa | Yeni istek, üretimin hangi adımda olduğu, konu özetleri, günlük üretim ve otomatik paylaşım anahtarları, izlenme grafiği |
 | Onay | Solda bekleyenler, sağda video. İsteğinizdeki şartların listesi, ekibin taslakları ve yorumları, metin düzenleme, onaylama, reddetme, "şunu değiştir" |
-| Ekip | Hangi agent ne yapıyor, son işler. Videoyu durdurma, agent'a not yazma, işi kesip yeniden yaptırma |
-| Videonun ekip sayfası | Yalnız o videonun agent geçmişi: taslak taslak kim ne yaptı, kaç saniye sürdü, agent'a giden ve ondan gelen tam metin |
+| Ekip | Süren videolarda hangi agent ne yapıyor, son sözleri, ekibin çıkardığı dersler, son işler. Videoyu durdurma, agent'a not yazma, işi kesip yeniden yaptırma |
+| Videonun ekip sayfası | Ekip sohbeti ve sizin yazdıklarınız; yalnız o videonun agent geçmişi: taslak taslak kim ne yaptı, kaç saniye sürdü, agent'a giden ve ondan gelen tam metin |
 | Konu | Konunun serileri, bölümleri ve ayarları |
 | Seri | İstek, şartlar, bölümler, devam bölümü üretme, sıradaki bölümü çıkarma |
 | Tüm videolar | Arama; konu, durum ve etiket süzgeci |
@@ -43,14 +43,18 @@ Docker'ın yapamadığı üç işi penceresiz bir Mac yardımcısı yapar: bildi
 
 ## İşleyiş
 
-istek → bölümlere ayırma → ekip toplantısı → araştırma ve senaryo → doğruluk kontrolü → kağıt üstü inceleme → ses ve zaman planı → gerçek görüntü, harita ve çizimler → müzik, efekt ve kurgu → son izleme ve düzeltme turları → onay → paylaşım → istatistik
+istek → bölümlere ayırma → ekip toplantısı → araştırma, arşiv keşfi ve ses seçimi (birlikte) → senaryo → doğruluk kontrolü → kağıt üstü inceleme → ses ile görüntüler (birlikte) → müzik, efekt ve kurgu → son izleme ve düzeltme turları → onay → paylaşım → istatistik
 
 - Bir istek birden çok video istiyorsa bölümlere ayrılır ve hepsi aynı seride durur. Devam bölümü öncekileri bilir, tekrar etmez.
 - Günlük üretim, bu ayarı açık olan konular arasında sırayla döner.
 - Her sahnenin arkasında gerçek video veya fotoğraf akar ve 2-3 saniyede bir değişir. Sıra: Pexels, Pixabay, Wikimedia, Openverse; hiçbiri uymazsa Codex çizer. Kullanılan görüntülerin sahipleri açıklamaya yazılır.
 - İstekteki süre, sahne saniyeleri ve renkler aynen uygulanır. Yapılamayacak istekler (telifli maç görüntüsü gibi) üretim bitmeden nedeniyle gösterilir.
 - Müzik ve ses efektleri bu bilgisayarda üretilir, telif doğurmaz. `data/muzik` klasörüne dosya koyarsanız onlar çalar.
-- Her videoda sekiz agent çalışır: fotoğrafçı, videocu, metin yazarı, seslendirme yönetmeni, kurgucu, iki denetçi ve bir izleyici. Önce isteğinizi birlikte okur, ortak plan yaparlar.
+- Her videoda sekiz agent çalışır: fotoğrafçı, videocu, metin yazarı, seslendirme yönetmeni, kurgucu, iki denetçi ve bir izleyici. Önce isteğinizi birlikte okur, birbirlerine yanıt verir, ortak plan yaparlar. Sonra birbirini beklemeyen bütün işler aynı anda yürür.
+- Sırada iş varsa iki video birlikte üretilir. Seslendirme ve kurgu teker teker yapılır; aynı serinin bölümleri sırayla üretilir.
+- Agent'lar iş ortasında birbirine danışır ve katılmadığı yoruma itiraz eder. Sizin notunuza ve şartınıza itiraz edilmez.
+- Ekip sohbetine yazınca ilgili agent cevap verir. Değişiklik isterseniz üretim sürerken sıradaki taslakta uygulanır, hazır videoda düğmeye basmanızı bekler.
+- Onaylanan veya reddedilen videodan ekip kısa dersler çıkarır (agent başına en çok 10). Yanlış dersi Ekip sayfasından silin.
 - Video size gelmeden en az 3 taslaktan geçer: kağıt üstünde, ilk kurgu, ikinci kurgu. Denetçiler ve izleyici her taslağı inceler, yorum işin sahibine gider. Eksik kalırsa 4. taslak yapılır, en iyi taslak saklanır; kalan eksik nedeniyle onay ekranında görünür.
 - Seslendirme yönetmeni okuyan sesi, hızı ve duraklamaları seçer. Her cümle üç kez okunur, en canlı ve doğru okuma kalır. Agent'lar sesi duyamaz, ölçüme bakar.
 - Üretilen video durdurulup kaldığı yerden sürdürülebilir. Bir agent'a not yazılınca not işin sahibine gider; video hazırsa yalnız o agent'la yeni bir taslak başlar.

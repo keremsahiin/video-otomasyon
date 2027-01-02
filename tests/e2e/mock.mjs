@@ -29,7 +29,7 @@ const crewAnswer = (keys, prompt, images, self) => {
   const has = (...k) => k.length === keys.length && k.every((x) => keys.includes(x)), note = (to, scene, issue, serious = false) => ({ to, scene, issue, fix: `${issue} giderilsin`, serious });
   const ask = [...(prompt.match(/Şu sahneler için karar ver: ([\d, ]+)/)?.[1] ?? "").matchAll(/\d+/g)].map(Number), again = /Sana gelen yorumlar/.test(prompt);
   if (has("say")) return { say: `${self} cevabı: stokta var` };
-  if (has("objections")) return { objections: /İTİRAZ/.test(prompt) ? [1, 2, 3].map((no) => ({ no, say: `Defne itirazı ${no}` })) : [] };
+  if (has("objections")) return { objections: /İTİRAZ/.test(prompt) ? [1, 2].map((no) => ({ no, say: `Defne itirazı ${no}` })) : [] };
   if (has("decision", "fix")) return { decision: { denetci1: "vazgec", denetci2: "israr", izleyici: "orta" }[self], fix: self === "izleyici" ? "Orta yol bulunsun" : "" };
   if (has("replies")) return { replies: self === "kurgu" ? [{ to: "fotograf", stance: "karsi", say: "Uzun plan tempoyu düşürür" }, { to: "kurgu", stance: "ekliyor", say: "kendime" }] : self === "ses" ? [{ to: "metin", stance: "ekliyor", say: "Cümleler kısa olsun" }] : [] };
   if (has("leads")) return { leads: [{ no: 1, shows: "Kayalıkta ahtapot" }] };
@@ -38,12 +38,12 @@ const crewAnswer = (keys, prompt, images, self) => {
     const said = prompt.match(/<soz>\n([\s\S]*)\n<\/soz>/)[1], n = Number(said.match(/sahne (\d+)/)?.[1] ?? 0);
     if (/KOTA/.test(said) && fs.existsSync(path.join(dir, "kota"))) return { hata: "usage limit reached" };
     if (/BOZUK/.test(said)) return { hata: "deneme hatası" };
-    return { replies: [{ by: "ses", say: `Duydum: ${said}` }], changes: /DEĞİŞSİN/.test(said) ? [{ to: "ses", scene: n, text: said }, { to: "izleyici", scene: 0, text: "izleyiciye" }] : [] };
+    return { replies: [{ by: "ses", say: `Duydum: ${said}` }], changes: /DEĞİŞSİN/.test(said) ? [{ to: "ses", scene: n, text: said }, ...(/Videonun durumu: hazır/.test(prompt) ? [] : [{ to: "izleyici", scene: 0, text: "izleyiciye" }])] : [] };
   }
   if (has("lessons")) return { lessons: [{ agent: "kurgu", text: `Ders ${(prompt.match(/^\d+\. Mert: /gm) ?? []).length + 1}`, replaces: 0, say: "Bunu aklımda tutarım" }, { agent: "kurgu", text: "ikinci ders sayılmaz", replaces: 0, say: "" }, { agent: "metin", text: "Açılış kısa olsun", replaces: 0, say: "" }] };
   if (has("view", "proposals", "risks")) return { view: "Ahtapotu anlatan kısa video", proposals: ["Deniz altı görüntüsü"], risks: [] };
   if (has("summary", "tasks", "research", "look")) return { research: ["Kaç kalbi var?", "Kolları nasıl çalışır?", "Nerede yaşar?"], look: { fotograf: [{ search: "octopus reef", named: false }], video: ["octopus swimming", "octopus swimming"] }, summary: "Üç kalpli canlı, üç sahnede.", tasks: Object.fromEntries(ROLES.map((r) => [r, `${r} görevi`])) };
-  if (has("voice", "scenes")) return { voice: again ? "M5" : "M2", scenes: ask.map((scene) => { const text = prompt.match(new RegExp(`^${scene}\\. (.*?)(?: \\(şimdiki okunuş.*)?$`, "m"))[1]; return { scene, text: scene === 1 ? text.replace(/\.$/, "...") : scene === 2 ? `${text} Fazladan kelime.` : text, speed: again ? 0.95 : 1.05, respell: [] }; }) };
+  if (has("voice", "scenes")) return { ...(again && /İTİRAZ/.test(prompt) && !/itiraz edilmez\)/.test(prompt) ? { objections: [{ no: 1, say: "Ozan itirazı" }] } : {}), voice: again ? "M5" : "M2", scenes: ask.map((scene) => { const text = prompt.match(new RegExp(`^${scene}\\. (.*?)(?: \\(şimdiki okunuş.*)?$`, "m"))[1]; return { scene, text: scene === 1 ? text.replace(/\.$/, "...") : scene === 2 ? `${text} Fazladan kelime.` : text, speed: again ? 0.95 : 1.05, respell: [] }; }) };
   if (has("music", "effects", "scenes")) return { music: "epik", effects: true, scenes: ask.map((scene) => ({ scene, enter: again ? "perde" : "solma", pace: "normal", chart: null })) };
   if (has("changes")) return { changes: [{ scene: 2, shot: 1, search: "octopus closeup", show: "an octopus" }] };
   if (has("notes") && /istediği değişiklik:/.test(prompt)) return { notes: /neon yeşil/.test(prompt) ? [] : [{ to: "ses", scene: 2, issue: "Daha yavaş okunsun", fix: "Hızı düşür" }] };
@@ -65,7 +65,7 @@ globalThis.__claude = (prompt, schema, images, system) => {
 };
 const answer = (prompt, schema, images, self, system) => {
   const keys = kind(schema);
-  record({ claude: keys.join(","), kim: self, resim: images, prompt: prompt.slice(0, 6000), sistem: system.slice(0, 2500), anahtar: process.env.ANTHROPIC_API_KEY ?? null });
+  record({ claude: keys.join(","), kim: self, resim: images, prompt: prompt.slice(0, 6000), sistem: system.slice(0, 20000), anahtar: process.env.ANTHROPIC_API_KEY ?? null });
   const topic = prompt.match(/^Konu: .*/m)?.[0] ?? "";
   if (/BOZUK/.test(topic)) return { hata: "deneme hatası" };
   if (/KOTA/.test(topic)) return { hata: "usage limit reached" };
@@ -136,10 +136,10 @@ const answer = (prompt, schema, images, self, system) => {
     description: "Açıklama metni.", hashtags: ["#ahtapot", "deniz canlısı"], x_text: "X metni", sources: [{ claim: "Üç kalp", url: "https://kaynak.example/a" }],
   };
 };
-/** Dosyanın her satırı bekletilecek bir iş türüdür. */
+/** Dosyanın her satırı bekletilecek bir iş türüdür; "~alan" o alanı isteyen her işi bekletir. */
 globalThis.__bekle = async (schema, o) => {
   const keys = kind(schema).join(",");
-  const f = path.join(dir, "claude-bekle"), held = () => { try { return fs.readFileSync(f, "utf8").trim().split("\n").includes(keys); } catch { return false; } };
+  const f = path.join(dir, "claude-bekle"), held = () => { try { return fs.readFileSync(f, "utf8").trim().split("\n").some((l) => l === keys || (l[0] === "~" && keys.split(",").includes(l.slice(1)))); } catch { return false; } };
   while (held()) { if (o.abortController.signal.aborted) throw new Error("aborted"); await new Promise((r) => setTimeout(r, 50)); }
 };
 registerHooks({

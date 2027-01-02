@@ -190,7 +190,8 @@ export async function writeScript(ch: Profile, v: Video, plan = "", help: Help |
     ? `\n\nBu videonun önceki senaryosu:\n${JSON.stringify({ ...bare(v.script), title: v.title, description: v.description, hashtags: v.hashtags, x_text: v.x_text })}\n\nVideoyu izleyen şunu istedi:\n<istek>\n${v.revision}\n</istek>\nİsteği uygula. İstekle ilgisi olmayan sahnelerin metnini, arama sözünü, görsel tarifini, öndeki nesnesini ve hareketini, ayrıca başlık, açıklama, etiket ve X metnini harfi harfine koru; shots, music, effects, source_line ve flat alanları da korunur. Fotoğrafın veya arkadaki görüntünün değişmesi isteniyorsa o sahnenin search_query veya shots alanını değiştir.`
     : "";
   const gathered = help?.facts ?? [];
-  const facts = writer && gathered.length < 3
+  // Webe çıkamayan servis, istenen değişiklik yeni bilgi gerektiriyorsa onu kendisi bulamaz.
+  const facts = writer && (gathered.length < 3 || v.revision)
     ? await askClaude({
         agent: "metin", task: "Konuyu araştırıyor", tell: (r) => r.facts.map((f) => `- ${f.claim}`).join("\n"), web: true,
         schema: z.object({ facts: z.array(z.object({ claim: z.string(), url: z.string() })).min(3) }),

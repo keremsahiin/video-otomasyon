@@ -4,7 +4,7 @@ import { OPEN, isRole, isWorker, notesOf, outcome } from "@/src/core/crew";
 import { type Agent, CRITICS, type Role, type Run, type Video, WORKERS } from "@/src/core/types";
 import { decidePlan, meetAgain, redoWork, resumeWork, sendNote, stopWork } from "./actions-crew";
 import { ActionForm, FullText, Since, Submit } from "./client";
-import { JOB, ROLE, RUN, WHO, label, span, when } from "./lib";
+import { JOB, ROLE, RUN, WHO, fullName, label, span, when } from "./lib";
 
 const ROLES: Role[] = [...WORKERS, ...CRITICS];
 const clock = (s: string) => new Date(s).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -85,7 +85,7 @@ export function PlanForm({ v }: { v: Video }) {
 export function Notes({ v }: { v: Video }) {
   const list = notesOf(v.id);
   return list.length ? (<><h2>Notlarınız</h2><ul className="parts">{list.map((n) => { const o = outcome(v, n); return (
-    <li key={n.id}><div className="grow"><b>{ROLE[n.agent]}{n.scene ? `, sahne ${n.scene}` : ""}</b><div>{n.text}</div>{o.why ? <div className="small soft">{o.why}</div> : null}</div><span className="small soft">{when(n.at)}</span>
+    <li key={n.id}><div className="grow"><b>{fullName(n.agent)}{n.scene ? `, sahne ${n.scene}` : ""}</b><div>{n.text}</div>{o.why ? <div className="small soft">{o.why}</div> : null}</div><span className="small soft">{when(n.at)}</span>
       <span className={`badge ${{ uygulandi: "yayinda", eksik: "hata", sirada: "", iletildi: "", belirsiz: "" }[o.state]}`}>{{ sirada: "Sırada", iletildi: "İletildi", uygulandi: "Uygulandı", eksik: "Eksik kaldı", belirsiz: "Emin olunamadı" }[o.state]}</span></li>); })}</ul></>) : null;
 }
 
@@ -94,7 +94,7 @@ function Row({ r, v, team }: { r: Run; v: Video; team: boolean }) {
   const redo = team && isWorker(r.agent) && r.claude && r.status === "bitti" && OPEN.includes(v.status);
   return (
     <li><span className="small soft">{clock(r.started_at ?? r.at)}</span>
-      <details><summary><b>{ROLE[r.agent]}</b> {r.task} <span className="small soft">{r.ended_at ? span(r) : <Since at={r.started_at ?? r.at} />}</span>{r.status === "bitti" ? null : <span className={`badge ${r.status === "hata" ? "hata" : r.status === "calisiyor" ? "uretiliyor" : ""}`}>{RUN[r.status]}</span>}</summary>
+      <details><summary><b>{fullName(r.agent)}:</b> {r.task} <span className="small soft">{r.ended_at ? span(r) : <Since at={r.started_at ?? r.at} />}</span>{r.status === "bitti" ? null : <span className={`badge ${r.status === "hata" ? "hata" : r.status === "calisiyor" ? "uretiliyor" : ""}`}>{RUN[r.status]}</span>}</summary>
         <div className="body">{r.result || r.activity ? <div className={`said ${r.status === "hata" ? "bad" : ""}`}>{r.result || r.activity}</div> : <p className="soft">Yazılı sonucu yok.</p>}
           {r.claude || r.agent === "cizer" ? <FullText run={r.id} done={Boolean(r.ended_at)} /> : null}
           {redo ? <details className="ask"><summary>Bu işi yeniden yaptır</summary><ActionForm action={sendNote} className="form tight" reset><input type="hidden" name="id" value={v.id} /><input type="hidden" name="agent" value={r.agent} /><input type="hidden" name="redo" value="1" />
@@ -114,7 +114,7 @@ export function History({ v, list }: { v: Video; list: Run[] }) {
 /** Bütün videoların son işleri; her satır kendi videosuna gider. */
 export function Recent({ list }: { list: Run[] }) {
   return list.length ? <div className="table"><table><tbody>{list.map((r) => { const v = video(r.video_id)!; return (
-    <tr key={r.id}><td className="soft small" style={{ whiteSpace: "nowrap" }}>{when(r.started_at ?? r.at)}</td><td><b>{ROLE[r.agent]}</b> {r.task}{r.status === "bitti" ? null : <> <span className={`badge ${r.status === "hata" ? "hata" : ""}`}>{RUN[r.status]}</span></>}</td><td><Link href={`/videolar/${v.id}/ekip`}>{label(v)}</Link></td><td className="num soft small">{r.ended_at ? span(r) : ""}</td></tr>); })}</tbody></table></div>
+    <tr key={r.id}><td className="soft small" style={{ whiteSpace: "nowrap" }}>{when(r.started_at ?? r.at)}</td><td><b>{fullName(r.agent)}:</b> {r.task}{r.status === "bitti" ? null : <> <span className={`badge ${r.status === "hata" ? "hata" : ""}`}>{RUN[r.status]}</span></>}<div className="small"><Link href={`/videolar/${v.id}/ekip`}>{label(v)}</Link></div></td><td className="num soft small">{r.ended_at ? span(r) : ""}</td></tr>); })}</tbody></table></div>
     : <p className="soft">Henüz kayıtlı agent işi yok. Yeni bir video üretilince burada sıralanır.</p>;
 }
 export const runCount = (id: number) => (db().prepare("SELECT count(*) n FROM agent_runs WHERE video_id = ? AND agent <> 'siz'").get(id) as { n: number }).n;

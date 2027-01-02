@@ -62,7 +62,7 @@ export type Said = Pick<Message, "by_agent" | "kind" | "text"> & Partial<Pick<Me
 /** Ekip sohbetine yazar. Dönen numara, yanıtın hangi söze verildiğini göstermek içindir. */
 export function post(videoId: number, m: Said, round = (db().prepare("SELECT count(*) n FROM agent_runs WHERE video_id = ? AND agent = 'siz' AND claude = 1").get(videoId) as { n: number }).n): number {
   return Number(db().prepare("INSERT INTO agent_messages (video_id, round, draft, by_agent, to_agent, kind, text, reply_to, changes, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .run(videoId, round, draftOf(videoId), m.by_agent, m.to_agent ?? "", m.kind, short(m.text.trim(), 2000), m.reply_to ?? null, JSON.stringify(m.changes ?? []), now()).lastInsertRowid);
+    .run(videoId, round, draftOf(videoId), m.by_agent, m.to_agent ?? "", m.kind, m.by_agent === "siz" ? m.text.trim() : short(m.text.trim(), 2000), m.reply_to ?? null, JSON.stringify(m.changes ?? []), now()).lastInsertRowid);
 }
 /** Üretimdeki bir agent'ın sözü. Boş söz yazılmaz. */
 export function say(by: Agent, to: Agent | "", kind: Message["kind"], text: string, reply: number | null = null): number | null {

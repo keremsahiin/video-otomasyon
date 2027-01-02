@@ -36,7 +36,7 @@ test("2. onay ekranında ekibin çalışması okunur", async () => {
   await go(`/onay?v=${first}`);
   await page.getByText("Ekip çalışması (3 taslak,").click();
   const box = page.locator(".crew"); await box.getByText("1. taslak: kağıt üstünde").waitFor(); await box.getByText("Size gelen hâli").waitFor(); assert.equal(await box.getByText("İkinci cümle sönük", { exact: true }).first().isVisible(), false, "yorumlar kapalı başlar"); await box.getByText("1. taslak: kağıt üstünde").click();
-  await box.getByText("1. denetçi → Metin yazarı, sahne 2 (yapıldı)").waitFor(); assert.equal(await box.getByText("İzleyici puanı 7/10, eksik yok, 1 yorum").count(), 2);
+  await box.getByText("Nilgün → Defne, sahne 2 (yapıldı)").waitFor(); assert.equal(await box.getByText("İzleyici puanı 7/10, eksik yok, 1 yorum").count(), 2);
   await box.getByText("Görev dağılımı").click(); await box.getByText("kurgu görevi").waitFor();
   for (const [scheme, width] of [["light", 1280], ["dark", 1280], ["light", 390], ["dark", 390]] as const) {
     await page.emulateMedia({ colorScheme: scheme }); await page.setViewportSize({ width, height: 1000 }); await page.waitForTimeout(150);

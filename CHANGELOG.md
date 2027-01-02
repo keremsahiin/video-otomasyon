@@ -2,6 +2,16 @@
 
 Numara `ana.özellik.düzeltme` biçimindedir. Her geliştirme tamamlanınca artar ve git etiketi alır.
 
+## 1.6.0 (2 Ocak 2027)
+
+- **Aynı anda çalışan ekip:** Plan çıkınca yedi agent birlikte başlar: üçü araştırmayı bölüşür, fotoğrafçı ve videocu arşivlere bakar, seslendirme yönetmeni ile kurgucu metin yazarına öneri verir. Ses okunurken görüntüler aranır, metin düzeltilirken değişmeyen sahneler hazırlanır.
+- **İki video birlikte:** Sırada iş varsa iki video yan yana üretilir. Seslendirme ve kurgu bilgisayarı doldurduğu için sırayla yapılır.
+- **Fikir alışverişi:** Agent'lar toplantıda birbirine yanıt verir, iş ortasında arkadaşına soru sorar, katılmadığı yoruma itiraz eder. Yorumu yazan vazgeçer, ısrar eder veya orta yol bulur.
+- **Ekip sohbeti:** Her agent'ın adı ve huyu var; konuşmaları videonun ekip sayfasında mesajlaşma grubu gibi akar. Siz de yazarsınız, ilgili agent cevap verir. Hazır videoda değişiklik ancak siz düğmeye basınca başlar.
+- **Deneyim:** Onayladığınız veya reddettiğiniz her videodan sonra ekip kısa dersler çıkarır ve sonraki videolarda hatırlar. Dersler Ekip sayfasında okunur ve silinir.
+
+Ayrıntı: [009](docs/gelistirmeler/009-es-zamanli-ekip/).
+
 ## 1.5.0 (1 Ocak 2027)
 
 - **Ekip sayfası:** Hangi agent'ın ne yaptığı canlı görünür: uğraştığı iş, yaptığı web araması, geçen süre.

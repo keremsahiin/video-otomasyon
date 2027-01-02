@@ -6,6 +6,8 @@ export const STEP: Record<Step, string> = { fikir: "Konu seçiliyor", toplanti: 
 export const ROLE: Record<Agent, string> = { fotograf: "Fotoğrafçı", video: "Videocu", metin: "Metin yazarı", ses: "Seslendirme yönetmeni", kurgu: "Kurgucu", denetci1: "1. denetçi", denetci2: "2. denetçi", izleyici: "İzleyici", planci: "Planlayan", dogruluk: "Doğruluk editörü", gorsel: "Görsel editörü", denetci: "Denetçi", cizer: "Çizer (Codex)", olcum: "Ölçüm", siz: "Siz" };
 /** Sohbette ve yorumlarda görünen ad; adı olmayanın görevi yazılır. */
 export const WHO = Object.fromEntries((Object.keys(ROLE) as Agent[]).map((a) => [a, nameOf(a) ?? ROLE[a]])) as Record<Agent, string>;
+/** Adı ve görevi; adı olmayan agent görevinin adıyla anılır. */
+export const fullName = (a: Agent) => (WHO[a] === ROLE[a] ? ROLE[a] : `${WHO[a]}, ${ROLE[a].toLocaleLowerCase("tr")}`);
 /** Ekip kartında agent'ın işi. */
 export const JOB: Record<Agent, string> = {
   fotograf: "Telifsiz fotoğraf bulur", video: "Telifsiz video bulur", metin: "Araştırır ve metni yazar", ses: "Sesi ve okunuşu yönetir", kurgu: "Geçiş, tempo ve müziği seçer", denetci1: "Şartlardan başlayarak denetler", denetci2: "Karelerden başlayarak denetler", izleyici: "Kaydırıp geçecek biri gibi izler",

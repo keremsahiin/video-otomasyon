@@ -14,8 +14,8 @@ let first = 0;
 test("1. ekip sayfası kimin çalıştığını canlı gösterir; çalışan iş kesilip sözle yeniden yaptırılır", async () => {
   await go("/ekip"); await page.getByText("Şu an üretilen video yok, ekip boşta.").waitFor(); await page.getByText("Henüz kayıtlı agent işi yok.").waitFor();
   hold("view,proposals,risks"); first = await order("Ahtapot kalpleri");
-  await until("toplantı", () => runs(first).filter((r) => r.status === "calisiyor").length === 4, 30);
-  await go("/ekip"); await card("Fotoğrafçı").getByText("Toplantıda isteği okuyor").waitFor(); await card("Fotoğrafçı").getByText(/^\d+ sn$/).waitFor(); await card("İzleyici").getByText("Sırasını bekliyor: Toplantıda isteği okuyor").waitFor(); assert.equal(await page.locator(".crewgrid .on").count(), 4);
+  await until("toplantı", () => runs(first).filter((r) => r.status === "calisiyor").length === 8, 30);
+  await go("/ekip"); await card("Fotoğrafçı").getByText("Toplantıda isteği okuyor").waitFor(); await card("Fotoğrafçı").getByText(/^\d+ sn$/).waitFor(); await card("İzleyici").getByText("Toplantıda isteği okuyor").waitFor(); assert.equal(await page.locator(".crewgrid .on").count(), 8, "toplantıda herkes aynı anda çalışır");
   await look("ekip-canli");
   await card("Fotoğrafçı").getByText("Kes ve yeniden yaptır").click(); await card("Fotoğrafçı").getByLabel("Neyi farklı yapsın?").fill("Gece çekimi istiyorum"); await card("Fotoğrafçı").getByRole("button", { name: "Yeniden yaptır" }).click(); await toast("İş kesiliyor");
   await until("kesildi", () => runs(first).filter((r) => r.agent === "fotograf").map((r) => r.status).join() === "durduruldu,sirada" || runs(first).filter((r) => r.agent === "fotograf").length === 2, 10);
@@ -43,8 +43,8 @@ test("4. geçmiş taslak taslak okunur, tam metin açılır, her çağrı kayıt
   const made = e.lines("cagrilar.jsonl").filter((x) => { const c = JSON.parse(x).claude; return c && !c.includes("parts"); }).length; assert.equal(claude, made, "kayıt, yapılan çağrı sayısına eşit");
   for (const a of ["planci", "metin", "dogruluk", "ses", "kurgu", "fotograf", "video", "denetci1", "denetci2", "izleyici", "olcum", "siz"]) assert.ok(l.some((r) => r.agent === a), a);
   await go(`/videolar/${first}`); await page.getByRole("link", { name: /^Ekip geçmişi \(\d+ iş\)$/ }).click(); await page.waitForURL(/\/ekip$/);
-  const row = (await turn("1. taslak")).locator("li", { hasText: "Araştırıyor ve metni yazıyor" }); await row.locator("summary").first().click(); await row.getByText("1. Ahtapotların tam üç kalbi var.").waitFor();
-  await row.getByText("Tam metni göster").click(); await row.getByText("Web'de arıyor: ahtapot kalbi").waitFor(); await row.getByText("senaristisin").waitFor(); await (await turn("2. taslak")).locator(".mine", { hasText: "Üretimi durdurdunuz" }).waitFor();
+  const row = (await turn("1. taslak")).locator("li", { hasText: "Metni yazıyor" }); await row.locator("summary").first().click(); await row.getByText("1. Ahtapotların tam üç kalbi var.").waitFor();
+  await row.getByText("Tam metni göster").click(); await row.getByText("senaristisin").waitFor(); const look1 = page.locator(".turn li", { hasText: "Araştırıyor: Kaç kalbi var?" }); await look1.locator("summary").first().click(); await look1.getByText("Tam metni göster").click(); await look1.getByText("Web'de arıyor: ahtapot kalbi").waitFor(); await (await turn("2. taslak")).locator(".mine", { hasText: "Üretimi durdurdunuz" }).waitFor();
   await page.locator(".parts li", { hasText: "Geçişler çok sert olsun" }).getByText("Uygulandı").waitFor();
   await look("ekip-gecmis");
 });
@@ -55,6 +55,6 @@ test("5. hazır videoda bir iş yeniden yaptırılınca yalnız o agent çalış
   await until("başladı", () => status(first) !== "onay_bekliyor", 20); await ready(first);
   const fresh = runs(first).slice(old); assert.ok(fresh.every((r) => r.round === 1)); assert.deepEqual([...new Set(fresh.filter((r) => r.claude && ["fotograf", "video", "metin", "ses", "kurgu"].includes(r.agent)).map((r) => r.agent))], ["ses"]); assert.equal(writes(), written);
   assert.equal(get(first).script.scenes[0].narration, before.script.scenes[0].narration); assert.ok(get(first).script.scenes[0].say.take > (before.script.scenes[0].say.take ?? 0));
-  await page.reload(); await page.getByText("1. değişiklik, 1. taslak").waitFor(); await page.getByText("3. taslak", { exact: true }).first().waitFor();
+  await page.reload(); await page.getByRole("heading", { name: "1. değişiklik, 1. taslak" }).waitFor(); await page.getByText("3. taslak", { exact: true }).first().waitFor();
 });
 test("6. hiçbir sayfada tarayıcı hatası çıkmadı", () => assert.deepEqual(e.errors, []));

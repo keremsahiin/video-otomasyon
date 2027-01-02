@@ -15,7 +15,7 @@ test("1. plan onayı açıkken üretim toplantıdan sonra bekler; plan yinelenir
   await until("bildirim", () => e.lines("bildirim.txt").some((l) => l.startsWith("Ekip planı onayını bekliyor|")), 10);
   await go("/"); await page.getByRole("link", { name: "Planı oku" }).waitFor(); assert.equal(await page.getByRole("link", { name: "Ekip 1" }).count(), 1); await go("/ekip"); await page.getByRole("link", { name: "Planı oku" }).click(); await page.getByText("Yapım planı").waitFor(); await look("ekip-plan");
   await btn("Toplantıyı yinele").click(); await alert("Planda neyin değişmesini istediğinizi yazın."); await page.getByLabel("Planı beğenmediniz mi?").fill("Daha neşeli olsun"); await btn("Toplantıyı yinele").click(); await toast("yeniden toplanıyor");
-  await until("ikinci toplantı", () => calls("summary,tasks,research,look").length === meetings + 2 && status(second) === "plan_bekliyor", 60); assert.ok(calls("summary,tasks").at(-1)!.prompt.includes("Daha neşeli olsun"));
+  await until("ikinci toplantı", () => calls("summary,tasks,research,look").length === meetings + 2 && status(second) === "plan_bekliyor", 60); assert.ok(calls("summary,tasks,research,look").at(-1)!.prompt.includes("Daha neşeli olsun"));
   await page.reload(); await page.getByLabel("Video nasıl olacak?").fill(""); await btn("Planı onayla").click(); await alert("Planın özeti boş olamaz."); await page.getByLabel("Video nasıl olacak?").fill("Denizatının babalığı"); await page.getByRole("textbox", { name: "Metin yazarı", exact: true }).fill("Kısa cümle kur"); await btn("Planı onayla").click(); await toast("Plan onaylandı");
   const asked = await until("metin", () => e.lines("cagrilar.jsonl").map((x) => JSON.parse(x)).find((c) => c.claude?.includes("hook") && c.prompt.includes("Denizatının babalığı")), 60); assert.ok(asked.prompt.includes("Kısa cümle kur"));
   await go(`/videolar/${second}`); await btn("Durdur").click(); await until("durdu", () => status(second) === "durduruldu", 30); await btn("Reddet").click(); await page.waitForTimeout(450); await btn("Eminim, reddet").click(); await toast("Video reddedildi.");
@@ -30,9 +30,9 @@ test("2. iki videonun geçmişi karışmaz; kayıtsız ve bilinmeyen adres düzg
   await until("uyanık tutma", () => e.lines("uyanik.txt").some((l) => /^-i -w \d+$/.test(l)), 5);
 });
 test("3. toplantı sırasında durdurulan video sıradakini bekletmez, sürdürülünce toplantıdan başlar", async () => {
-  const f = path.join(e.dir, "claude-bekle"); fs.writeFileSync(f, "view,proposals,risks"); const a = await order("Mercan"); await until("toplantı", () => runs(a).filter((r) => r.status === "calisiyor").length === 4, 30);
+  const f = path.join(e.dir, "claude-bekle"); fs.writeFileSync(f, "view,proposals,risks"); const a = await order("Mercan"); await until("toplantı", () => runs(a).filter((r) => r.status === "calisiyor").length === 8, 30);
   await go(`/videolar/${a}/ekip`); await btn("Durdur").click(); await toast("Durduruluyor"); await until("durdu", () => status(a) === "durduruldu", 15);
-  assert.equal(runs(a).filter((r) => r.agent !== "siz" && r.status === "durduruldu").length, 8, "sırada bekleyenler de kesilir"); fs.rmSync(f); const b = await order("Yunus"); await until("sıradaki", () => status(b) === "plan_bekliyor", 60);
+  assert.equal(runs(a).filter((r) => r.agent !== "siz" && r.status === "durduruldu").length, 8, "sekizi birden kesilir"); fs.rmSync(f); const b = await order("Yunus"); await until("sıradaki", () => status(b) === "plan_bekliyor", 60);
   assert.equal(status(a), "durduruldu"); await go(`/videolar/${a}/ekip`); await btn("Sürdür").click(); await until("plan", () => status(a) === "plan_bekliyor", 60);
 });
 test("4. hiçbir sayfada tarayıcı hatası çıkmadı", () => assert.deepEqual(e.errors.filter((x) => !/404/.test(x)), []));
