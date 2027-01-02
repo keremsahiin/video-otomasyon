@@ -51,7 +51,7 @@ test("taslak numarası ve yapıldı işareti", () => {
   const n: TeamNote = { by: "denetci1", to: "ses", scene: 1, issue: "x", fix: "y", serious: true }, other = { ...n, by: "izleyici" as const };
   const t: Team = { plan: null, todo: [], from: 1, changing: true, best: null, drafts: [{ no: 0, kind: "istek", score: null, missing: 0, notes: [n] }, { no: 1, kind: "kurgu", score: 7, missing: 1, notes: [n, other] }] };
   assert.equal(draftNo(t), 2); const d = mark(t.drafts, 1, [{ ...n, fix: "uyarı eklendi" }], () => true); assert.deepEqual(d[1].notes.map((x) => x.done), [true, undefined]); assert.equal(d[0].notes[0].done, undefined);
-  assert.equal(AT_ONCE, 4);
+  assert.equal(AT_ONCE, 8);
 });
 test("sığmayan ses baştan okunmadan kısaltılır, kelime zamanları birlikte kayar", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ses-")), file = path.join(dir, "ses-a.wav");

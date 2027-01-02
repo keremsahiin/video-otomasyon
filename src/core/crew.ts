@@ -11,13 +11,13 @@ export const run = (id: number) => db().prepare("SELECT * FROM agent_runs WHERE 
 export const recentRuns = (limit: number) => db().prepare("SELECT * FROM agent_runs WHERE agent <> 'siz' ORDER BY id DESC LIMIT ?").all(limit) as unknown as Run[];
 export const notesOf = (videoId: number) => db().prepare("SELECT * FROM agent_notes WHERE video_id = ? ORDER BY id").all(videoId) as unknown as AgentNote[];
 
-/** Kullanıcının yaptığı iş de aynı geçmişte durur. `change`: bundan sonrası yeni bir değişiklik turudur. */
-export function event(videoId: number, text: string, result = "", change = false) {
+/** Kullanıcının yaptığı iş de aynı geçmişte durur. `change`: bundan sonrası yeni bir değişiklik turudur; başlamamış turun sonraki notları da onun başına yazılır. */
+export function event(videoId: number, text: string, result = "", change = false, first = change) {
   const v = video(videoId);
   if (!v) return;
   const round = (db().prepare("SELECT count(*) n FROM agent_runs WHERE video_id = ? AND agent = 'siz' AND claude = 1").get(videoId) as { n: number }).n + Number(change);
   db().prepare("INSERT INTO agent_runs (video_id, round, draft, agent, task, status, result, claude, at, started_at, ended_at) VALUES (?, ?, ?, 'siz', ?, 'bitti', ?, ?, ?, ?, ?)")
-    .run(videoId, round, change ? 1 : v.team ? draftNo(v.team) : v.repaired + 1, text, result, Number(change), now(), now(), now());
+    .run(videoId, round, first ? 1 : v.team ? draftNo(v.team) : v.repaired + 1, text, result, Number(change), now(), now(), now());
 }
 
 /** İşçiye verilmeyi bekleyen notlar. Sıraya alınmış olanlar `team.todo` içindedir, bir daha verilmez. */
@@ -50,12 +50,14 @@ export function outcome(v: Video, n: AgentNote): { state: "sirada" | "iletildi" 
 }
 
 /** Agent'a not. Üretim sürüyorsa sıradaki taslakta uygulanır; video hazırsa yalnız o agent'la yeni tur başlatır. */
-export const noteAgent = (videoId: number, agent: Role, scene: number, text: string, redo = false): string => atomic(() => {
+export const noteAgent = (videoId: number, agent: Role, scene: number, text: string, redo = false): string => atomic(() => addNote(videoId, agent, scene, text, redo));
+/** `noteAgent` ile aynı iş; süren bir veritabanı işleminin içinden çağrılır. */
+export function addNote(videoId: number, agent: Role, scene: number, text: string, redo = false): string {
   const v = video(videoId);
   if (!v) throw new UserError("Video bulunamadı.");
   if (!OPEN.includes(v.status)) throw new UserError("Bu videoda ekip artık çalışmıyor.");
   if (!channel(v.channel_id).team) throw new UserError("Tam ekip kapalı, not verilecek agent yok. Kanal ayarlarından açabilirsiniz.");
-  const ready = v.status === "onay_bekliyor";
+  const ready = v.status === "onay_bekliyor", restarted = v.status === "sirada" && Boolean(v.file) && !v.step;
   if (ready && !isWorker(agent)) throw new UserError("Denetçiler ve izleyici yalnız yeni taslak çıkınca izler. Önce işi yapan agent'lardan birine not yazın.");
   const most = v.script?.scenes.length ?? 0;
   if (scene && (!most || !Number.isInteger(scene) || scene < 0 || scene > most)) throw new UserError(most ? `Videoda ${most} sahne var.` : "Sahneler henüz yazılmadı, notu bütün videoya yazın.");
@@ -63,10 +65,10 @@ export const noteAgent = (videoId: number, agent: Role, scene: number, text: str
   db().prepare("INSERT INTO agent_notes (video_id, agent, scene, text, at) VALUES (?, ?, ?, ?, ?)").run(videoId, agent, scene, said, now());
   // Denetçiler notun uygulandığına da baksın. Yalnız "beğenmedim" denince bakılacak bir şart yoktur.
   if (isWorker(agent) && text) updateVideo(videoId, { requirements: [...v.requirements, asWish(scene, text)] });
-  event(videoId, `${NAMES[agent]} ${redo ? "işi yeniden yaptırdınız" : "not yazdınız"}${scene ? ` (sahne ${scene})` : ""}`, said, ready);
+  event(videoId, `${NAMES[agent]} ${redo ? "işi yeniden yaptırdınız" : "not yazdınız"}${scene ? ` (sahne ${scene})` : ""}`, said, ready, ready || restarted);
   if (ready) updateVideo(videoId, { status: "sirada", repaired: 0, attempts: 0, retry_at: null, error: null, hold: null });
   return ready ? "Not iletildi, video bu agent'ın işiyle yeniden üretiliyor." : isWorker(agent) ? "Not iletildi, sıradaki taslakta uygulanacak." : "Not iletildi, sonraki izlemelerde göz önünde tutulacak.";
-});
+}
 
 /** Çalışan Claude işini keser; aynı agent hemen, varsa nedeni bilerek baştan başlar. */
 export const redoRunning = (id: number, text: string): string => atomic(() => {

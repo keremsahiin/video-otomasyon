@@ -157,7 +157,9 @@ export const CRITICS = ["denetci1", "denetci2", "izleyici"] as const;
 export type Critic = (typeof CRITICS)[number];
 export type Role = Worker | Critic;
 /** `scene` 0 ise yorum bütün videoyadır. */
-export interface TeamNote { by: Critic | "olcum" | "siz"; to: Worker; scene: number; issue: string; fix: string; serious: boolean; done?: boolean; /** Kullanıcının doğrudan bu agent'a yazdığı notun numarası */ note?: number }
+export interface TeamNote { by: Critic | "olcum" | "siz"; to: Worker; scene: number; issue: string; fix: string; serious: boolean; done?: boolean; /** Kullanıcının doğrudan bu agent'a yazdığı notun numarası */ note?: number;
+  /** Kanal sahibinin şartından çıkan yorum; buna itiraz edilmez. */ must?: boolean;
+  /** İtirazın sonucu ve yorumu yazanın son sözü. */ settled?: "vazgecti" | "israr" | "orta"; talk?: string }
 export interface Draft { no: number; /** istek: kullanıcının "şunu değiştir" isteğinin görevlere dağıtılmış hâli */ kind: "istek" | "kagit" | "kurgu"; /** İzleyicinin 10 üzerinden puanı */ score: number | null; missing: number; notes: TeamNote[] }
 /** İşi yapanlar ve denetleyenler dışında kayıtta görünenler: planlayan, doğruluk editörü, kısa yolun görsel editörü ve denetçisi, Codex, ölçüm ve kullanıcının kendisi. */
 export type Agent = Role | "planci" | "dogruluk" | "gorsel" | "denetci" | "cizer" | "olcum" | "siz";
@@ -168,8 +170,25 @@ export interface Run {
   activity: string; result: string; claude: number; again: number; at: string; started_at: string | null; ended_at: string | null;
 }
 export interface AgentNote { id: number; video_id: number; agent: Role; scene: number; text: string; at: string; used_at: string | null; run_id: number | null }
+/** Metin yazılmadan önce ekibin birlikte topladıkları. */
+export interface Prep {
+  facts: { claim: string; url: string; by: Agent }[];
+  /** Arşivlerde bulunduğu görülen görüntüler: arama sözü ve karede görünen. */
+  found: { by: "fotograf" | "video"; search: string; shows: string; named: boolean }[];
+  tips: { by: "ses" | "kurgu"; text: string }[];
+  voice?: string;
+}
+/** Ekip sohbetindeki bir söz. `to_agent` boşsa herkesedir. `changes`: hazır videoda kullanıcının onayını bekleyen değişiklik. */
+export interface Message {
+  id: number; video_id: number; round: number; draft: number; by_agent: Agent; to_agent: Agent | ""; kind: "gorus" | "yanit" | "itiraz" | "soru" | "cevap" | "karar" | "haber" | "ders"; text: string; reply_to: number | null; at: string;
+  changes: { to: Role; scene: number; text: string }[]; applied_at: string | null;
+  /** Yalnız kullanıcının sözünde: yanıtlandığı an ve gecikme nedeni. */ answered_at: string | null; error: string | null;
+}
+/** Agent'ın biten bir videodan çıkardığı ders; aynı kanalın sonraki videolarında hatırlanır. */
+export interface Lesson { id: number; channel_id: number; agent: Role; text: string; video_id: number; at: string }
 export interface Team {
-  plan: { summary: string; tasks: Record<Role, string>; views: { by: Role; view: string }[] } | null;
+  plan: { summary: string; tasks: Record<Role, string>; views: { by: Role; view: string }[]; /** Metinden önce araştırılacak sorular ve arşivde bakılacak aramalar */ research?: string[]; look?: { by: "fotograf" | "video"; search: string; named: boolean }[] } | null;
+  prep?: Prep;
   drafts: Draft[];
   /** Sıradaki taslaktan önce yapılacak düzeltmeler. */
   /** Sıradaki yorumların çıktığı taslak; 0 kullanıcının isteği */ from: number; todo: TeamNote[];

@@ -12,6 +12,6 @@ export const remembered = <T>(name: string, ask: (q: string) => Promise<T[]>) =>
   for (const f of fs.readdirSync(dir)) { const p = path.join(dir, f); try { if (Date.now() - fs.statSync(p).mtimeMs > KEEP) fs.rmSync(p, { force: true }); } catch {} }
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
   const r = await ask(q);
-  if (r.length) { const part = `${file}.${process.pid}.part`; fs.writeFileSync(part, JSON.stringify(r)); fs.renameSync(part, file); }
+  if (r.length) { const part = `${file}.${crypto.randomUUID()}.part`; fs.writeFileSync(part, JSON.stringify(r)); fs.renameSync(part, file); }
   return r;
 };

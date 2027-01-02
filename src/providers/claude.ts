@@ -1,4 +1,5 @@
-import { query } from "@anthropic-ai/claude-agent-sdk";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import path from "node:path";
 import fs from "node:fs";
@@ -6,6 +7,7 @@ import { secret } from "../core/secrets";
 import { setting } from "../core/db";
 import { DATA } from "../core/paths";
 import { TemporaryError, temporaryReason } from "../core/errors";
+import { Gate } from "../core/gate";
 import { type Job, type Work, checkpoint, work } from "../core/trace";
 
 /** Metin veya bakılacak bir jpg dosyası. */
@@ -19,22 +21,32 @@ async function* message(parts: Part[]) {
   };
 }
 
+/** Agent işinin ortasında bir arkadaşına danışır ve cevabını bekler. */
+export interface Consult { /** Sorulabilecek kişiler ve neyi bildikleri */ who: Record<string, string>; answer(to: string, question: string): Promise<string> }
+export const MAX_QUESTIONS = 2;
 /** Aynı anda en çok bu kadar Claude oturumu açılır; her biri ayrı süreçtir ve bellek tutar. */
-export const AT_ONCE = 4;
-let busy = 0;
-const line: (() => void)[] = [];
-interface Ask<T> extends Omit<Job<T>, "claude"> { schema: z.ZodType<T>; system: string; prompt: string | Part[]; web?: boolean; effort?: "low" | "medium" | "high" }
+export const AT_ONCE = 8;
+/** Arkadaşına cevap verenlerin yeri ayrıdır: soran, yerini bırakmadan bekler; aynı sıraya girseler bütün yerler soranlarla dolunca kimse ilerleyemezdi. */
+const WORK = new Gate(AT_ONCE), ANSWERS = new Gate(4);
+interface Ask<T> extends Omit<Job<T>, "claude" | "wait"> { schema: z.ZodType<T>; system: string; prompt: string | Part[]; web?: boolean; effort?: "low" | "medium" | "high"; consult?: Consult; /** Bekleyen bir arkadaşa cevap */ reply?: boolean }
 export async function askClaude<T>(o: Ask<T>): Promise<T> {
-  return work({ ...o, claude: true }, async (w) => {
-    if (busy >= AT_ONCE) await new Promise<void>((r) => line.push(r)); else busy++;
-    // Sıradaki varsa yer ona geçer, sayı değişmez.
-    try { checkpoint(); w.start(); return await session(o, w); } finally { const next = line.shift(); if (next) next(); else busy--; }
-  });
+  return work({ ...o, claude: true }, (w) => (o.reply ? ANSWERS : WORK).run(() => { checkpoint(); w.start(); return session(o, w); }, w.signal));
+}
+const ASK = "mcp__ekip__sor";
+function askTool({ who, answer }: Consult) {
+  let left = MAX_QUESTIONS;
+  // Araç, oturumun ileti döngüsünden çağrılır; cevabın da aynı videonun geçmişine yazılması için bağlam saklanır.
+  const here = AsyncLocalStorage.snapshot();
+  return createSdkMcpServer({ name: "ekip", version: "1.0.0", tools: [tool("sor", `Ekipten bir arkadaşına kısa bir soru sorar, cevabını döndürür. En çok ${MAX_QUESTIONS} soru. Kişiler: ${Object.entries(who).map(([k, x]) => `${k} (${x})`).join(", ")}`,
+    { kime: z.enum(Object.keys(who) as [string]), soru: z.string().describe("Arkadaşınla konuşur gibi, tek kısa soru") }, async ({ kime, soru }) => ({
+      content: [{ type: "text" as const, text: left-- > 0 ? await here(() => answer(kime, soru)) : "Bu işte soru hakkın bitti. Elindekilerle karar ver." }],
+    }))] });
 }
 /** Agent'ın o an ne yaptığı, oturumdan gelen iletilerden okunur. */
 function doing(b: { type: string; name?: string; input?: any }): string | null {
   if (b.type === "thinking") return "Düşünüyor";
   if (b.type !== "tool_use") return null;
+  if (b.name === ASK) return `Arkadaşına soruyor: ${b.input?.soru ?? ""}`;
   if (b.name === "WebSearch") return `Web'de arıyor: ${b.input?.query ?? ""}`;
   if (b.name !== "WebFetch") return "Yanıtını yazıyor";
   try { return `Okuyor: ${new URL(b.input.url).hostname.replace(/^www\./, "")}`; } catch { return "Sayfa okuyor"; }
@@ -60,15 +72,15 @@ async function session<T>(o: Ask<T>, w: Work): Promise<T> {
     for await (const m of query({
       prompt: typeof o.prompt === "string" ? o.prompt : message(o.prompt),
       options: {
-        abortController: ac, cwd, env, tools, allowedTools: tools,
+        abortController: ac, cwd, env, tools, allowedTools: o.consult ? [...tools, ASK] : tools, ...(o.consult ? { mcpServers: { ekip: askTool(o.consult) } } : {}),
         model: setting("claude_model") || "claude-opus-5-6",
         effort: o.effort ?? "medium",
         systemPrompt: system, settingSources: [], strictMcpConfig: true, persistSession: false,
-        permissionMode: "dontAsk", maxTurns: o.web ? 40 : 6,
+        permissionMode: "dontAsk", maxTurns: (o.web ? 40 : 6) + (o.consult ? MAX_QUESTIONS * 2 : 0),
         outputFormat: { type: "json_schema", schema: z.toJSONSchema(o.schema, { target: "draft-7" }) as Record<string, unknown> },
       },
     })) {
-      if (m.type === "assistant") for (const b of m.message.content) { const text = doing(b); if (text) { w.act(text); if (b.type === "tool_use" && /^Web|^Ok/.test(text)) steps.push(text); } }
+      if (m.type === "assistant") for (const b of m.message.content) { const text = doing(b); if (text) { w.act(text); if (b.type === "tool_use" && /^Web|^Ok|^Ark/.test(text)) steps.push(text); } }
       if (m.type !== "result") continue;
       if (m.subtype === "success" && !m.is_error && m.structured_output) {
         const answer = o.schema.parse(m.structured_output);

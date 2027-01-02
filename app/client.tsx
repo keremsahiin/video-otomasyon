@@ -54,6 +54,13 @@ export function FullText({ run, done }: { run: number; done: boolean }) {
       : <div style={{ marginTop: 8 }}>{part("Baktığı yerler", d.steps?.join("\n"))}{part("Görevi", d.system)}{part("Ona verilen", d.prompt)}{part("Yanıtı", d.output)}</div>}</details>;
 }
 
+/** Yeni söz gelince en alta iner; kullanıcı yukarıyı okuyorsa yerinde kalır. */
+export function Tail({ count, children }: { count: number; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null), low = useRef(true);
+  useEffect(() => { const b = box.current; if (b && low.current) b.scrollTop = b.scrollHeight; }, [count]);
+  return <div ref={box} className="tail" tabIndex={0} role="log" aria-label="Konuşma" onScroll={(e) => { const b = e.currentTarget; low.current = b.scrollHeight - b.scrollTop - b.clientHeight < 60; }}>{children}</div>;
+}
+
 const TOAST = "panel-mesaji";
 /** Onaylanan video listeden kalkınca formu da kalkar; mesaj bu yüzden sayfanın kendisinde durur. */
 export function Toasts() {

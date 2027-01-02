@@ -2,19 +2,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { channel, log, profile, series, updateVideo, video } from "../core/db";
 import { usedNotes, waitingNotes } from "../core/crew";
-import { Halt, checkpoint, step, work } from "../core/trace";
+import { remembers } from "../core/chat";
+import { HEAVY, TOPIC } from "../core/gate";
+import { Halt, checkpoint, step, stopSignal, together, work } from "../core/trace";
 import { ROOT, videoDir } from "../core/paths";
 import { MAX_STRETCH, VOICES, speak, squeeze, type Spoken } from "../providers/voice";
 import { CODEX, codexBusy } from "../providers/codex";
 import { TemporaryError } from "../core/errors";
 import { notify } from "../core/notify";
 import { run } from "../core/run";
-import { FPS, MAX_PACE, chartOf, paceFor, schedule } from "../core/timing";
+import { FPS, MAX_PACE, type Plan, chartOf, paceFor, schedule } from "../core/timing";
 import { approve } from "../publish/schedule";
 import { allSpoken } from "./given";
 import { PART_WISH, cleanTags, readOne } from "./plan";
-import { pickTopic, carry, usableStyles, writeScript } from "./script";
-import { addVisuals, hash } from "./footage";
+import { type Help, WORDS_PER_SECOND, pickTopic, carry, spokenLength, usableStyles, writeScript } from "./script";
+import { type Round, addVisuals, hash } from "./footage";
 import { pickMusic, renderVideo, type Sound } from "./render";
 import { checkVideo, type Quality } from "./quality";
 import { watchVideo, watched, type Watched } from "./watch";
@@ -40,15 +42,17 @@ export async function produce(id: number): Promise<void> {
       updateVideo(id, { wish: v.wish || v.topic, topic: r.topic || v.topic, angle: r.angle || "Konunun en şaşırtıcı yanı", given: r.given, min_seconds: r.min_seconds, max_seconds: r.max_seconds, target_seconds: r.target_seconds, palette: r.palette, limits: r.limits,
         requirements: [...new Set([...v.requirements.filter((x) => !x.startsWith(PART_WISH)), ...r.requirements])] });
     } else {
-      const t = await pickTopic(ch, v);
-      updateVideo(id, t);
-      log("bilgi", `Konu seçildi: ${t.topic}`, id);
+      await TOPIC.run(async () => {
+        const t = await pickTopic(ch, v!);
+        updateVideo(id, t);
+        log("bilgi", `Konu seçildi: ${t.topic}`, id);
+      }, stopSignal());
     }
     v = video(id)!;
     ch = profile(v);
   }
 
-  if (ch.team) await prepare(id, { write: writeFirst, change: readChange, texts });
+  if (ch.team) await prepare(id, { write: writeFirst, change: readChange, early: (v, s, at) => ahead(profile(v), v, s, dir, at), texts });
   else if (!v.script || v.revision) {
     step(id, "senaryo");
     if (v.revision && v.script) { await readChange(v); v = video(id)!; }
@@ -60,20 +64,23 @@ export async function produce(id: number): Promise<void> {
   const script = v.script!;
   const notes = v.notes.filter((n) => !n.startsWith("Üretim:"));
 
+  // Ses okunurken görseller hazırlanır. Sahnelerin süresi metinden hesaplanır; süresi yetmeyen çekim ses bitince tamamlanır.
   step(id, "ses");
-  const fixed = allSpoken(v.given), { voices, plan } = await work({ agent: "ses", task: `${script.scenes.length} sahneyi seslendiriyor`, tell: (r) => r.voices.map((x, i) => `${i + 1}. ${x.duration.toFixed(1)} sn, duyulan: ${x.heard}`).join("\n") }, () => timedVoices(ch, v!, script, dir, fixed));
+  const fixed = allSpoken(v.given), crew = team && crewBrief(v, team), round: Round = { failed: new Map() };
+  const [{ voices, plan }] = await together([readAloud(script, () => timedVoices(ch, v!, script, dir, fixed)), sketch(ch, v, script, dir, round)]);
 
   step(id, "gorseller");
-  const scenes: TimedScene[] = script.scenes.map((s, i) => ({ ...s, ...plan.slots[i], audio: voices[i].file, duration: voices[i].duration, words: voices[i].words, asset: null, asset_kind: null, asset_seconds: null, credit: null }));
-  await addVisuals(ch, dir, scenes, script, notes, team && { fotograf: team.plan?.tasks.fotograf ?? "", video: team.plan?.tasks.video ?? "" });
+  const scenes = timed(script, plan, voices);
+  await addVisuals(ch, dir, scenes, script, notes, crew, { failed: round.failed });
 
   step(id, "kurgu");
-  const { sound, final, thumb } = await work({ agent: "kurgu", task: "Videoyu kurguluyor", tell: () => `${(Math.max(...scenes.map((s) => s.from + s.frames)) / FPS).toFixed(1)} saniyelik video hazır` }, async (w) => {
+  const { sound, final, thumb } = await work({ agent: "kurgu", wait: true, task: "Videoyu kurguluyor", tell: () => `${(Math.max(...scenes.map((s) => s.from + s.frames)) / FPS).toFixed(1)} saniyelik video hazır` }, (w) => HEAVY.run(async () => {
+    w.start();
     w.act("Müziği ve efektleri hazırlıyor");
     const sound = await makeSound(id, ch, script, scenes, dir);
     return { sound, ...(await renderVideo(
     { scenes, hook: script.hook, accent: ch.accent, theme: ch.theme, seed: id, channel: ch.name, palette: v.palette, source: script.source_line?.trim() ?? "" }, sound, dir, w)) };
-  });
+  }, w.signal));
   for (const f of MADE_SOUNDS) fs.rmSync(path.join(dir, f), { force: true });
 
   step(id, "kontrol");
@@ -174,14 +181,14 @@ async function readChange(v: Video): Promise<void> {
 const texts = (script: Script, notes: string[]): Partial<Video> => ({
   notes, title: script.title, description: script.description, hashtags: script.hashtags.map((h) => h.replace(/[#\s]/g, "")).filter(Boolean), x_text: script.x_text,
 });
-async function writeFirst(ch: Profile, v: Video, plan: string): Promise<void> {
+async function writeFirst(ch: Profile, v: Video, plan: string, help: Help | null = null): Promise<void> {
   // Codex hakkı dolmaya yakınsa senarist baştan başka görsel seçsin; yoksa o sahneler yazıya dönerdi.
   let spared = "";
   if (!v.script && ch.image_service === CODEX && usableStyles(ch).includes("gorsel")) {
     const why = await codexBusy();
     if (why) { ch = { ...ch, styles: ch.styles.filter((s) => s !== "gorsel") }; spared = `Yapay zeka görseli kullanılmadı (${why})`; }
   }
-  const { script, notes } = await writeScript(ch, v, plan);
+  const { script, notes } = await writeScript(ch, v, plan, help);
   if (spared) { notes.push(spared); log("uyari", spared, v.id); }
   // Ekip sonradan kapatılsa da değişmeyen sahnelerin sesi ve geçişi aynı kalır.
   updateVideo(v.id, { ...texts(script, notes), script: v.script ? carry(v.script, script) : script, revision: null, ...(v.tags.length ? {} : { tags: cleanTags(script.tags ?? []) }) });
@@ -196,6 +203,30 @@ const faults = (m: Made) => (m.fields.review?.defects.length ?? 0) + unmet(m.fie
 const beats = (a: Made, b: Made) => (!a.fields.review !== !b.fields.review ? !b.fields.review : faults(a) !== faults(b) ? faults(a) < faults(b) : (a.team?.score ?? 0) > (b.team?.score ?? 0));
 const problems = (m: Made) => [...unmet(m.fields.review).map((x) => `${x.requirement}: ${x.note}`), ...(m.fields.review?.defects ?? []), ...m.errors].map((x) => `- ${x}`).join("\n");
 
+const crewBrief = (v: Video, team: Team) => ({ fotograf: `${team.plan?.tasks.fotograf ?? ""}${remembers(v.channel_id, "fotograf")}`, video: `${team.plan?.tasks.video ?? ""}${remembers(v.channel_id, "video")}` });
+/** Ses modeli işlemciyi doldurur; kurgu ve başka videonun sesi bitene kadar sırasını bekler. */
+const readAloud = <T extends { voices: Spoken[] }>(script: Pick<Script, "scenes">, job: () => Promise<T>): Promise<T> =>
+  work<T>({ agent: "ses", wait: true, task: `${script.scenes.length} sahneyi seslendiriyor`, tell: (r) => r.voices.map((x, i) => `${i + 1}. ${x.duration.toFixed(1)} sn, duyulan: ${x.heard}`).join("\n") }, (w) => HEAVY.run(() => { w.start(); return job(); }, w.signal));
+const timed = (script: Script, plan: Plan, voices: Pick<Spoken, "file" | "duration" | "words">[]): TimedScene[] =>
+  script.scenes.map((s, i) => ({ ...s, ...plan.slots[i], audio: voices[i].file, duration: voices[i].duration, words: voices[i].words, asset: null, asset_kind: null, asset_seconds: null, credit: null }));
+/** Görselleri ses bitmeden, metinden hesaplanan sürelerle hazırlar. Yalnız dosyalar kalır; yerleştirmeyi sesle birlikte asıl adım yapar. */
+async function sketch(ch: Profile, v: Video, script: Script, dir: string, round: Round): Promise<void> {
+  // Biraz uzun hesaplanır ki kesilen çekim gerçek süreye yetsin.
+  const voices = script.scenes.map((s) => ({ file: "", words: [], duration: (1.1 * spokenLength({ scenes: [s] })) / WORDS_PER_SECOND }));
+  await addVisuals(ch, dir, timed(script, schedule(voices.map((x) => x.duration), timesOf(v)), voices), script, [], ch.team ? crewBrief(v, teamOf(v)) : null, round);
+}
+/** Metin yazarı yorumları işlerken, yorum almayan sahnelerin sesi okunur ve görüntüsü aranır. Aksarsa sırası gelince yapılır. */
+async function ahead(ch: Profile, v: Video, script: Script, dir: string, at: number[]): Promise<void> {
+  if (!at.length) return;
+  const quiet = (e: unknown) => { if (e instanceof Halt) throw e; checkpoint(); };
+  const some = { scenes: at.map((i) => script.scenes[i]) };
+  await together([
+    // Ücretli ses servisi yalnız kesinleşen metni okur.
+    ch.voice_provider === "yerel" ? readAloud(some, async () => ({ voices: await speakLines(ch, { ...script, ...some }, dir) })).catch(quiet) : null,
+    sketch(ch, v, script, dir, { only: new Set(at), failed: new Map() }).catch(quiet),
+  ]);
+}
+
 /** İstekte sahnelerin saniyeleri verildiyse görüntü o anda değişir. */
 export function timesOf(v: Pick<Video, "given" | "target_seconds">): { starts: number[] | null; total: number | null } {
   const at = v.given.map((g) => g.start), end = v.given.at(-1)?.end ?? null;
@@ -204,12 +235,16 @@ export function timesOf(v: Pick<Video, "given" | "target_seconds">): { starts: n
   return { total, starts: ok && total && (at.at(-1) as number) < total - 0.5 ? (at as number[]) : null };
 }
 
-/** Seslendirmeyi üretir ve sahneleri zamana yerleştirir. Metin istenen süreye sığmıyorsa ses anlaşılır kaldığı kadar hızlanır. */
-async function timedVoices(ch: Profile, v: Video, script: Script, dir: string, fixed: boolean) {
+/** Dosya adı metne ve okunuşa göredir; erken okunan cümle asıl adımda yeniden okunmaz. */
+function speakLines(ch: Profile, script: Script, dir: string, pace = 1): Promise<Spoken[]> {
   const voice = script.voice ?? ch.voice_name, special = ({ narration, say: x }: Script["scenes"][number]) => (x && (x.text !== narration || x.speed !== 1 || x.respell.length || x.take) ? [JSON.stringify(x)] : []);
-  const say = (pace: number) => speak(ch, script.scenes.map((s) => ({
+  return speak(ch, script.scenes.map((s) => ({
     text: s.narration, say: s.say, base: path.join(dir, `ses-${hash("kirpik", ch.voice_provider, voice, s.narration, ...special(s), ...(pace > 1 ? [pace] : []))}`),
   })), pace, voice);
+}
+/** Seslendirmeyi üretir ve sahneleri zamana yerleştirir. Metin istenen süreye sığmıyorsa ses anlaşılır kaldığı kadar hızlanır. */
+async function timedVoices(ch: Profile, v: Video, script: Script, dir: string, fixed: boolean) {
+  const say = (pace: number) => speakLines(ch, script, dir, pace);
   const lengths = (l: Spoken[]) => l.map((x) => x.duration), times = timesOf(v);
   let voices = await say(1), plan = schedule(lengths(voices), times);
   const most = ch.max_seconds * FPS;

@@ -1,8 +1,11 @@
+import { nameOf } from "@/src/core/people";
 import type { Agent, Platform, Run, Step, Theme, Video, VideoStatus } from "@/src/core/types";
 export const PLATFORM: Record<Platform, string> = { youtube: "YouTube", instagram: "Instagram", x: "X", tiktok: "TikTok" };
 export const STATUS: Record<VideoStatus, string> = { sirada: "Sırada", uretiliyor: "Üretiliyor", plan_bekliyor: "Plan onayı bekliyor", durduruldu: "Durduruldu", onay_bekliyor: "Onay bekliyor", onaylandi: "Planlandı", yayinda: "Yayında", reddedildi: "Reddedildi", hata: "Hata" };
-export const STEP: Record<Step, string> = { fikir: "Konu seçiliyor", toplanti: "Ekip toplantısı", senaryo: "Araştırma ve senaryo", inceleme: "Kağıt üstü inceleme", ses: "Seslendirme", gorseller: "Görseller", kurgu: "Kurgu", kontrol: "Kontrol ve son izleme" };
+export const STEP: Record<Step, string> = { fikir: "Konu seçiliyor", toplanti: "Ekip toplantısı", senaryo: "Araştırma ve senaryo", inceleme: "Kağıt üstü inceleme", ses: "Seslendirme ve görseller", gorseller: "Görsellerin yerleşmesi", kurgu: "Kurgu", kontrol: "Kontrol ve son izleme" };
 export const ROLE: Record<Agent, string> = { fotograf: "Fotoğrafçı", video: "Videocu", metin: "Metin yazarı", ses: "Seslendirme yönetmeni", kurgu: "Kurgucu", denetci1: "1. denetçi", denetci2: "2. denetçi", izleyici: "İzleyici", planci: "Planlayan", dogruluk: "Doğruluk editörü", gorsel: "Görsel editörü", denetci: "Denetçi", cizer: "Çizer (Codex)", olcum: "Ölçüm", siz: "Siz" };
+/** Sohbette ve yorumlarda görünen ad; adı olmayanın görevi yazılır. */
+export const WHO = Object.fromEntries((Object.keys(ROLE) as Agent[]).map((a) => [a, nameOf(a) ?? ROLE[a]])) as Record<Agent, string>;
 /** Ekip kartında agent'ın işi. */
 export const JOB: Record<Agent, string> = {
   fotograf: "Telifsiz fotoğraf bulur", video: "Telifsiz video bulur", metin: "Araştırır ve metni yazar", ses: "Sesi ve okunuşu yönetir", kurgu: "Geçiş, tempo ve müziği seçer", denetci1: "Şartlardan başlayarak denetler", denetci2: "Karelerden başlayarak denetler", izleyici: "Kaydırıp geçecek biri gibi izler",

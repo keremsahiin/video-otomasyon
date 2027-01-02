@@ -31,12 +31,12 @@ test("2. üretim sürerken yazılan not sahibine gider", async () => {
 });
 test("3. durdurulan üretim keser, biten iş saklanır, sürdürülünce kaldığı yerden biter", async () => {
   await until("kurgu", () => /Kareleri çiziyor/.test(runs(first).at(-1)?.activity ?? ""), 240);
-  const written = writes(), meetings = calls("summary,tasks").length, dir = path.join(e.data, "videolar", String(first)), voices = () => fs.readdirSync(dir).filter((f) => f.endsWith(".wav") && f.startsWith("ses-")).map((f) => `${f}${fs.statSync(path.join(dir, f)).mtimeMs}`).sort(), before = voices();
+  const written = writes(), meetings = calls("summary,tasks,research,look").length, dir = path.join(e.data, "videolar", String(first)), voices = () => fs.readdirSync(dir).filter((f) => f.endsWith(".wav") && f.startsWith("ses-")).map((f) => `${f}${fs.statSync(path.join(dir, f)).mtimeMs}`).sort(), before = voices();
   await go(`/videolar/${first}/ekip`); await btn("Durdur").click(); await toast("Durduruluyor"); await until("durdu", () => status(first) === "durduruldu", 20);
   assert.equal(one("SELECT hold FROM videos WHERE id = ?", first).hold, null); assert.ok(runs(first).every((r) => r.ended_at)); assert.ok(!e.lines("bildirim.txt").some((l) => /üretilemedi/.test(l)));
   await btn("Sürdür").waitFor(); await go("/"); await page.locator("td .badge.durduruldu").waitFor(); await go("/ekip"); await page.getByText("Sizi bekleyenler").waitFor(); await go(`/videolar/${first}`); await btn("Reddet").waitFor();
   await btn("Sürdür").click(); await toast("kaldığı yerden sürecek"); await ready(first);
-  assert.equal(calls("summary,tasks").length, meetings); assert.equal(writes() >= written, true); assert.ok(before.every((f) => voices().includes(f)), "hazır sesler yeniden okunmaz");
+  assert.equal(calls("summary,tasks,research,look").length, meetings); assert.equal(writes() >= written, true); assert.ok(before.every((f) => voices().includes(f)), "hazır sesler yeniden okunmaz");
 });
 test("4. geçmiş taslak taslak okunur, tam metin açılır, her çağrı kayıtlıdır", async () => {
   const l = runs(first), claude = l.filter((r) => r.claude && r.agent !== "siz" && r.status === "bitti").length;

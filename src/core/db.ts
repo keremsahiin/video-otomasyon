@@ -115,6 +115,16 @@ function prepare(d: DatabaseSync) {
       id INTEGER PRIMARY KEY AUTOINCREMENT, video_id INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE, agent TEXT NOT NULL,
       scene INTEGER NOT NULL DEFAULT 0, text TEXT NOT NULL, at TEXT NOT NULL, used_at TEXT, run_id INTEGER
     );
+    CREATE TABLE IF NOT EXISTS agent_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, video_id INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE, round INTEGER NOT NULL DEFAULT 0, draft INTEGER NOT NULL DEFAULT 1,
+      by_agent TEXT NOT NULL, to_agent TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL, text TEXT NOT NULL, reply_to INTEGER, at TEXT NOT NULL,
+      changes TEXT NOT NULL DEFAULT '[]', applied_at TEXT, answered_at TEXT, error TEXT, attempts INTEGER NOT NULL DEFAULT 0, retry_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS agent_messages_video ON agent_messages(video_id, id);
+    CREATE TABLE IF NOT EXISTS agent_lessons (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE, agent TEXT NOT NULL, text TEXT NOT NULL,
+      video_id INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE, at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS notices (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS services (
@@ -140,6 +150,8 @@ function prepare(d: DatabaseSync) {
   addColumn("channels", "team", "INTEGER NOT NULL DEFAULT 1");
   addColumn("channels", "plan_approval", "INTEGER NOT NULL DEFAULT 0");
   addColumn("videos", "hold", "TEXT");
+  // 1.6.0: ders yalnız bundan sonra biten videolardan çıkarılır.
+  if (addColumn("videos", "learned", "INTEGER NOT NULL DEFAULT 0")) d.exec("UPDATE videos SET learned = 1 WHERE file IS NOT NULL");
   // Tek komut: iki süreç birden boş veritabanı görse de kanal bir kez eklenir.
   d.prepare("INSERT INTO channels (name, prompt) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM channels)").run(
     "İlk kanal",
@@ -295,11 +307,12 @@ export function createVideo(topicId: number, subject = "", o: { angle?: string; 
   return Number(db().prepare("INSERT INTO videos (channel_id, topic_id, topic, angle, series_id, part, requirements, tags, wish, given, min_seconds, max_seconds, target_seconds, palette, limits, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .run(t.channel_id, topicId, subject, o.angle ?? "", o.series ?? null, part, JSON.stringify(o.requirements ?? []), JSON.stringify(o.tags ?? []), o.wish ?? "", JSON.stringify(o.given ?? []), o.min_seconds ?? null, o.max_seconds ?? null, o.target_seconds ?? null, o.palette ? JSON.stringify(o.palette) : null, JSON.stringify(o.limits ?? []), now()).lastInsertRowid);
 }
-/** Sıradaki videoyu tek işlemde sahiplenir; iki işçi açılsa bile aynı video iki kez üretilmez. */
+/** Sıradaki videoyu tek işlemde sahiplenir; aynı video iki kez üretilmez. Serinin bölümleri birlikte üretilmez: sonraki, öncekinin metnine bakar. */
 export function claimNextVideo(): Video | null {
   const r = db().prepare(
     `UPDATE videos SET status = 'uretiliyor', attempts = attempts + 1, error = NULL, hold = NULL
-     WHERE id = (SELECT id FROM videos WHERE status = 'sirada' AND (retry_at IS NULL OR retry_at <= ?) ORDER BY id LIMIT 1)
+     WHERE id = (SELECT id FROM videos WHERE status = 'sirada' AND (retry_at IS NULL OR retry_at <= ?)
+       AND NOT EXISTS (SELECT 1 FROM videos b WHERE b.series_id = videos.series_id AND b.status = 'uretiliyor') ORDER BY id LIMIT 1)
      RETURNING *`).get(now()) as Row | undefined;
   return r ? toVideo(r) : null;
 }

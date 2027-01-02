@@ -7,9 +7,13 @@ import { notify } from "../core/notify";
 import { DB_DIR } from "../core/paths";
 import { TemporaryError } from "../core/errors";
 import { Halt, producing } from "../core/trace";
+import { chatNext, learnNext } from "../pipeline/chat";
 import { planNext } from "../pipeline/plan";
 import { produce } from "../pipeline/produce";
 import { publishDue, recoverPosts, refreshStats } from "../publish/run";
+
+/** Birlikte üretilen video sayısı. */
+export const AT_ONCE = 2;
 
 const PID = path.join(DB_DIR, "isci.pid");
 function singleInstance() {
@@ -101,7 +105,10 @@ function main() {
   every(5, "Çalışma işareti", () => setSetting("isci_nabiz", new Date().toISOString()));
   every(30, "Günlük plan", planDay);
   every(3, "İstek planı", planNext);
-  every(4, "Üretim", produceNext);
+  // Claude'un yanıtı beklenirken ikinci video ilerler; seslendirme ve kurgu kendi aralarında sıraya girer.
+  for (let n = 0; n < AT_ONCE; n++) every(4, "Üretim", produceNext);
+  every(2, "Sohbet", chatNext);
+  every(20, "Deneyim", learnNext);
   every(20, "Paylaşım", publishDue);
   every(300, "İstatistik", refreshStats);
   every(3600, "Yedek", () => backup());

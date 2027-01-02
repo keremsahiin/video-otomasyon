@@ -5,6 +5,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { setting } from "../core/db";
 import { DB_DIR, ROOT } from "../core/paths";
+import { DRAWING } from "../core/gate";
 import { type Work, work } from "../core/trace";
 
 /** `image_service` alanında Codex'i gösteren değer. */
@@ -143,7 +144,7 @@ const NEVER = "Absolutely no text, letters, numbers, captions, logos, brand mark
  */
 export async function codexDraw(jobs: Drawing[], keep: (j: Drawing) => Promise<void> = async () => {}): Promise<Map<string, Error | null>> {
   if (!jobs.length) return new Map();
-  return work({ agent: "cizer", task: `${jobs.length} görsel çiziyor`, tell: (out) => jobs.map((j) => `${out.get(j.file) ? `Çizilemedi (${out.get(j.file)!.message})` : "Çizildi"}: ${j.prompt.split("\n")[0]}`).join("\n") }, (w) => draw(jobs, keep, w));
+  return work({ agent: "cizer", wait: true, task: `${jobs.length} görsel çiziyor`, tell: (out) => jobs.map((j) => `${out.get(j.file) ? `Çizilemedi (${out.get(j.file)!.message})` : "Çizildi"}: ${j.prompt.split("\n")[0]}`).join("\n") }, (w) => DRAWING.run(() => { w.start(); return draw(jobs, keep, w); }, w.signal));
 }
 async function draw(jobs: Drawing[], keep: (j: Drawing) => Promise<void>, w: Work): Promise<Map<string, Error | null>> {
   const out = new Map<string, Error | null>();

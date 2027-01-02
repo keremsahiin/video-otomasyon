@@ -21,7 +21,7 @@ test("2. kusur eşitse izleyicinin daha çok beğendiği taslak gelir", async ()
   const v = get(a); assert.equal(v.team.drafts.length, 4); assert.deepEqual(cuts(v).map((d: any) => [d.score, d.missing]), [[7, 1], [5, 1], [5, 1]]); assert.equal(v.team.best, 2);
 });
 test("3. Claude hakkı incelemede dolarsa video bekler, kaldığı yerden sürer; yarıda kesilen üretim toplantıyı yinelemez", async () => {
-  const meetings = calls("summary,tasks").length;
+  const meetings = calls("summary,tasks,research,look").length;
   fs.writeFileSync(path.join(e.dir, "kota"), "");
   const a = await order("Mürekkep balığı");
   await until("kağıt", () => JSON.parse(one("SELECT team FROM videos WHERE id = ?", a).team ?? "null")?.drafts.length === 1, 300);
@@ -29,6 +29,6 @@ test("3. Claude hakkı incelemede dolarsa video bekler, kaldığı yerden sürer
   await until("bekliyor", () => /kullanım sınırı/.test(one("SELECT error FROM videos WHERE id = ?", a).error ?? ""), 500);
   assert.equal(get(a).team.drafts.length, 1, "izlenmeyen kurgu taslak sayılmaz");
   fs.rmSync(path.join(e.dir, "kota")); await go(`/onay?v=${a}`); await go(`/videolar/${a}`); await btn("Şimdi dene").click(); await toast("yeniden sıraya");
-  await ready(a); assert.equal(get(a).team.drafts.length, 3); assert.equal(calls("summary,tasks").length, meetings + 1);
+  await ready(a); assert.equal(get(a).team.drafts.length, 3); assert.equal(calls("summary,tasks,research,look").length, meetings + 1);
 });
 test("4. hiçbir sayfada tarayıcı hatası çıkmadı", () => assert.deepEqual(e.errors, []));

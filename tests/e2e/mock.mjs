@@ -22,11 +22,27 @@ const wishOf = (wish) => {
 };
 /** Ekip: toplantı, kağıt üstü inceleme, iki denetçi, izleyici, ses ve kurgu planı. Davranışı konudaki sözler seçer. */
 const ROLES = ["fotograf", "video", "metin", "ses", "kurgu", "denetci1", "denetci2", "izleyici"];
-const crewAnswer = (keys, prompt, images) => {
+const PEOPLE = { Selim: "planci", Defne: "metin", Deniz: "fotograf", "Rüzgar": "video", Ozan: "ses", Mert: "kurgu", "Nilgün": "denetci1", Tuna: "denetci2", Ece: "izleyici", "Aslı": "dogruluk" };
+/** Ekip sözü ve itiraz alanı işin türünü değiştirmez; yalnız onları isteyen iş kendi adıyla kalır. */
+const kind = (schema) => { const all = Object.keys(schema.properties), rest = all.filter((k) => k !== "say" && k !== "objections"); return rest.length ? rest : all; };
+const crewAnswer = (keys, prompt, images, self) => {
   const has = (...k) => k.length === keys.length && k.every((x) => keys.includes(x)), note = (to, scene, issue, serious = false) => ({ to, scene, issue, fix: `${issue} giderilsin`, serious });
   const ask = [...(prompt.match(/Şu sahneler için karar ver: ([\d, ]+)/)?.[1] ?? "").matchAll(/\d+/g)].map(Number), again = /Sana gelen yorumlar/.test(prompt);
+  if (has("say")) return { say: `${self} cevabı: stokta var` };
+  if (has("objections")) return { objections: /İTİRAZ/.test(prompt) ? [1, 2, 3].map((no) => ({ no, say: `Defne itirazı ${no}` })) : [] };
+  if (has("decision", "fix")) return { decision: { denetci1: "vazgec", denetci2: "israr", izleyici: "orta" }[self], fix: self === "izleyici" ? "Orta yol bulunsun" : "" };
+  if (has("replies")) return { replies: self === "kurgu" ? [{ to: "fotograf", stance: "karsi", say: "Uzun plan tempoyu düşürür" }, { to: "kurgu", stance: "ekliyor", say: "kendime" }] : self === "ses" ? [{ to: "metin", stance: "ekliyor", say: "Cümleler kısa olsun" }] : [] };
+  if (has("leads")) return { leads: [{ no: 1, shows: "Kayalıkta ahtapot" }] };
+  if (has("tip", "voice") || has("tip")) return { tip: `${self} önerisi`, voice: "M2" };
+  if (has("replies", "changes")) {
+    const said = prompt.match(/<soz>\n([\s\S]*)\n<\/soz>/)[1], n = Number(said.match(/sahne (\d+)/)?.[1] ?? 0);
+    if (/KOTA/.test(said) && fs.existsSync(path.join(dir, "kota"))) return { hata: "usage limit reached" };
+    if (/BOZUK/.test(said)) return { hata: "deneme hatası" };
+    return { replies: [{ by: "ses", say: `Duydum: ${said}` }], changes: /DEĞİŞSİN/.test(said) ? [{ to: "ses", scene: n, text: said }, { to: "izleyici", scene: 0, text: "izleyiciye" }] : [] };
+  }
+  if (has("lessons")) return { lessons: [{ agent: "kurgu", text: `Ders ${(prompt.match(/^\d+\. Mert: /gm) ?? []).length + 1}`, replaces: 0, say: "Bunu aklımda tutarım" }, { agent: "kurgu", text: "ikinci ders sayılmaz", replaces: 0, say: "" }, { agent: "metin", text: "Açılış kısa olsun", replaces: 0, say: "" }] };
   if (has("view", "proposals", "risks")) return { view: "Ahtapotu anlatan kısa video", proposals: ["Deniz altı görüntüsü"], risks: [] };
-  if (has("summary", "tasks")) return { summary: "Üç kalpli canlı, üç sahnede.", tasks: Object.fromEntries(ROLES.map((r) => [r, `${r} görevi`])) };
+  if (has("summary", "tasks", "research", "look")) return { research: ["Kaç kalbi var?", "Kolları nasıl çalışır?", "Nerede yaşar?"], look: { fotograf: [{ search: "octopus reef", named: false }], video: ["octopus swimming", "octopus swimming"] }, summary: "Üç kalpli canlı, üç sahnede.", tasks: Object.fromEntries(ROLES.map((r) => [r, `${r} görevi`])) };
   if (has("voice", "scenes")) return { voice: again ? "M5" : "M2", scenes: ask.map((scene) => { const text = prompt.match(new RegExp(`^${scene}\\. (.*?)(?: \\(şimdiki okunuş.*)?$`, "m"))[1]; return { scene, text: scene === 1 ? text.replace(/\.$/, "...") : scene === 2 ? `${text} Fazladan kelime.` : text, speed: again ? 0.95 : 1.05, respell: [] }; }) };
   if (has("music", "effects", "scenes")) return { music: "epik", effects: true, scenes: ask.map((scene) => ({ scene, enter: again ? "perde" : "solma", pace: "normal", chart: null })) };
   if (has("changes")) return { changes: [{ scene: 2, shot: 1, search: "octopus closeup", show: "an octopus" }] };
@@ -43,9 +59,13 @@ const crewAnswer = (keys, prompt, images) => {
   }
   return null;
 };
-globalThis.__claude = (prompt, schema, images) => {
-  const keys = Object.keys(schema.properties);
-  record({ claude: keys.join(","), resim: images, prompt: prompt.slice(0, 6000), anahtar: process.env.ANTHROPIC_API_KEY ?? null });
+globalThis.__claude = (prompt, schema, images, system) => {
+  const self = PEOPLE[system.match(/Adın ([^;]+);/)?.[1]], full = schema.properties, r = answer(prompt, schema, images, self, system);
+  return r.hata ? r : { ...("say" in full ? { say: self ? `${self} sözü` : "" } : {}), ...("objections" in full ? { objections: [] } : {}), ...r };
+};
+const answer = (prompt, schema, images, self, system) => {
+  const keys = kind(schema);
+  record({ claude: keys.join(","), kim: self, resim: images, prompt: prompt.slice(0, 6000), sistem: system.slice(0, 2500), anahtar: process.env.ANTHROPIC_API_KEY ?? null });
   const topic = prompt.match(/^Konu: .*/m)?.[0] ?? "";
   if (/BOZUK/.test(topic)) return { hata: "deneme hatası" };
   if (/KOTA/.test(topic)) return { hata: "usage limit reached" };
@@ -61,7 +81,7 @@ globalThis.__claude = (prompt, schema, images) => {
     return { ...own, topic: wish.slice(0, 200), angle: "Merak", text_change: own.scenes.length > 1 ? "tamami" : own.scenes.length || /metni değiştir/.test(wish) ? "bir_kismi" : "yok", requirements: change ? [] : [`Bu bölümde istenen: ${wish.slice(0, 200)}`, ...own.requirements] };
   }
   if (keys.includes("picks")) return { picks: [...prompt.matchAll(/^SAHNE (\d+)/gm)].map((m) => ({ scene: Number(m[1]), choices: [1, 2, 3].map((no) => ({ no, focus_x: 30, focus_y: 60, fit: 4 })), again: "" })) };
-  const crew = crewAnswer(keys, prompt, images);
+  const crew = crewAnswer(keys, prompt, images, self);
   if (crew) return crew;
   if (keys.includes("defects")) {
     const wanted = [...prompt.split("İstenen şartlar:")[1].matchAll(/^(\d+)\. (.*)$/gm)], tries = Number(prompt.match(/Düzeltilmiş cümle (\d)/)?.[1] ?? 0), fixed = tries > 0, mark = (ok) => (ok ? "karsilandi" : "eksik");
@@ -116,23 +136,33 @@ globalThis.__claude = (prompt, schema, images) => {
     description: "Açıklama metni.", hashtags: ["#ahtapot", "deniz canlısı"], x_text: "X metni", sources: [{ claim: "Üç kalp", url: "https://kaynak.example/a" }],
   };
 };
-globalThis.__bekle = async (keys, o) => {
-  const f = path.join(dir, "claude-bekle"), held = () => { try { return fs.readFileSync(f, "utf8").trim() === keys; } catch { return false; } };
+/** Dosyanın her satırı bekletilecek bir iş türüdür. */
+globalThis.__bekle = async (schema, o) => {
+  const keys = kind(schema).join(",");
+  const f = path.join(dir, "claude-bekle"), held = () => { try { return fs.readFileSync(f, "utf8").trim().split("\n").includes(keys); } catch { return false; } };
   while (held()) { if (o.abortController.signal.aborted) throw new Error("aborted"); await new Promise((r) => setTimeout(r, 50)); }
 };
 registerHooks({
   resolve: (spec, ctx, next) => (spec === "@anthropic-ai/claude-agent-sdk" ? { url: "taklit:claude", shortCircuit: true } : next(spec, ctx)),
   load: (url, ctx, next) => (url === "taklit:claude" ? {
     format: "module", shortCircuit: true,
-    source: `export async function* query({ prompt, options }) {
+    source: `export const tool = (name, about, shape, run) => ({ name, run }), createSdkMcpServer = (o) => o;
+    export async function* query({ prompt, options }) {
       if (options.env.ANTHROPIC_API_KEY) throw new Error("API anahtarı sızdı");
       if (options.tools.some((t) => !["WebSearch", "WebFetch"].includes(t))) throw new Error("Fazla araç açık");
       let text = prompt, images = 0;
       if (typeof prompt !== "string") { text = ""; for await (const m of prompt) for (const c of m.message.content) c.type === "text" ? (text += c.text + "\\n") : images++; }
       if (options.tools.length) yield { type: "assistant", message: { content: [{ type: "tool_use", name: "WebSearch", input: { query: "ahtapot kalbi" } }] } };
       // "claude-bekle" dosyasındaki alanları isteyen iş, dosya silinene veya iş kesilene kadar bekler.
-      await globalThis.__bekle(Object.keys(options.outputFormat.schema.properties).join(","), options);
-      const r = globalThis.__claude(text + "\\n" + (options.systemPrompt.match(/Kanal sahibi[^]*$/)?.[0] ?? ""), options.outputFormat.schema, images);
+      await globalThis.__bekle(options.outputFormat.schema, options);
+      // Konusunda SORU geçen videoda danışabilen her agent üç kez sorar; üçüncüsü geri çevrilir.
+      const ask = options.mcpServers?.ekip.tools[0];
+      if (Boolean(ask) !== options.allowedTools.includes("mcp__ekip__sor")) throw new Error("Soru aracının izni yanlış");
+      if (ask && /^Konu: .*SORU/m.test(text)) for (const soru of ["Hangi çekim var?", "Peki gece çekimi?", "Bir de şu?"]) {
+        yield { type: "assistant", message: { content: [{ type: "tool_use", name: "mcp__ekip__sor", input: { kime: "izleyici", soru } }] } };
+        text += "\\nCEVAP: " + (await ask.run({ kime: "izleyici", soru })).content[0].text;
+      }
+      const r = globalThis.__claude(text + "\\n" + (options.systemPrompt.match(/Kanal sahibi[^]*$/)?.[0] ?? ""), options.outputFormat.schema, images, options.systemPrompt);
       yield r.hata ? { type: "result", subtype: "error_during_execution", is_error: true, errors: [r.hata] } : { type: "result", subtype: "success", is_error: false, structured_output: r };
     }` } : next(url, ctx)),
 });

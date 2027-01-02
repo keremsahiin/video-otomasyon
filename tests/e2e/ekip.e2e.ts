@@ -15,7 +15,7 @@ test("1. video üç taslaktan geçer, her yorum sahibine gider, ses ve geçişle
   await go("/"); await page.getByText(/^2\. taslak: /).first().waitFor({ timeout: 180_000 }); await page.locator(".steps[aria-label$='/ 8']").first().waitFor();
   await ready(first);
   const v = get(first), t = v.team;
-  assert.equal(calls("view,proposals,risks").length, 8); assert.equal(calls("summary,tasks").length, 1);
+  assert.equal(calls("view,proposals,risks").length, 8); assert.equal(calls("summary,tasks,research,look").length, 1);
   assert.deepEqual(t.drafts.map((d: any) => [d.no, d.kind]), [[1, "kagit"], [2, "kurgu"], [3, "kurgu"]]); assert.equal(t.best, 3); assert.deepEqual(t.todo, []); assert.equal(v.repaired, 1);
   // Kağıt üstünde iki denetçi ve izleyici; her kurguda yine üçü.
   assert.deepEqual([...new Set(t.drafts[0].notes.map((n: any) => `${n.by}>${n.to}`))].sort(), ["denetci1>kurgu", "denetci1>metin", "denetci2>kurgu", "denetci2>metin", "izleyici>video"]);
@@ -46,12 +46,12 @@ test("2. onay ekranında ekibin çalışması okunur", async () => {
   await page.emulateMedia({ colorScheme: "light" }); await page.setViewportSize({ width: 1280, height: 1000 });
 });
 test("3. değişiklik isteği yalnız işin sahibine gider; metin, görüntü ve toplantı yenilenmez", async () => {
-  const before = get(first), meetings = calls("summary,tasks").length, written = writes(), paper = calls("notes").length;
+  const before = get(first), meetings = calls("summary,tasks,research,look").length, written = writes(), paper = calls("notes").length;
   await go(`/onay?v=${first}`); await page.getByLabel("Şunu değiştir").fill("İkinci cümleyi daha yavaş oku"); await btn("Değiştir ve yeniden üret").click(); await toast("Değişiklik alındı");
   await until("başladı", () => one("SELECT status FROM videos WHERE id = ?", first).status !== "onay_bekliyor", 20); await ready(first);
   const v = get(first);
   assert.deepEqual(v.team.drafts.map((d: any) => d.kind), ["istek", "kurgu"]); assert.equal(v.team.drafts[0].notes[0].by, "siz"); assert.equal(v.team.drafts[0].notes[0].done, true); assert.equal(v.repaired, 0); assert.equal(v.team.changing, false);
-  assert.equal(calls("summary,tasks").length, meetings); assert.equal(calls("notes").length, paper + 1, "kağıt üstü inceleme yinelenmez"); assert.equal(writes(), written);
+  assert.equal(calls("summary,tasks,research,look").length, meetings); assert.equal(calls("notes").length, paper + 1, "kağıt üstü inceleme yinelenmez"); assert.equal(writes(), written);
   assert.deepEqual(v.script.scenes.map((s: any) => s.narration), before.script.scenes.map((s: any) => s.narration)); assert.ok(v.script.scenes[1].say.take >= 1); assert.deepEqual(v.script.scenes[0], before.script.scenes[0]);
 });
 test("3b. yalnız renk isteyen değişiklik kimseye iş çıkarmaz, renk uygulanır", async () => {
@@ -64,8 +64,8 @@ test("3b. yalnız renk isteyen değişiklik kimseye iş çıkarmaz, renk uygulan
 test("4. ekip ayardan kapatılınca kısa yol çalışır", async () => {
   await go("/kanal"); assert.ok(await page.getByLabel("Tam ekip çalışsın").isChecked()); await page.getByLabel("Tam ekip çalışsın").uncheck(); await btn("Ayarları kaydet").click(); await toast("Ayarlar kaydedildi");
   await page.reload(); assert.equal(await page.getByLabel("Tam ekip çalışsın").isChecked(), false);
-  const meetings = calls("summary,tasks").length, a = await order("Yunusun uykusu"); await ready(a);
-  const v = get(a); assert.equal(v.team, null); assert.equal(v.script.voice, undefined); assert.equal(calls("summary,tasks").length, meetings);
+  const meetings = calls("summary,tasks,research,look").length, a = await order("Yunusun uykusu"); await ready(a);
+  const v = get(a); assert.equal(v.team, null); assert.equal(v.script.voice, undefined); assert.equal(calls("summary,tasks,research,look").length, meetings);
   await go(`/onay?v=${a}`); assert.equal(await page.locator(".crew").count(), 0);
   await go("/kanal"); await page.getByLabel("Tam ekip çalışsın").check(); await btn("Ayarları kaydet").click(); await toast("Ayarlar kaydedildi"); assert.equal(one("SELECT team FROM channels").team, 1);
 });

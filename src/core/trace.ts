@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { db, now, setStep, video } from "./db";
 import { VIDEOS, videoDir } from "./paths";
-import { type Agent, type Run, type Step, draftNo } from "./types";
+import { TemporaryError } from "./errors";
+import { type Agent, type Message, type Run, type Step, draftNo } from "./types";
 
 /** Üretim kullanıcı yüzünden durdu: hata değildir, yeniden denenmez. `status` videonun geçeceği durumdur. */
 export class Halt extends Error { constructor(readonly status: "durduruldu" | "plan_bekliyor") { super("Üretim durduruldu"); } }
@@ -30,6 +31,12 @@ export async function producing<T>(id: number, job: () => Promise<T>): Promise<T
 export const stopSignal = () => store.getStore()?.stop.signal;
 /** Hatayı yakalayıp yoluna devam eden adımlar durdurma isteğini de yutmasın diye her adımın başında sorulur. */
 export function checkpoint() { if (stopSignal()?.aborted) throw new Halt("durduruldu"); }
+/** Birlikte yürüyen işler. Biri bozulsa da ötekiler bitmeden dönmez: arkada kalan iş, yeniden deneme başlayınca aynı dosyaya yazardı. */
+export async function together<T extends readonly unknown[] | []>(jobs: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]> }> {
+  const all = await Promise.allSettled(jobs), bad = all.flatMap((x) => (x.status === "rejected" ? [x.reason] : []));
+  if (bad.length) throw bad.find((e) => e instanceof Halt) ?? bad.find((e) => e instanceof TemporaryError) ?? bad[0];
+  return all.map((x) => (x as PromiseFulfilledResult<unknown>).value) as { -readonly [P in keyof T]: Awaited<T[P]> };
+}
 export function step(id: number, s: Step) { checkpoint(); setStep(id, s); }
 
 export interface Work {
@@ -49,16 +56,30 @@ const SILENT: Work = { start() {}, act() {}, keep() {}, again: "" };
 export const detailFile = (video: number, run: number) => path.join(VIDEOS, String(video), `ekip-${run}.json`);
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
-export interface Job<T> { agent: Agent; task: string; /** Sonucun panelde okunacak hâli */ tell?: (r: T) => string; /** Claude oturumu: çalışırken kesilip yeniden yaptırılabilir ve sıra bekleyebilir. */ claude?: boolean }
+const draftOf = (id: number) => { const v = video(id); return v?.team ? draftNo(v.team) : (v?.repaired ?? 0) + 1; };
+
+export type Said = Pick<Message, "by_agent" | "kind" | "text"> & Partial<Pick<Message, "to_agent" | "reply_to" | "changes">>;
+/** Ekip sohbetine yazar. Dönen numara, yanıtın hangi söze verildiğini göstermek içindir. */
+export function post(videoId: number, m: Said, round = (db().prepare("SELECT count(*) n FROM agent_runs WHERE video_id = ? AND agent = 'siz' AND claude = 1").get(videoId) as { n: number }).n): number {
+  return Number(db().prepare("INSERT INTO agent_messages (video_id, round, draft, by_agent, to_agent, kind, text, reply_to, changes, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(videoId, round, draftOf(videoId), m.by_agent, m.to_agent ?? "", m.kind, short(m.text.trim(), 2000), m.reply_to ?? null, JSON.stringify(m.changes ?? []), now()).lastInsertRowid);
+}
+/** Üretimdeki bir agent'ın sözü. Boş söz yazılmaz. */
+export function say(by: Agent, to: Agent | "", kind: Message["kind"], text: string, reply: number | null = null): number | null {
+  const c = store.getStore();
+  return c && text.trim() ? post(c.video, { by_agent: by, to_agent: to, kind, text, reply_to: reply }, c.round) : null;
+}
+
+export interface Job<T> { agent: Agent; task: string; /** Sonucun panelde okunacak hâli */ tell?: (r: T) => string; /** Claude oturumu: çalışırken kesilip yeniden yaptırılabilir ve sıra bekleyebilir. */ claude?: boolean; /** Claude değil ama sıra bekler. */ wait?: boolean }
 /** Agent'ın tek bir işi. Üretim dışında çağrılırsa (ör. paneldeki deneme düğmesi) kayıt tutulmaz. */
 export async function work<T>(o: Job<T>, job: (w: Work) => Promise<T>): Promise<T> {
   const c = store.getStore();
   if (!c) return job(SILENT);
   for (let again = ""; ; ) {
     checkpoint();
-    const v = video(c.video), own = new AbortController();
+    const own = new AbortController(), queued = o.claude || o.wait;
     const id = Number(db().prepare("INSERT INTO agent_runs (video_id, round, draft, agent, task, status, claude, at, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(c.video, c.round, v?.team ? draftNo(v.team) : (v?.repaired ?? 0) + 1, o.agent, o.task, o.claude ? "sirada" : "calisiyor", o.claude ? 1 : 0, now(), o.claude ? null : now()).lastInsertRowid);
+      .run(c.video, c.round, draftOf(c.video), o.agent, o.task, queued ? "sirada" : "calisiyor", o.claude ? 1 : 0, now(), queued ? null : now()).lastInsertRowid);
     const end = (status: Run["status"], result: string) => db().prepare("UPDATE agent_runs SET status = ?, result = ?, activity = '', ended_at = ? WHERE id = ?").run(status, short(result, 6000), now(), id);
     let said = "";
     c.live.set(id, own);

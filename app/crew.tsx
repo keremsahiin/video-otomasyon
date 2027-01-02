@@ -4,7 +4,7 @@ import { OPEN, isRole, isWorker, notesOf, outcome } from "@/src/core/crew";
 import { type Agent, CRITICS, type Role, type Run, type Video, WORKERS } from "@/src/core/types";
 import { decidePlan, meetAgain, redoWork, resumeWork, sendNote, stopWork } from "./actions-crew";
 import { ActionForm, FullText, Since, Submit } from "./client";
-import { JOB, ROLE, RUN, label, span, when } from "./lib";
+import { JOB, ROLE, RUN, WHO, label, span, when } from "./lib";
 
 const ROLES: Role[] = [...WORKERS, ...CRITICS];
 const clock = (s: string) => new Date(s).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -54,7 +54,7 @@ export function Cards({ v, list }: { v: Video; list: Run[] }) {
     const open = OPEN.includes(v.status) && !(v.status === "onay_bekliyor" && !isWorker(a));
     return (
       <section key={a} className={live.some((r) => r.status === "calisiyor") ? "on" : ""} aria-label={ROLE[a]}>
-        <h3><i className="lamp" aria-hidden />{ROLE[a]}</h3><p className="small soft">{JOB[a]}</p>
+        <h3><i className="lamp" aria-hidden />{WHO[a]}</h3><p className="small soft">{WHO[a] === ROLE[a] ? "" : `${ROLE[a]}. `}{JOB[a]}</p>
         {live.length ? live.map((r) => <div key={r.id}><Doing r={r} />{r.claude && !r.again ? <RedoNow r={r} /> : r.again ? <p className="small soft">Kesiliyor…</p> : null}</div>)
           : <p className="doing soft">{last ? <>Boşta. Son işi: {last.task} <span className="small">({clock(last.ended_at!)}, {span(last)})</span></> : "Boşta, bu videoda henüz iş yapmadı"}</p>}
         {team && open && isRole(a) ? <NoteForm v={v} agent={a} /> : null}

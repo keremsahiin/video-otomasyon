@@ -14,7 +14,7 @@ Her geliştirme beş aşamadan geçer: analiz → plan → build → review + tr
 | [006](gelistirmeler/006-pixabay-gercek/) | Pixabay ile gerçek görüntü | Bitti | Bitti, onaylandı | Bitti | Bitti | Bitti | Tamamlandı, 1 Ocak 2027, v1.3.1 |
 | [007](gelistirmeler/007-agent-ekibi/) | Agent ekibi | Bitti | Bitti, onaylandı | Bitti | Bitti | Bitti | Tamamlandı, 1 Ocak 2027, v1.4.0 |
 | [008](gelistirmeler/008-ekip-takibi-docker/) | Ekip takibi ve Docker | Bitti | Bitti, onaylandı | Bitti | Bitti | Bitti | Tamamlandı, 1 Ocak 2027, v1.5.0 |
-| [009](gelistirmeler/009-es-zamanli-ekip/) | Eş zamanlı ekip | Bitti | Onay bekliyor | | | | Sürüyor |
+| [009](gelistirmeler/009-es-zamanli-ekip/) | Eş zamanlı ekip | Bitti | Bitti, onaylandı | Sürüyor | | | Sürüyor |
 
 ## Klasör düzeni
 

@@ -3,7 +3,7 @@ import { channel, channels, series, topic, topics, viewsOf } from "@/src/core/db
 import { type Draft, type Limit, STEPS, type Review, type Role, type Series, type Step, type TeamNote, type Topic, type Video, draftNo } from "@/src/core/types";
 import { requestVideos } from "./actions-topics";
 import { ActionForm, Submit } from "./client";
-import { ROLE, STATUS, STEP, label, n } from "./lib";
+import { ROLE, STATUS, WHO, STEP, label, n } from "./lib";
 
 export const accentOf = (t: Topic) => t.accent ?? channel(t.channel_id).accent;
 export const Dot = ({ t }: { t: Topic }) => <i className="dot" aria-hidden style={{ background: accentOf(t) }} />;
@@ -71,11 +71,11 @@ export function Crew({ v }: { v: Video }) {
   const t = v.team;
   if (!t || (!t.plan && !t.drafts.length)) return null;
   const drafts = t.drafts.filter((d) => d.kind !== "istek").length, notes = t.drafts.reduce((k, d) => k + d.notes.length, 0);
-  const row = (x: TeamNote, i: number) => <li key={i}><b>{ROLE[x.by]} → {ROLE[x.to]}{x.scene ? `, sahne ${x.scene}` : ""}{x.done === undefined ? "" : x.done ? " (yapıldı)" : " (yapılmadı)"}</b><Long text={x.issue} />{x.fix ? <small>{x.fix}</small> : null}</li>;
+  const row = (x: TeamNote, i: number) => <li key={i}><b>{WHO[x.by]} → {WHO[x.to]}{x.scene ? `, sahne ${x.scene}` : ""}{x.settled === "vazgecti" ? " (itirazla vazgeçildi)" : x.done === undefined ? "" : x.done ? " (yapıldı)" : " (yapılmadı)"}</b><Long text={x.issue} />{x.fix ? <small>{x.fix}</small> : null}{x.talk ? <small>{WHO[x.to]} itiraz etti. {WHO[x.by]}: {x.talk}</small> : null}</li>;
   return (
     <details className="crew"><summary>Ekip çalışması{drafts ? ` (${drafts} taslak, ${notes} yorum)` : ""}</summary>
       {t.plan ? <><h3>Toplantı</h3><p>{t.plan.summary}</p>
-        <details><summary>Görev dağılımı</summary><ul>{(Object.keys(t.plan.tasks) as Role[]).map((r) => <li key={r}><b>{ROLE[r]}</b>{t.plan!.tasks[r]}</li>)}</ul></details></> : null}
+        <details><summary>Görev dağılımı</summary><ul>{(Object.keys(t.plan.tasks) as Role[]).map((r) => <li key={r}><b>{WHO[r]}, {ROLE[r].toLocaleLowerCase("tr")}</b>{t.plan!.tasks[r]}</li>)}</ul></details></> : null}
       {t.drafts.map((d, i) => (
         <details key={i} className="draft"><summary><b>{kindOf(d)}</b>{d.kind === "kurgu" && d.no === t.best ? <span className="chosen">Size gelen hâli</span> : null}
           <span className="soft small">{[d.score ? `İzleyici puanı ${d.score}/10` : "", d.kind === "kurgu" ? (d.missing ? `${d.missing} eksik` : "eksik yok") : "", d.notes.length ? `${d.notes.length} yorum` : "yorum yok"].filter(Boolean).join(", ")}</span></summary>

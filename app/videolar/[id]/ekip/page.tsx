@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { video } from "@/src/core/db";
 import { runs } from "@/src/core/crew";
 import { Cards, History, Hold, Notes, PlanForm } from "../../../crew";
+import { Chat } from "../../../chat";
 import { label } from "../../../lib";
 import { Badge, Place, Progress } from "../../../parts";
 
@@ -16,6 +17,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       {v.error ? <p className="bad" style={{ marginTop: 10 }}>{v.error}</p> : null}</header>
     <PlanForm v={v} />
     <Cards v={v} list={list} />
+    <div id="sohbet"><Chat v={v} /></div>
     <Notes v={v} />
     <History v={v} list={list} />
   </>);

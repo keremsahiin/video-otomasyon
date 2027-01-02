@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { askClaude } from "../providers/claude";
+import { type Consult, askClaude } from "../providers/claude";
 import { work } from "../core/trace";
 import { recentTopics, service } from "../core/db";
 import { canDraw } from "../providers/visuals";
@@ -114,7 +114,7 @@ export function wordRange(ch: Pick<Channel, "min_seconds" | "max_seconds">, targ
   if (target) return { lo: Math.round(target * WORDS_PER_SECOND * 0.85), hi: Math.round(target * WORDS_PER_SECOND * 1.1) };
   return { lo: Math.round(ch.min_seconds * WORDS_PER_SECOND * 0.85), hi: Math.round(ch.max_seconds * WORDS_PER_SECOND) };
 }
-export const spokenLength = (s: Script) => s.scenes.reduce((n, x) => n + spoken(x.narration).split(/\s+/).filter(Boolean).length, 0);
+export const spokenLength = (s: { scenes: Pick<Scene, "narration">[] }) => s.scenes.reduce((n, x) => n + spoken(x.narration).split(/\s+/).filter(Boolean).length, 0);
 
 /** Şemanın ifade edemediği kurallar. Boş dizi: senaryo kurguya hazır. */
 export function scriptProblems(s: Script, ch: Pick<Channel, "min_seconds" | "max_seconds"> & Partial<Pick<Channel, "ai_scenes">>, styles: Style[], given: Given[] = [], target?: number | null): string[] {
@@ -169,13 +169,17 @@ export function carry(from: Script, to: Script): Script {
   }) };
 }
 
+/** Tam ekipte metin yazarının yanındakiler: toplanan bilgiler, danışacağı arkadaşları ve ekip sohbeti. */
+export interface Help { facts: { claim: string; url: string }[]; /** Agent'ın adı, huyu ve dersleri */ self(by: "metin" | "dogruluk"): string; consult: Consult; say(by: "metin" | "dogruluk", text: string): void }
+const talk = z.string().default("").describe("Ekip sohbetine yazacağın söz");
+
 /** `plan`: ekip toplantısında çıkan yapım planı. */
-export async function writeScript(ch: Profile, v: Video, plan = ""): Promise<{ script: Script; notes: string[] }> {
+export async function writeScript(ch: Profile, v: Video, plan = "", help: Help | null = null): Promise<{ script: Script; notes: string[] }> {
   const styles = usableStyles(ch);
   // Seçilen servis webe erişemeyebilir: araştırmayı ve denetimi Claude yapar, senaryoyu servis yazar.
   const writer = ch.text_service ? service(ch.text_service) : undefined;
   if (ch.text_service && !writer) throw new Error("Seçili metin servisi silinmiş; Kanal ayarlarından yenisini seçin");
-  const system = writerSystem(styles, !writer, ch.ai_scenes);
+  const system = writerSystem(styles, !writer, ch.ai_scenes) + (help && !writer ? `\n\n${help.self("metin")}` : "");
   const target = v.target_seconds, { lo, hi } = wordRange(ch, target);
   const range = target ? `${Math.round(target * WORDS_PER_SECOND * 0.92)}-${Math.round(target * WORDS_PER_SECOND)}` : `${Math.round((lo / 0.85))}-${Math.round(hi * 0.95)}`;
   const demands = (v.requirements.length ? `\nVideoda mutlaka karşılanacak şartlar (sonra gelen, öncekini geçersiz kılabilir):\n${v.requirements.map((r) => `- ${r}`).join("\n")}\n` : "")
@@ -185,7 +189,8 @@ export async function writeScript(ch: Profile, v: Video, plan = ""): Promise<{ s
   const revise = v.revision && v.script
     ? `\n\nBu videonun önceki senaryosu:\n${JSON.stringify({ ...bare(v.script), title: v.title, description: v.description, hashtags: v.hashtags, x_text: v.x_text })}\n\nVideoyu izleyen şunu istedi:\n<istek>\n${v.revision}\n</istek>\nİsteği uygula. İstekle ilgisi olmayan sahnelerin metnini, arama sözünü, görsel tarifini, öndeki nesnesini ve hareketini, ayrıca başlık, açıklama, etiket ve X metnini harfi harfine koru; shots, music, effects, source_line ve flat alanları da korunur. Fotoğrafın veya arkadaki görüntünün değişmesi isteniyorsa o sahnenin search_query veya shots alanını değiştir.`
     : "";
-  const facts = writer
+  const gathered = help?.facts ?? [];
+  const facts = writer && gathered.length < 3
     ? await askClaude({
         agent: "metin", task: "Konuyu araştırıyor", tell: (r) => r.facts.map((f) => `- ${f.claim}`).join("\n"), web: true,
         schema: z.object({ facts: z.array(z.object({ claim: z.string(), url: z.string() })).min(3) }),
@@ -193,12 +198,17 @@ export async function writeScript(ch: Profile, v: Video, plan = ""): Promise<{ s
         prompt: `Konu: ${v.topic}\nAçı: ${v.angle}${v.revision ? `\nİstenen değişiklik: ${v.revision}` : ""}${demands}\n\nVideoda kullanılabilecek 6-12 bilgiyi dayandığı sayfayla birlikte ver.`,
       })
     : null;
-  const notesText = facts ? `\n\nAraştırma notları (yalnızca bunlara dayan):\n${JSON.stringify(facts.facts)}` : "";
+  const known = [...gathered.map(({ claim, url }) => ({ claim, url })), ...(facts?.facts ?? [])];
+  const notesText = !known.length ? "" : writer ? `\n\nAraştırma notları (yalnızca bunlara dayan):\n${JSON.stringify(known)}`
+    : `\n\nEkibin senin için webden topladığı bilgiler:\n${JSON.stringify(known)}\nÖnce bunlardan yararlan. Yalnız eksik kalanı veya birbiriyle çelişeni kendin ara. Kullandığın bilginin sayfasını sources alanına yaz.`;
   const tell = (s: { title: string; scenes: { narration: string }[] }) => `${s.title}\n${s.scenes.map((x, i) => `${i + 1}. ${x.narration}`).join("\n")}`;
-  const write = async (prompt: string, task = "Denetimde çıkan sorunları düzeltiyor"): Promise<Script> => pin(await (writer
+  // Ekip sözü senaryonun parçası değildir; sohbete yazılıp ayrılır.
+  const spoke = ({ say, ...x }: Script & { say: string }): Script => { help?.say("metin", say); return x; };
+  const write = async (prompt: string, task = "Denetimde çıkan sorunları düzeltiyor", first = false): Promise<Script> => pin(await (writer
     ? work({ agent: "metin", task: `${task} (${writer.name})`, tell }, (w) => { w.keep({ system, prompt: prompt + notesText }); return askService(writer, { schema: scriptSchema, system, prompt: prompt + notesText }); })
+    : help ? askClaude({ agent: "metin", task, tell, schema: scriptSchema.extend({ say: talk }), system, web: true, prompt: prompt + notesText, ...(first ? { consult: help.consult } : {}) }).then(spoke)
     : askClaude({ agent: "metin", task, tell, schema: scriptSchema, system, web: true, prompt })), v.given);
-  let script = await write(`${base}${revise}\n\n${writer ? "Senaryoyu yaz." : "Konuyu araştır ve senaryoyu yaz."}`, revise ? "Metni yorumlara göre düzeltiyor" : "Araştırıyor ve metni yazıyor");
+  let script = await write(`${base}${revise}\n\n${writer || known.length ? "Senaryoyu yaz." : "Konuyu araştır ve senaryoyu yaz."}`, revise ? "Metni yorumlara göre düzeltiyor" : known.length ? "Metni yazıyor" : "Araştırıyor ve metni yazıyor", true);
   const notes: string[] = [];
 
   const fix = async (reasons: string[]) => {
@@ -212,11 +222,11 @@ export async function writeScript(ch: Profile, v: Video, plan = ""): Promise<{ s
 
   // Yazan ile denetleyen ayrı oturumlar: denetçi yazarın gerekçelerini görmeden iddiaları baştan kontrol eder.
   const check = () => askClaude({
-    agent: "dogruluk", task: "Sayıları ve iddiaları denetliyor", tell: (r) => r.problems.map((p) => `- ${p.serious ? "Ciddi: " : ""}${p.claim}: ${p.issue}`).join("\n") || "Sorun bulmadı", schema: checkSchema, web: true,
-    system: `Titiz bir doğruluk editörüsün. Verilen metindeki sayıları, tarihleri ve iddiaları webden bağımsız olarak kontrol edersin. ${untrusted}`,
+    agent: "dogruluk", task: "Sayıları ve iddiaları denetliyor", tell: (r) => r.problems.map((p) => `- ${p.serious ? "Ciddi: " : ""}${p.claim}: ${p.issue}`).join("\n") || "Sorun bulmadı", schema: help ? checkSchema.extend({ say: talk }) : checkSchema, web: true,
+    system: `${help ? `${help.self("dogruluk")}\n` : ""}Titiz bir doğruluk editörüsün. Verilen metindeki sayıları, tarihleri ve iddiaları webden bağımsız olarak kontrol edersin. ${untrusted}`,
     prompt: `Seslendirme ve ekran metinleri:\n${JSON.stringify(script.scenes.map((s) => ({ metin: s.narration, ekran: s.headline, sayi: s.number_value, maddeler: s.items, yerler: (s.places ?? []).map((p) => p.name) })))}\n\n` +
       `Gösterilen kaynaklar:\n${JSON.stringify(script.sources)}\n\nKaynakları aç, gerekirse başka kaynaklara bak. Yalnızca gerçekten sorunlu olanları yaz; sorun yoksa boş liste döndür.`,
-  });
+  }).then((x) => { help?.say("dogruluk", (x as { say?: string }).say ?? ""); return x; });
   let { problems } = await check();
   // Metnin tamamı kullanıcınınsa düzeltilecek bir şey yoktur; sorun onay ekranında ona söylenir.
   if (!allSpoken(v.given) && problems.some((p) => p.serious)) {
