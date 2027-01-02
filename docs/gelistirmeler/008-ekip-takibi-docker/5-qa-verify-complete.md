@@ -34,11 +34,12 @@ Durum: tamamlandı
 | `pnpm docker-testi` | 6/6, imaj 4,67 GB |
 
 ## Yapılmayan testler
-- `Baslat.command` Finder'dan çift tıklanarak denenmedi; aynı dosya komut satırından, ayrı proje adı ve kapıyla denendi. Pencerenin kendiliğinden kapanması bu yüzden denenmedi.
 - Codex'e kodla giriş gerçek hesapla denenmedi; bu bilgisayardaki giriş zaten geçerli ve konteynerde çalıştı.
 - Oturum açılınca Docker'ın başlaması bilgisayar yeniden açılarak denenmedi.
 - Üretimin Docker'daki toplam yavaşlaması aynı videoyla karşılaştırılmadı; kurgu ve ses tek tek ölçüldü (%19 ve %26).
 - Günlerce kesintisiz çalışma denenmedi.
 
 ## Complete
-v1.5.0, 1 Ocak 2027. Backloga kalan: kesmesiz sahne, kalıcı agent talimatı. Canlı sistemin Docker'a geçişi kullanıcıya ayrıca sorulur.
+v1.5.0, 1 Ocak 2027. Backloga kalan: kesmesiz sahne, kalıcı agent talimatı.
+
+**Canlı geçiş (2 Ocak 2027, kullanıcı onayladı):** Yedek alındı, eski Terminal süreci kapatıldı, `Baslat.command` açıldı. 24 saniyede iki servis de sağlıklı çalıştı. 6 video, 4 seri ve 2 konu eksiksiz geldi, bütünlük denetimi temiz. Claude ve Codex konteynerden yanıt verdi, videolar açıldı, yardımcı çalışıyor, Terminal pencereleri kapandı.
