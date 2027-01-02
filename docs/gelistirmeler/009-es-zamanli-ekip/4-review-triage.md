@@ -1,6 +1,6 @@
 # 009 Eş zamanlı ekip: Review + triage
 
-Durum: sürüyor
+Durum: bitti
 
 ## Tur 1
 
@@ -48,3 +48,15 @@ Bütün kod farkı baştan okundu, başarısız testlerin nedeni arandı.
 | 11 | Düşük | Telefonda "Son işler" listesinin tarih sütunu fazla yer kaplıyor, işin yazısı dar kalıyordu | `crew.tsx` | Düzelt | Tarih sütunu içeriği kadar yer tutar |
 
 8 ve 9, deneme verisinin kopyasında gerçek Claude ile çıktı. Aynı denemede onaylanan videodan üç ders çıktı (ses, metin, fotoğraf); üçü de başka konulara uygulanabilir.
+
+## Tur 3
+Ürün kodu `e066d73` kaydında dondurulduktan sonra 16 tarayıcı test dosyasının hepsi teker teker koşuldu.
+
+| Dosyalar | Sonuç |
+|---|---|
+| Birim testleri, tip kontrolü | 106/106, hatasız |
+| `qa-ekip`, `qa`, `qa-konu`, `konu`, `codex`, `denetim`, `baslat`, `takip-plan`, `sohbet` | 59/59 |
+| `ekip`, `ekip-tur`, `takip`, `akis`, `goruntu`, `uzun`, `birlikte` | 46/46 |
+
+### Bulgular
+Yok. Sıfır bulguyla bitti.
